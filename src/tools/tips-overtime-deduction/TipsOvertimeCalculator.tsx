@@ -1,12 +1,7 @@
+'use client';
+
 import { useMemo, useState } from 'react';
-import {
-  NumberField,
-  Panel,
-  ResultRow,
-  Segmented,
-  SelectField,
-  num,
-} from '../../components/ui/fields';
+import { NumberField, Panel, ResultRow, Segmented, SelectField, num } from '@/components/ui/fields';
 import {
   FEDERAL_BRACKETS,
   calculateTipsOvertime,
@@ -146,7 +141,7 @@ export default function TipsOvertimeCalculator() {
         </h2>
         {result.eligible ? (
           <>
-            <p className="text-4xl font-extrabold text-brand-700 tabular-nums">
+            <p className="text-brand-700 text-4xl font-extrabold tabular-nums">
               {usd(result.totalDeduction)}
             </p>
             <p className="mb-4 text-sm text-slate-500">total deduction</p>

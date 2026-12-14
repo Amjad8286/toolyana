@@ -23,7 +23,8 @@
       "Bash(npm run build)",
       "Bash(npm run test)",
       "Bash(npm test)",
-      "Bash(npx astro check)",
+      "Bash(npm run lint)",
+      "Bash(npm run typecheck)",
       "Bash(npx vitest run:*)",
       "mcp__context7",
       "mcp__playwright"

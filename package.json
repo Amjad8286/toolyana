@@ -1,32 +1,38 @@
 {
   "name": "toolyana",
-  "type": "module",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro check && astro build",
-    "preview": "astro preview",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "npx serve@latest out",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "format": "prettier --write .",
-    "deploy": "npm run build && wrangler pages deploy dist --project-name toolyana"
+    "deploy": "npm run build && wrangler pages deploy out --project-name toolyana"
   },
   "dependencies": {
-    "@astrojs/mdx": "^8.2.0",
-    "@astrojs/react": "^7.1.10",
-    "@astrojs/sitemap": "^3.7.8",
-    "@tailwindcss/vite": "^4.3.5",
-    "astro": "^7.5.1",
+    "@mdx-js/loader": "^3.1.1",
+    "@mdx-js/react": "^3.1.1",
+    "@next/mdx": "^16.5.1",
+    "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwindcss": "^4.3.5"
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.12",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/mdx": "^2.0.14",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "prettier": "^3.10.2",
-    "prettier-plugin-astro": "^1.1.2",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.1",
+    "prettier": "^3.10.3",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
     "wrangler": "^4.173.1"

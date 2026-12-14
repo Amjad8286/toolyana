@@ -29,7 +29,7 @@ export interface Tool {
 
 /**
  * Single source of truth for every tool.
- * Adding a tool = one entry here + one component registered in src/components/ToolRenderer.astro.
+ * Adding a tool = one entry here + one component registered in src/components/ToolRenderer.tsx.
  * Pages, sitemap, category listings and related links all generate from this list.
  */
 export const tools: Tool[] = [

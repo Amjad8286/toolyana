@@ -1,5 +1,8 @@
+'use client';
+/* eslint-disable @next/next/no-img-element -- previews use local blob: URLs, which next/image cannot optimise */
+
 import { useEffect, useRef, useState } from 'react';
-import { NumberField, Panel, Segmented, SelectField, num } from '../../components/ui/fields';
+import { NumberField, Panel, Segmented, SelectField, num } from '@/components/ui/fields';
 import {
   clampSize,
   fitAspect,
@@ -151,7 +154,7 @@ export default function ImageResizer() {
           className={`flex min-h-48 w-full flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition ${
             dragging
               ? 'border-brand-500 bg-brand-50'
-              : 'border-slate-300 bg-slate-50 hover:border-brand-500'
+              : 'hover:border-brand-500 border-slate-300 bg-slate-50'
           }`}
         >
           {img ? (
@@ -203,7 +206,7 @@ export default function ImageResizer() {
                 type="checkbox"
                 checked={lock}
                 onChange={(e) => setLock(e.target.checked)}
-                className="h-4 w-4 accent-brand-600"
+                className="accent-brand-600 h-4 w-4"
               />
               Lock aspect ratio
             </label>
@@ -267,7 +270,7 @@ export default function ImageResizer() {
                 max={100}
                 value={quality}
                 onChange={(e) => setQuality(Number(e.target.value))}
-                className="mt-3 w-full accent-brand-600"
+                className="accent-brand-600 mt-3 w-full"
               />
             </div>
           )}
@@ -279,7 +282,7 @@ export default function ImageResizer() {
           type="button"
           disabled={!img || busy}
           onClick={() => void resize()}
-          className="w-full rounded-lg bg-brand-600 px-4 py-3 font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="bg-brand-600 hover:bg-brand-700 w-full rounded-lg px-4 py-3 font-semibold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy
             ? 'Resizing…'
@@ -303,9 +306,7 @@ export default function ImageResizer() {
             <p className="text-sm text-slate-600">
               {out.dims.width} × {out.dims.height}px, {formatBytes(out.size)}
               {img && (
-                <span
-                  className={out.size <= img.file.size ? ' text-emerald-700' : ' text-amber-700'}
-                >
+                <span className={out.size <= img.file.size ? 'text-emerald-700' : 'text-amber-700'}>
                   {' '}
                   ({out.size <= img.file.size ? '-' : '+'}
                   {Math.abs(Math.round((1 - out.size / img.file.size) * 100))}%)

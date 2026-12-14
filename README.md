@@ -2,7 +2,7 @@
 
 Free, fast and private online tools: tax and salary calculators, image tools and PDF tools. Live at [toolyana.com](https://toolyana.com).
 
-**Stack:** Astro 7 · React 19 islands · TypeScript (strict) · Tailwind CSS v4 · MDX blog · Sitemap · Cloudflare Pages
+**Stack:** Next.js 16 (App Router, static export) · React 19 · TypeScript (strict) · Tailwind CSS v4 · MDX blog · Cloudflare Pages
 
 ## Tools included
 | Tool | Path | Market |
@@ -14,34 +14,44 @@ Free, fast and private online tools: tax and salary calculators, image tools and
 ## Getting started
 ```bash
 npm install
-npm run dev        # http://localhost:4321
+npm run dev        # http://localhost:3000
 npm test           # unit tests for tool logic
-npm run build      # type check + production build into dist/
+npm run lint       # ESLint (next/core-web-vitals)
+npm run typecheck  # TypeScript
+npm run build      # static export into out/
+npm start          # serve out/ locally
 ```
 
 ## Project structure
 ```
 src/
+  app/                 Next.js App Router
+    layout.tsx         header, footer, fonts, AdSense script (only when enabled)
+    page.tsx           home
+    tools/[slug]/      every tool page, generated from the registry
+    category/[cat]/    category listings
+    blog/[slug]/       MDX posts
+    about, contact, privacy, terms, not-found
+    sitemap.ts, robots.ts
   components/
-    layout/        Header, Footer, Breadcrumbs
-    ads/           AdSlot.astro (the only place AdSense code lives)
-    seo/           SEO.astro (meta, Open Graph, JSON-LD)
-    ui/            shared React form fields
-    ToolRenderer.astro   maps tool slugs to React islands
-  tools/<tool>/    Component.tsx, logic.ts, logic.test.ts
-  data/            tools.ts (registry), categories.ts
-  layouts/         BaseLayout, ToolLayout, PageLayout
-  pages/           index, tools/[slug], category/[cat], blog, about, privacy, terms, contact, 404
-  content/blog/    MDX posts
-public/            ads.txt, robots.txt, _headers, favicon, og image
+    layout/            Header, Footer, Breadcrumbs
+    ads/AdSlot.tsx     the only place AdSense code lives
+    seo/JsonLd.tsx     structured data
+    ui/fields.tsx      shared form fields
+    ToolRenderer.tsx   maps tool slugs to code-split client components
+  tools/<tool>/        Component.tsx ('use client'), logic.ts, logic.test.ts
+  data/                tools.ts (registry), categories.ts, posts.ts
+  content/blog/        MDX post bodies
+  lib/seo.ts           pageMetadata(): title, canonical, Open Graph
+public/                ads.txt, _headers, favicon, og image
 ```
 
 ## Adding a tool
-See [CLAUDE.md](CLAUDE.md#adding-a-tool): one folder in `src/tools`, one entry in `src/data/tools.ts`, one line in `ToolRenderer.astro`.
+See [CLAUDE.md](CLAUDE.md#adding-a-tool): one folder in `src/tools`, one entry in `src/data/tools.ts`, one line in `ToolRenderer.tsx`.
 
 ## Deploying to Cloudflare Pages
 **Option A, Git integration (recommended):** Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → pick this repo.
-Build command `npm run build`, output directory `dist`, environment variable `NODE_VERSION=22`.
+Framework preset: Next.js (Static HTML Export). Build command `npm run build`, output directory `out`, environment variable `NODE_VERSION=22`.
 
 **Option B, CLI:** `npx wrangler login` then `npm run deploy`.
 
@@ -49,9 +59,9 @@ Then add the custom domain `toolyana.com` in the Pages project.
 
 ## Turning on AdSense
 1. Apply at adsense.google.com once the site has ~15–20 useful pages and real traffic.
-2. After approval set `PUBLIC_ADSENSE_CLIENT=ca-pub-XXXXXXXXXXXXXXXX` in Cloudflare Pages environment variables.
+2. After approval set `NEXT_PUBLIC_ADSENSE_CLIENT=ca-pub-XXXXXXXXXXXXXXXX` in Cloudflare Pages environment variables.
 3. Put your publisher id in `public/ads.txt` and uncomment the line.
-4. Replace the `slot` ids used in `ToolLayout.astro` and the blog page with real ad unit ids.
+4. Replace the `slot` ids used in `src/app/tools/[slug]/page.tsx` and the blog page with real ad unit ids.
 5. Set up Google's certified CMP (Privacy & messaging) for EEA/UK visitors.
 
 ## Claude Code setup

@@ -1,5 +1,7 @@
+'use client';
+
 import { useMemo, useState } from 'react';
-import { NumberField, Panel, ResultRow, SelectField, num } from '../../components/ui/fields';
+import { NumberField, Panel, ResultRow, SelectField, num } from '@/components/ui/fields';
 import {
   CURRENT_DA_PERCENT,
   DEFAULT_NEW_HRA,
@@ -115,7 +117,7 @@ export default function PayCommissionCalculator() {
         <h2 className="mb-2 text-sm font-semibold tracking-wide text-slate-500 uppercase">
           New basic pay
         </h2>
-        <p className="text-4xl font-extrabold text-brand-700 tabular-nums">{inr(r.newBasic)}</p>
+        <p className="text-brand-700 text-4xl font-extrabold tabular-nums">{inr(r.newBasic)}</p>
         <p className="mb-4 text-sm text-slate-500">at fitment factor {factor || 0}</p>
 
         <table className="w-full text-sm">

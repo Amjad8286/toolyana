@@ -11,8 +11,8 @@ export const SITE = {
 
 /**
  * AdSense publisher id, e.g. "ca-pub-1234567890123456".
- * Leave PUBLIC_ADSENSE_CLIENT empty until the site is approved: no ad script is loaded
+ * Leave NEXT_PUBLIC_ADSENSE_CLIENT empty until the site is approved: no ad script is loaded
  * and ad slots render nothing in production (dashed placeholders in dev).
  */
-export const ADSENSE_CLIENT: string = import.meta.env.PUBLIC_ADSENSE_CLIENT ?? '';
+export const ADSENSE_CLIENT: string = process.env.NEXT_PUBLIC_ADSENSE_CLIENT ?? '';
 export const ADS_ENABLED = ADSENSE_CLIENT.startsWith('ca-pub-');
