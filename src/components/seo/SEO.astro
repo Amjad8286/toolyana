@@ -1,0 +1,48 @@
+---
+import { SITE } from '../../config/site';
+
+interface Props {
+  title: string;
+  description: string;
+  /** Path like /tools/foo; defaults to the current URL */
+  path?: string;
+  image?: string;
+  type?: 'website' | 'article';
+  noindex?: boolean;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+}
+
+const {
+  title,
+  description,
+  path,
+  image = '/og-default.png',
+  type = 'website',
+  noindex,
+  jsonLd,
+} = Astro.props;
+const rawPath = path ?? Astro.url.pathname;
+// Cloudflare Pages serves folders with a trailing slash; keep canonical URLs consistent with the sitemap.
+const canonicalPath = rawPath.endsWith('/') || rawPath.includes('.') ? rawPath : `${rawPath}/`;
+const canonical = new URL(canonicalPath, SITE.url).toString();
+const fullTitle = title.includes(SITE.name) ? title : `${title} | ${SITE.name}`;
+const ogImage = new URL(image, SITE.url).toString();
+const schemas = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+---
+
+<title>{fullTitle}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={canonical} />
+{noindex && <meta name="robots" content="noindex, follow" />}
+<meta property="og:site_name" content={SITE.name} />
+<meta property="og:type" content={type} />
+<meta property="og:title" content={fullTitle} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonical} />
+<meta property="og:image" content={ogImage} />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={fullTitle} />
+<meta name="twitter:description" content={description} />
+{schemas.map((s) => (
+  <script type="application/ld+json" set:html={JSON.stringify(s)} />
+))}

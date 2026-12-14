@@ -1,0 +1,15 @@
+---
+import type { GetStaticPaths } from 'astro';
+import ToolLayout from '../../layouts/ToolLayout.astro';
+import ToolRenderer from '../../components/ToolRenderer.astro';
+import { tools, type Tool } from '../../data/tools';
+
+export const getStaticPaths = (() =>
+  tools.map((tool) => ({ params: { slug: tool.slug }, props: { tool } }))) satisfies GetStaticPaths;
+
+const { tool } = Astro.props as { tool: Tool };
+---
+
+<ToolLayout tool={tool}>
+  <ToolRenderer slug={tool.slug} />
+</ToolLayout>

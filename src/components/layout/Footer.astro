@@ -1,0 +1,70 @@
+---
+import { SITE } from '../../config/site';
+import { categories } from '../../data/categories';
+const year = new Date().getFullYear();
+---
+
+<footer class="mt-16 border-t border-slate-200 bg-white">
+  <div class="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
+    <div>
+      <p class="text-lg font-extrabold text-slate-900">{SITE.name}</p>
+      <p class="mt-2 text-sm text-slate-600">
+        {SITE.tagline}. Private by design: tools run in your browser.
+      </p>
+    </div>
+    <div>
+      <p class="mb-2 text-sm font-semibold text-slate-900">Tools</p>
+      <ul class="space-y-1 text-sm">
+        {categories.map((c) => (
+          <li>
+            <a href={`/category/${c.slug}`} class="text-slate-600">
+              {c.name}
+            </a>
+          </li>
+        ))}
+        <li>
+          <a href="/tools" class="text-slate-600">
+            All tools
+          </a>
+        </li>
+      </ul>
+    </div>
+    <div>
+      <p class="mb-2 text-sm font-semibold text-slate-900">Company</p>
+      <ul class="space-y-1 text-sm">
+        <li>
+          <a href="/about" class="text-slate-600">
+            About
+          </a>
+        </li>
+        <li>
+          <a href="/contact" class="text-slate-600">
+            Contact
+          </a>
+        </li>
+        <li>
+          <a href="/privacy" class="text-slate-600">
+            Privacy policy
+          </a>
+        </li>
+        <li>
+          <a href="/terms" class="text-slate-600">
+            Terms of use
+          </a>
+        </li>
+      </ul>
+    </div>
+    <div class="rounded-xl bg-brand-50 p-4">
+      <p class="text-sm font-semibold text-brand-900">Need a custom tool or app?</p>
+      <p class="mt-1 text-sm text-brand-900/80">
+        Toolyana Studio builds web and mobile apps for businesses.
+      </p>
+      <a href="/contact" class="mt-2 inline-block text-sm font-semibold">
+        Get in touch →
+      </a>
+    </div>
+  </div>
+  <p class="border-t border-slate-100 py-4 text-center text-xs text-slate-500">
+    © {year} {SITE.name}. All rights reserved.
+  </p>
+</footer>

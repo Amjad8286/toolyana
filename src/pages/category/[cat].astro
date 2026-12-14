@@ -1,0 +1,45 @@
+---
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/layout/Breadcrumbs.astro';
+import ToolCard from '../../components/ToolCard.astro';
+import { categories, type Category } from '../../data/categories';
+import { toolsInCategory } from '../../data/tools';
+
+export const getStaticPaths = (() =>
+  categories.map((category) => ({
+    params: { cat: category.slug },
+    props: { category },
+  }))) satisfies GetStaticPaths;
+
+const { category } = Astro.props as { category: Category };
+const list = toolsInCategory(category.slug);
+---
+
+<BaseLayout
+  title={`Free ${category.name}`}
+  description={category.description}
+  noindex={list.length === 0}
+>
+  <Breadcrumbs
+    items={[
+      { name: 'Home', href: '/' },
+      { name: category.name, href: `/category/${category.slug}` },
+    ]}
+  />
+  <h1 class="text-3xl font-extrabold text-slate-900">
+    {category.icon} {category.name}
+  </h1>
+  <p class="mt-2 mb-8 max-w-2xl text-slate-600">{category.description}</p>
+  {list.length > 0 ? (
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {list.map((t) => (
+        <ToolCard tool={t} />
+      ))}
+    </div>
+  ) : (
+    <p class="rounded-xl bg-white p-6 text-slate-600 shadow-sm">
+      New tools are coming here soon. <a href="/tools">Browse all tools</a>.
+    </p>
+  )}
+</BaseLayout>

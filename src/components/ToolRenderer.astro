@@ -1,0 +1,18 @@
+---
+/**
+ * Maps a tool slug to its React island. Astro needs static imports to hydrate
+ * components, so register each new tool here (one import + one line).
+ */
+import TipsOvertimeCalculator from '../tools/tips-overtime-deduction/TipsOvertimeCalculator';
+import PayCommissionCalculator from '../tools/eighth-pay-commission/PayCommissionCalculator';
+import ImageResizer from '../tools/image-resizer/ImageResizer';
+
+interface Props {
+  slug: string;
+}
+const { slug } = Astro.props;
+---
+
+{slug === 'no-tax-on-tips-overtime-calculator' && <TipsOvertimeCalculator client:load />}
+{slug === '8th-pay-commission-salary-calculator' && <PayCommissionCalculator client:load />}
+{slug === 'image-resizer' && <ImageResizer client:load />}
