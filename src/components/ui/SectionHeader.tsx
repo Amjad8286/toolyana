@@ -14,7 +14,7 @@ export function SectionHeader({
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0 max-w-2xl">
+      <div className="max-w-2xl min-w-0">
         <h2 id={id} className="text-2xl leading-tight font-bold tracking-tight text-fg">
           {title}
         </h2>

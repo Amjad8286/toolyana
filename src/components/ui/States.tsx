@@ -9,7 +9,13 @@ interface StateProps {
   actions?: ReactNode;
 }
 
-function StateBox({ icon, title, description, actions, tone }: StateProps & { tone: 'neutral' | 'danger' }) {
+function StateBox({
+  icon,
+  title,
+  description,
+  actions,
+  tone,
+}: StateProps & { tone: 'neutral' | 'danger' }) {
   return (
     <div className="flex flex-col items-center rounded-card border border-dashed border-line-strong/40 px-6 py-12 text-center">
       {icon && (
@@ -49,7 +55,10 @@ export function Skeleton({ className }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={cx('animate-pulse rounded-control bg-surface-2 motion-reduce:animate-none', className)}
+      className={cx(
+        'animate-pulse rounded-control bg-surface-2 motion-reduce:animate-none',
+        className,
+      )}
     />
   );
 }

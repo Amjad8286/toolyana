@@ -71,7 +71,10 @@ export function NumberField({
   );
 }
 
-interface TextFieldProps extends Omit<ComponentProps<'input'>, 'id' | 'value' | 'onChange' | 'type'> {
+interface TextFieldProps extends Omit<
+  ComponentProps<'input'>,
+  'id' | 'value' | 'onChange' | 'type'
+> {
   id: string;
   label: string;
   value: string;

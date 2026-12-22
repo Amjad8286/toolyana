@@ -36,7 +36,11 @@ export function Alert({
   return (
     <div
       role={tone === 'info' || tone === 'success' ? 'status' : undefined}
-      className={cx('flex gap-3 rounded-control border px-4 py-3.5 text-sm leading-6', box, className)}
+      className={cx(
+        'flex gap-3 rounded-control border px-4 py-3.5 text-sm leading-6',
+        box,
+        className,
+      )}
     >
       <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
       <div className="min-w-0">
