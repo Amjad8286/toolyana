@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { SITE } from '@/config/site';
 import { categories } from '@/data/categories';
@@ -8,7 +9,7 @@ export default function Footer() {
     <footer className="mt-16 border-t border-slate-200 bg-white">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <p className="text-lg font-extrabold text-slate-900">{SITE.name}</p>
+          <Image src="/brand/toolyana-logo.svg" alt={SITE.name} width={131} height={25} />
           <p className="mt-2 text-sm text-slate-600">
             {SITE.tagline}. Private by design: tools run in your browser.
           </p>

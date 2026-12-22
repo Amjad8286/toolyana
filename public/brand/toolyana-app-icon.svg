@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-labelledby="t">
+<title id="t">Toolyana</title>
+<path fill="#4F46E5" d="M229 0H795A229 229 0 0 1 1024 229V795A229 229 0 0 1 795 1024H229A229 229 0 0 1 0 795V229A229 229 0 0 1 229 0Z"/>
+<g transform="translate(235.51999999999998 235.51999999999998) scale(5.76)"><path fill="#FFFFFF" d="M18 0H78A18 18 0 0 1 96 18V36A6 6 0 0 1 90 42H6A6 6 0 0 1 0 36V18A18 18 0 0 1 18 0ZM6 54H36A6 6 0 0 1 42 60V90A6 6 0 0 1 36 96H18A18 18 0 0 1 0 78V60A6 6 0 0 1 6 54Z"/><circle cx="74.5" cy="74.5" r="21.5" fill="#FBBF24"/></g>
+</svg>

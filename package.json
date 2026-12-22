@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "format": "prettier --write .",
+    "brand": "node scripts/brand/build.mjs",
     "deploy": "npm run build && wrangler pages deploy out --project-name toolyana"
   },
   "dependencies": {

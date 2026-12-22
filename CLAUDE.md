@@ -7,6 +7,7 @@ Free online tools site (toolyana.com) monetised with Google AdSense. Next.js 16 
 - `npm run build` – static export into `out/` (must pass before every commit, with `npm run lint` and `npm run typecheck`)
 - `npm test` – Vitest unit tests for tool logic (`src/tools/**/logic.test.ts`)
 - `npm run deploy` – build and deploy with Wrangler (needs `wrangler login`)
+- `npm run brand` – regenerate the logo SVGs in `public/brand/` and `public/favicon.svg` from `scripts/brand/geometry.mjs` (the PNG icons and OG image are re-exported separately)
 
 ## Adding a tool
 1. Create `src/tools/<name>/` with `logic.ts` (pure functions), `logic.test.ts` and a React component.

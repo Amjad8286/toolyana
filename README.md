@@ -20,6 +20,7 @@ npm run lint       # ESLint (next/core-web-vitals)
 npm run typecheck  # TypeScript
 npm run build      # static export into out/
 npm start          # serve out/ locally
+npm run brand      # regenerate the logo SVGs from scripts/brand/
 ```
 
 ## Project structure
@@ -43,7 +44,8 @@ src/
   data/                tools.ts (registry), categories.ts, posts.ts
   content/blog/        MDX post bodies
   lib/seo.ts           pageMetadata(): title, canonical, Open Graph
-public/                ads.txt, _headers, favicon, og image
+public/                ads.txt, _headers, favicons, og image, brand/ logo files
+scripts/brand/         logo generator: geometry.mjs (shapes), build.mjs (writes the SVGs)
 ```
 
 ## Adding a tool
