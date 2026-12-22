@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import AdSlot from '@/components/ads/AdSlot';
+import { ToolIcon } from '@/components/icons/ToolIcon';
 import Breadcrumbs, { breadcrumbSchema } from '@/components/layout/Breadcrumbs';
 import JsonLd from '@/components/seo/JsonLd';
 import { SITE } from '@/config/site';
@@ -66,9 +67,10 @@ export default async function BlogPost({ params }: Props) {
         {tool && (
           <Link
             href={`/tools/${tool.slug}/`}
-            className="bg-brand-50 my-6 block rounded-xl p-4 font-semibold no-underline"
+            className="my-6 flex items-center gap-3 rounded-xl bg-brand-50 p-4 font-semibold no-underline"
           >
-            {tool.icon} Try the free {tool.h1} →
+            <ToolIcon name={tool.icon} size="sm" />
+            Try the free {tool.h1} →
           </Link>
         )}
         <Content />

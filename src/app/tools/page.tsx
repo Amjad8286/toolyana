@@ -1,3 +1,4 @@
+import { ToolIcon } from '@/components/icons/ToolIcon';
 import ToolCard from '@/components/ToolCard';
 import { categories } from '@/data/categories';
 import { toolsInCategory } from '@/data/tools';
@@ -19,8 +20,9 @@ export default function ToolsPage() {
         if (list.length === 0) return null;
         return (
           <section key={c.slug} className="mb-10">
-            <h2 className="mb-4 text-xl font-bold text-slate-900">
-              {c.icon} {c.name}
+            <h2 className="mb-4 flex items-center gap-3 text-xl font-bold text-slate-900">
+              <ToolIcon name={c.icon} size="sm" />
+              {c.name}
             </h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {list.map((t) => (

@@ -1,31 +1,30 @@
-export type CategorySlug = 'finance' | 'image' | 'pdf';
+import type { Category } from './types';
 
-export interface Category {
-  slug: CategorySlug;
-  name: string;
-  description: string;
-  icon: string;
-}
+export type { Category, CategorySlug } from './types';
 
+/** Every category, in display order. A category with no tools stays out of menus and the sitemap. */
 export const categories: Category[] = [
   {
     slug: 'finance',
     name: 'Tax & Salary Calculators',
+    shortName: 'Tax & salary',
     description:
       'Free calculators for taxes, deductions, salaries and pay commissions in the US and India.',
-    icon: '🧮',
+    icon: 'calculator',
   },
   {
     slug: 'image',
     name: 'Image Tools',
+    shortName: 'Image',
     description: 'Resize, convert and compress images right in your browser. Nothing is uploaded.',
-    icon: '🖼️',
+    icon: 'image',
   },
   {
     slug: 'pdf',
     name: 'PDF Tools',
+    shortName: 'PDF',
     description: 'Merge, split and convert PDF files privately in your browser.',
-    icon: '📄',
+    icon: 'file-text',
   },
 ];
 

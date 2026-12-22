@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ToolIcon } from '@/components/icons/ToolIcon';
 import JsonLd from '@/components/seo/JsonLd';
 import ToolCard from '@/components/ToolCard';
 import { SITE } from '@/config/site';
@@ -37,7 +38,7 @@ export default function HomePage() {
         </p>
         <Link
           href="/tools/"
-          className="bg-brand-600 hover:bg-brand-700 mt-6 inline-block rounded-xl px-6 py-3 font-semibold text-white shadow hover:text-white"
+          className="mt-6 inline-block rounded-xl bg-brand-600 px-6 py-3 font-semibold text-white shadow hover:bg-brand-700 hover:text-white"
         >
           Browse all {tools.length} tools
         </Link>
@@ -61,11 +62,9 @@ export default function HomePage() {
               <Link
                 key={c.slug}
                 href={`/category/${c.slug}/`}
-                className="hover:border-brand-500 rounded-2xl border border-slate-200 bg-white p-5 no-underline shadow-sm"
+                className="rounded-2xl border border-slate-200 bg-white p-5 no-underline shadow-sm hover:border-brand-500"
               >
-                <span className="text-3xl" aria-hidden="true">
-                  {c.icon}
-                </span>
+                <ToolIcon name={c.icon} />
                 <p className="mt-2 font-semibold text-slate-900">{c.name}</p>
                 <p className="text-sm text-slate-600">{c.description}</p>
                 <p className="mt-2 text-xs text-slate-500">

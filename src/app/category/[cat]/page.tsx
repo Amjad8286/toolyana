@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ToolIcon } from '@/components/icons/ToolIcon';
 import Breadcrumbs from '@/components/layout/Breadcrumbs';
 import ToolCard from '@/components/ToolCard';
 import { categories, getCategory } from '@/data/categories';
@@ -39,8 +40,9 @@ export default async function CategoryPage({ params }: Props) {
           { name: category.name, href: `/category/${category.slug}/` },
         ]}
       />
-      <h1 className="text-3xl font-extrabold text-slate-900">
-        {category.icon} {category.name}
+      <h1 className="flex items-center gap-3 text-3xl font-extrabold text-slate-900">
+        <ToolIcon name={category.icon} />
+        {category.name}
       </h1>
       <p className="mt-2 mb-8 max-w-2xl text-slate-600">{category.description}</p>
       {list.length > 0 ? (
