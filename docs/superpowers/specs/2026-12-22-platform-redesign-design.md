@@ -164,30 +164,32 @@ Future, built now, **off on the live site** (`NEXT_PUBLIC_ACCOUNTS_MODE` unset):
 
 ### 7.3 Colour tokens (verified WCAG AA)
 
-Semantic CSS variables in `src/app/globals.css` under `:root` and `.dark`, exposed to Tailwind with `@theme inline`, dark variant `@custom-variant dark (&:where(.dark, .dark *))`. Components use only semantic utilities (`bg-surface`, `text-fg-muted`, `border-border`…), never raw hex or `slate-*`.
+Semantic CSS variables in `src/app/globals.css` under `:root` and `.dark`, exposed to Tailwind with `@theme inline`, dark variant `@custom-variant dark (&:where(.dark, .dark *))`. Components use only semantic utilities (`bg-surface`, `text-fg-muted`, `border-line`…), never raw hex or `slate-*`.
 
-| Token | Light | Dark | Notes |
+| Token (Tailwind colour name) | Light | Dark | Notes |
 | --- | --- | --- | --- |
-| `bg` (canvas) | `#f8fafc` | `#020617` | |
+| `canvas` (page) | `#f8fafc` | `#020617` | |
 | `surface` (cards) | `#ffffff` | `#0f172a` (ink) | |
 | `surface-2` (fills, chips) | `#f1f5f9` | `#1e293b` | |
 | `surface-3` (hover/pressed) | `#e2e8f0` | `#334155` | |
-| `border` (hairline) | `#e2e8f0` | `#1e293b` | decorative |
-| `border-strong` (inputs) | `#7f8da3` | `#64748b` | ≥ 3:1 on surface |
+| `line` (hairline borders) | `#e2e8f0` | `#1e293b` | decorative |
+| `line-strong` (inputs) | `#7f8da3` | `#64748b` | ≥ 3:1 on surface |
 | `fg` | `#0f172a` | `#f1f5f9` | 17:1 / 16:1 |
 | `fg-muted` | `#475569` | `#94a3b8` | ≥ 5.7:1 |
-| `fg-subtle` | `#5f6f86` | `#8796ab` | ≥ 4.6:1 on bg, surface, surface-2 |
-| `primary` | `#4f46e5` | `#4f46e5` | white text 6.3:1 |
-| `primary-hover` | `#4338ca` | `#4338ca` | |
-| `primary-fg` (links, active) | `#4f46e5` | `#a5b4fc` | 6.0:1 / 9.0:1 |
-| `primary-soft` / `-fg` | `#eef2ff` / `#4338ca` | indigo-500 at 16% / `#c7d2fe` | 7.1:1 / 10:1 |
+| `fg-subtle` | `#5f6f86` | `#8796ab` | ≥ 4.6:1 on canvas, surface, surface-2 |
+| `primary` / `primary-hover` / `on-primary` | `#4f46e5` / `#4338ca` / `#ffffff` | same | white on primary 6.3:1 |
+| `accent` (links, active, icons) | `#4f46e5` | `#a5b4fc` | 6.0:1 / 9.0:1 |
+| `accent-soft` / `on-accent-soft` | `#eef2ff` / `#4338ca` | indigo-500 at 16% / `#c7d2fe` | 7.1:1 / 10:1 |
 | `spark` | `#fbbf24` | `#fbbf24` | graphics only |
 | `spark-strong` (star stroke) | `#d97706` | `#fbbf24` | 3.2:1 / 10.7:1 |
-| `spark-soft` / `-fg` ("New") | `#fffbeb` / `#b45309` | amber-400 at 14% / `#fcd34d` | 4.8:1 / 9.3:1 |
-| `success` soft / fg | `#ecfdf5` / `#047857` | emerald-500 at 14% / `#34d399` | 5.2:1 / 7.5:1 |
-| `warning` soft / fg | `#fffbeb` / `#b45309` | amber-500 at 14% / `#fcd34d` | |
-| `danger` soft / fg | `#fef2f2` / `#b91c1c` | red-500 at 14% / `#fca5a5` | 5.9:1 / 8.3:1 |
+| `spark-soft` / `on-spark-soft` ("New") | `#fffbeb` / `#b45309` | amber-400 at 14% / `#fcd34d` | 4.8:1 / 9.3:1 |
+| `success-soft` / `on-success-soft` | `#ecfdf5` / `#047857` | emerald-500 at 14% / `#34d399` | 5.2:1 / 7.5:1 |
+| `warning-soft` / `on-warning-soft` | `#fffbeb` / `#b45309` | amber-500 at 14% / `#fcd34d` | |
+| `danger-soft` / `on-danger-soft` | `#fef2f2` / `#b91c1c` | red-500 at 14% / `#fca5a5` | 5.9:1 / 8.3:1 |
+| `danger` (solid buttons) | `#dc2626` | `#dc2626` | white text 4.8:1 |
 | `ring` (focus) | `#6366f1` | `#818cf8` | 2px outline, 2px offset |
+
+Radii: `rounded-card` 18px, `rounded-control` 10px, `rounded-tile` 12px. Shadows: `shadow-card`, `shadow-lift` (hover), `shadow-pop` (menus, dialogs); none in dark, borders instead. Fonts: `font-sans` (Inter), `font-display` (Plus Jakarta Sans).
 
 The brand scale `brand-50 … brand-950` stays (Tailwind indigo values, matching the logo). `theme-color` meta: `#ffffff` light, `#0f172a` dark.
 
@@ -286,7 +288,7 @@ The H1 and one-line summary stay at the top; the long intro moves below the tool
 
 ## 10. Tool registry architecture
 
-- **Types** in `src/data/types.ts`: `Tool` (existing fields + `icon: IconName`, `tags?`, `keywords?`, `tier?: 'free' | 'pro'` (default free), `added: string` (ISO), `popularity?: number`), `Faq`, `Category`, `CategorySlug`.
+- **Types** in `src/data/types.ts`: `Tool` (existing fields + `icon: IconName`, `keywords?` (search terms; no separate tags field), `tier?: 'free' | 'pro'` (default free), `added: string` (ISO), `popularity?: number`), `Faq`, `Category` (+ `shortName` for chips), `CategorySlug`, `Region`, `ToolIndexItem` (lightweight entry for client components).
 - **Per-tool content:** `src/tools/<folder>/meta.ts` exports the tool's `Tool` object (`satisfies Tool`). Page copy moves there verbatim.
 - **Aggregator:** `src/data/tools.ts` imports each `meta.ts` and keeps today's helpers (`tools`, `getTool`, `toolsInCategory`, `relatedTools`) plus `popularTools()`, `isNew()`, `toolIndex()` (lightweight entries for client components).
 - **Renderer:** `ToolRenderer.tsx` keeps one `dynamic(() => import(...))` line per tool (code splitting needs static paths).
