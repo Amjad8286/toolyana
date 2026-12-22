@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ToolIcon } from '@/components/icons/ToolIcon';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
 import { liveCategories } from '@/data/tools';
+import { toolCountLabel } from '@/lib/directory/logic';
 
 const LINKS = [
   { href: '/tools/', label: 'All tools' },
@@ -26,10 +27,10 @@ export function MobileNavPanel() {
             <Link href={`/category/${c.slug}/`} className={rowClass}>
               <ToolIcon name={c.icon} size="sm" />
               <span className="min-w-0 flex-1">{c.name}</span>
-              <span className="text-sm font-normal text-fg-subtle">
+              <span aria-hidden="true" className="text-sm font-normal text-fg-subtle">
                 {c.count}
-                <span className="sr-only">{c.count === 1 ? ' tool' : ' tools'}</span>
               </span>
+              <span className="sr-only">{toolCountLabel(c.count)}</span>
             </Link>
           </li>
         ))}

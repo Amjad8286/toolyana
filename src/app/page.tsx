@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { ToolIcon } from '@/components/icons/ToolIcon';
 import JsonLd from '@/components/seo/JsonLd';
-import ToolCard from '@/components/ToolCard';
+import { ToolCard } from '@/components/tools/ToolCard';
 import { SITE } from '@/config/site';
 import { categories } from '@/data/categories';
-import { tools, toolsInCategory } from '@/data/tools';
+import { toIndexItem, tools, toolsInCategory } from '@/data/tools';
 import { pageMetadata } from '@/lib/seo';
 import { Container } from '@/components/ui/Container';
 
@@ -49,7 +49,7 @@ export default function HomePage() {
         <h2 className="mb-4 text-xl font-bold text-slate-900">Popular tools</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {tools.slice(0, 6).map((t) => (
-            <ToolCard key={t.slug} tool={t} />
+            <ToolCard key={t.slug} tool={toIndexItem(t)} showFavourite />
           ))}
         </div>
       </section>

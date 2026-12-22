@@ -1,9 +1,8 @@
-import { ToolIcon } from '@/components/icons/ToolIcon';
-import ToolCard from '@/components/ToolCard';
-import { categories } from '@/data/categories';
-import { toolsInCategory } from '@/data/tools';
-import { pageMetadata } from '@/lib/seo';
+import { ToolDirectory } from '@/components/tools/ToolDirectory';
 import { Container } from '@/components/ui/Container';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { liveCategories, toolIndex } from '@/data/tools';
+import { pageMetadata } from '@/lib/seo';
 
 export const metadata = pageMetadata({
   title: 'All Free Online Tools',
@@ -12,27 +11,20 @@ export const metadata = pageMetadata({
   path: '/tools/',
 });
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 export default function ToolsPage() {
+  const items = toolIndex();
+  const categories = liveCategories();
   return (
-    <Container className="py-10">
-      <h1 className="mb-8 text-3xl font-extrabold text-slate-900">All tools</h1>
-      {categories.map((c) => {
-        const list = toolsInCategory(c.slug);
-        if (list.length === 0) return null;
-        return (
-          <section key={c.slug} className="mb-10">
-            <h2 className="mb-4 flex items-center gap-3 text-xl font-bold text-slate-900">
-              <ToolIcon name={c.icon} size="sm" />
-              {c.name}
-            </h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {list.map((t) => (
-                <ToolCard key={t.slug} tool={t} />
-              ))}
-            </div>
-          </section>
-        );
-      })}
+    <Container className="py-10 sm:py-14">
+      <PageHeader
+        title="All tools"
+        description={`${plural(items.length, 'free tool', 'free tools')} in ${plural(categories.length, 'category', 'categories')}. Everything runs in your browser.`}
+      />
+      <div className="mt-8">
+        <ToolDirectory items={items} categories={categories} />
+      </div>
     </Container>
   );
 }

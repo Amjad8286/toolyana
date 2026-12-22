@@ -2,8 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { ToolIcon } from '@/components/icons/ToolIcon';
 import { liveCategories, popularTools, tools } from '@/data/tools';
-
-const plural = (n: number) => `${n} ${n === 1 ? 'tool' : 'tools'}`;
+import { toolCountLabel } from '@/lib/directory/logic';
 
 /** Contents of the header's Tools menu: live categories, popular tools, and the full list. */
 export function ToolsMenuPanel() {
@@ -24,7 +23,9 @@ export function ToolsMenuPanel() {
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-baseline gap-x-2 font-semibold text-fg">
                     {c.name}
-                    <span className="text-xs font-medium text-fg-subtle">{plural(c.count)}</span>
+                    <span className="text-xs font-medium text-fg-subtle">
+                      {toolCountLabel(c.count)}
+                    </span>
                   </span>
                   <span className="mt-0.5 line-clamp-2 block text-sm text-fg-muted">
                     {c.description}
@@ -56,7 +57,7 @@ export function ToolsMenuPanel() {
           href="/tools/"
           className="mt-auto flex items-center gap-1.5 rounded-control px-3 py-2.5 text-sm font-semibold text-accent hover:underline hover:underline-offset-4"
         >
-          Browse all {plural(tools.length)}
+          Browse all {toolCountLabel(tools.length)}
           <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
       </div>

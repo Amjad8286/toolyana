@@ -3,12 +3,12 @@ import { notFound } from 'next/navigation';
 import AdSlot from '@/components/ads/AdSlot';
 import Breadcrumbs, { breadcrumbSchema } from '@/components/layout/Breadcrumbs';
 import JsonLd from '@/components/seo/JsonLd';
-import ToolCard from '@/components/ToolCard';
+import { ToolCard } from '@/components/tools/ToolCard';
 import ToolRenderer from '@/components/ToolRenderer';
 import { SITE } from '@/config/site';
 import { getCategory } from '@/data/categories';
 import { formatDate } from '@/data/posts';
-import { getTool, relatedTools, tools } from '@/data/tools';
+import { getTool, relatedTools, toIndexItem, tools } from '@/data/tools';
 import { pageMetadata } from '@/lib/seo';
 import { Container } from '@/components/ui/Container';
 
@@ -126,7 +126,7 @@ export default async function ToolPage({ params }: Props) {
           <h2 className="text-lg font-bold text-slate-900">Related tools</h2>
           <div className="grid gap-4">
             {relatedTools(tool).map((t) => (
-              <ToolCard key={t.slug} tool={t} />
+              <ToolCard key={t.slug} tool={toIndexItem(t)} />
             ))}
           </div>
           <AdSlot slot="tool-sidebar" minHeight={600} className="hidden lg:block" />
