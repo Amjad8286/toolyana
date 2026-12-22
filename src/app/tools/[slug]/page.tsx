@@ -10,6 +10,7 @@ import { getCategory } from '@/data/categories';
 import { formatDate } from '@/data/posts';
 import { getTool, relatedTools, tools } from '@/data/tools';
 import { pageMetadata } from '@/lib/seo';
+import { Container } from '@/components/ui/Container';
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -46,7 +47,7 @@ export default async function ToolPage({ params }: Props) {
   ];
 
   return (
-    <>
+    <Container className="py-10">
       <JsonLd
         data={[
           {
@@ -131,6 +132,6 @@ export default async function ToolPage({ params }: Props) {
           <AdSlot slot="tool-sidebar" minHeight={600} className="hidden lg:block" />
         </aside>
       </div>
-    </>
+    </Container>
   );
 }

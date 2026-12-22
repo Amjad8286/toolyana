@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { SITE } from '@/config/site';
 
@@ -21,17 +22,20 @@ export function breadcrumbSchema(items: Crumb[]) {
 
 export default function Breadcrumbs({ items }: { items: Crumb[] }) {
   return (
-    <nav aria-label="Breadcrumb" className="mb-4 text-sm text-slate-500">
-      <ol className="flex flex-wrap items-center gap-1">
+    <nav aria-label="Breadcrumb" className="mb-4 text-sm text-fg-muted">
+      <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
         {items.map((c, i) => (
-          <li key={c.href} className="flex items-center gap-1">
-            {i > 0 && <span aria-hidden="true">/</span>}
+          <li key={c.href} className="flex items-center gap-1.5">
+            {i > 0 && <ChevronRight className="size-3.5 shrink-0 text-fg-subtle" />}
             {i === items.length - 1 ? (
-              <span aria-current="page" className="text-slate-700">
+              <span aria-current="page" className="font-medium text-fg">
                 {c.name}
               </span>
             ) : (
-              <Link href={c.href} className="hover:text-brand-700 text-slate-500">
+              <Link
+                href={c.href}
+                className="rounded-sm underline-offset-4 transition-colors duration-150 hover:text-fg hover:underline motion-reduce:transition-none"
+              >
                 {c.name}
               </Link>
             )}

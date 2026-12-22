@@ -46,7 +46,7 @@ export default function AdSlot({
   if (ADS_ENABLED) {
     return (
       <aside className={`my-8 ${className}`} aria-label={label}>
-        <p className="mb-1 text-center text-[11px] tracking-wider text-slate-400 uppercase">
+        <p className="mb-1 text-center text-[11px] tracking-wider text-fg-subtle uppercase">
           {label}
         </p>
         <div style={{ minHeight }}>
@@ -66,7 +66,7 @@ export default function AdSlot({
   if (process.env.NODE_ENV === 'development') {
     return (
       <div
-        className={`my-8 flex items-center justify-center rounded-xl border-2 border-dashed border-slate-300 text-sm text-slate-400 ${className}`}
+        className={`my-8 flex items-center justify-center rounded-card border-2 border-dashed border-line-strong/60 text-sm text-fg-subtle ${className}`}
         style={{ minHeight }}
       >
         Ad slot &quot;{slot}&quot; (hidden until AdSense is approved)

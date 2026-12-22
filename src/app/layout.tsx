@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import Script from 'next/script';
 import type { ReactNode } from 'react';
-import Footer from '@/components/layout/Footer';
-import Header from '@/components/layout/Header';
+import { SiteFooter } from '@/components/layout/SiteFooter';
+import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SearchHost } from '@/components/search/SearchHost';
 import { ADS_ENABLED, ADSENSE_CLIENT, SITE } from '@/config/site';
 import { THEME_SCRIPT } from '@/lib/theme';
@@ -49,15 +49,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="flex min-h-screen flex-col bg-canvas font-sans text-fg">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:rounded focus:bg-white focus:p-2"
+          className="sr-only z-50 rounded-control bg-surface px-4 py-2 font-semibold text-fg shadow-pop focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
         >
           Skip to content
         </a>
-        <Header />
-        <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+        <SiteHeader />
+        {/* Pages lay out their own width (Container), so sections can run edge to edge. */}
+        <main id="main" className="flex-1">
           {children}
         </main>
-        <Footer />
+        <SiteFooter />
         <SearchHost />
         {ADS_ENABLED && (
           <Script

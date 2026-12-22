@@ -3,6 +3,7 @@ import ToolCard from '@/components/ToolCard';
 import { categories } from '@/data/categories';
 import { toolsInCategory } from '@/data/tools';
 import { pageMetadata } from '@/lib/seo';
+import { Container } from '@/components/ui/Container';
 
 export const metadata = pageMetadata({
   title: 'All Free Online Tools',
@@ -13,7 +14,7 @@ export const metadata = pageMetadata({
 
 export default function ToolsPage() {
   return (
-    <>
+    <Container className="py-10">
       <h1 className="mb-8 text-3xl font-extrabold text-slate-900">All tools</h1>
       {categories.map((c) => {
         const list = toolsInCategory(c.slug);
@@ -32,6 +33,6 @@ export default function ToolsPage() {
           </section>
         );
       })}
-    </>
+    </Container>
   );
 }

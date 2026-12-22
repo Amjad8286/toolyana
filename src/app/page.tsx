@@ -6,6 +6,7 @@ import { SITE } from '@/config/site';
 import { categories } from '@/data/categories';
 import { tools, toolsInCategory } from '@/data/tools';
 import { pageMetadata } from '@/lib/seo';
+import { Container } from '@/components/ui/Container';
 
 export const metadata = pageMetadata({
   title: `${SITE.name}: Free Online Calculators, Image & PDF Tools`,
@@ -15,7 +16,7 @@ export const metadata = pageMetadata({
 
 export default function HomePage() {
   return (
-    <>
+    <Container className="py-10">
       <JsonLd
         data={[
           { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE.name, url: SITE.url },
@@ -75,6 +76,6 @@ export default function HomePage() {
           })}
         </div>
       </section>
-    </>
+    </Container>
   );
 }

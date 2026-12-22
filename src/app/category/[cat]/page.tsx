@@ -7,6 +7,7 @@ import ToolCard from '@/components/ToolCard';
 import { categories, getCategory } from '@/data/categories';
 import { toolsInCategory } from '@/data/tools';
 import { pageMetadata } from '@/lib/seo';
+import { Container } from '@/components/ui/Container';
 
 type Props = { params: Promise<{ cat: string }> };
 
@@ -33,7 +34,7 @@ export default async function CategoryPage({ params }: Props) {
   const list = toolsInCategory(category.slug);
 
   return (
-    <>
+    <Container className="py-10">
       <Breadcrumbs
         items={[
           { name: 'Home', href: '/' },
@@ -56,6 +57,6 @@ export default async function CategoryPage({ params }: Props) {
           New tools are coming here soon. <Link href="/tools/">Browse all tools</Link>.
         </p>
       )}
-    </>
+    </Container>
   );
 }
