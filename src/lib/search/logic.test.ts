@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isSearchShortcut, normalize, searchItems, tokenize, type SearchItem } from './logic';
+import {
+  isSearchShortcut,
+  normalize,
+  searchItems,
+  tokenize,
+  toolsBySlug,
+  type SearchItem,
+} from './logic';
 
 const item = (o: Partial<SearchItem> & Pick<SearchItem, 'id' | 'title'>): SearchItem => ({
   kind: 'tool',
@@ -97,4 +104,16 @@ describe('isSearchShortcut', () => {
     expect(isSearchShortcut(ev({ key: '/', ctrlKey: true }))).toBe(false);
     expect(isSearchShortcut(ev({ key: 'k', metaKey: true, altKey: true }))).toBe(false);
   });
+});
+
+describe('toolsBySlug', () => {
+  it('returns tools in the order asked, dropping unknown slugs and non-tools', () => {
+    const category = item({ id: 'image', title: 'Image Tools', kind: 'category' });
+    const items = [...all, category];
+    expect(toolsBySlug(items, ['resizer', 'gone', 'tips', 'image']).map((i) => i.id)).toEqual([
+      'resizer',
+      'tips',
+    ]);
+  });
+  it('is empty when nothing is asked for', () => expect(toolsBySlug(all, [])).toEqual([]));
 });

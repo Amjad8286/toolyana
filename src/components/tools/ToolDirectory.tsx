@@ -209,7 +209,7 @@ export function ToolDirectory({
 
       <h2 className="sr-only">Results</h2>
       {results.length > 0 ? (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {results.map((t) => (
             <li key={t.slug}>
               <ToolCard tool={t} showFavourite />

@@ -14,7 +14,7 @@ export type ToolCardData = Pick<ToolIndexItem, 'slug' | 'name' | 'summary' | 'ic
 /**
  * A tool in a grid or list. Used by server pages and the client directory alike, so it has no
  * 'use client' of its own. The title link covers the card; the favourite button sits above it.
- * `compact` is one row (icon, name, category) for side lists.
+ * `compact` is one row (icon, name, category) for side lists; long names wrap to two lines.
  */
 export function ToolCard({
   tool,
@@ -44,10 +44,10 @@ export function ToolCard({
 
   if (variant === 'compact') {
     return (
-      <Card as="article" interactive className="group flex items-center gap-3 p-3">
+      <Card as="article" interactive className="group flex h-full items-center gap-3 p-3">
         <ToolIcon name={tool.icon} size="sm" />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm leading-snug font-semibold text-fg">{title}</h3>
+          <h3 className="line-clamp-2 text-sm leading-snug font-semibold text-fg">{title}</h3>
           {tool.categoryName && (
             <p className="truncate text-xs text-fg-subtle">{tool.categoryName}</p>
           )}

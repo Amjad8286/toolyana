@@ -1,12 +1,18 @@
+import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { ToolIcon } from '@/components/icons/ToolIcon';
+import { PostCard } from '@/components/blog/PostCard';
+import { FavouritesSection } from '@/components/home/FavouritesSection';
+import { Hero } from '@/components/home/Hero';
+import { TrustStrip } from '@/components/home/TrustStrip';
 import JsonLd from '@/components/seo/JsonLd';
+import { CategoryCard } from '@/components/tools/CategoryCard';
 import { ToolCard } from '@/components/tools/ToolCard';
-import { SITE } from '@/config/site';
-import { categories } from '@/data/categories';
-import { toIndexItem, tools, toolsInCategory } from '@/data/tools';
-import { pageMetadata } from '@/lib/seo';
 import { Container } from '@/components/ui/Container';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { SITE } from '@/config/site';
+import { sortedPosts } from '@/data/posts';
+import { liveCategories, popularTools, toIndexItem, toolIndex } from '@/data/tools';
+import { pageMetadata } from '@/lib/seo';
 
 export const metadata = pageMetadata({
   title: `${SITE.name}: Free Online Calculators, Image & PDF Tools`,
@@ -14,9 +20,25 @@ export const metadata = pageMetadata({
   path: '/',
 });
 
-export default function HomePage() {
+function ViewAll({ href, children }: { href: string; children: string }) {
   return (
-    <Container className="py-10">
+    <Link
+      href={href}
+      className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-accent hover:underline"
+    >
+      {children}
+      <ArrowRight aria-hidden="true" className="size-4" />
+    </Link>
+  );
+}
+
+export default function HomePage() {
+  const ranked = popularTools(Infinity);
+  const popular = ranked.slice(0, 6);
+  const posts = sortedPosts().slice(0, 3);
+
+  return (
+    <>
       <JsonLd
         data={[
           { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE.name, url: SITE.url },
@@ -29,53 +51,63 @@ export default function HomePage() {
           },
         ]}
       />
-      <section className="py-10 text-center sm:py-16">
-        <h1 className="mx-auto max-w-3xl text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
-          Free online tools that <span className="text-brand-600">just work</span>
-        </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-600">
-          Tax and salary calculators, image tools and PDF tools. No sign-up, no uploads: everything
-          runs privately in your browser.
-        </p>
-        <Link
-          href="/tools/"
-          className="mt-6 inline-block rounded-xl bg-brand-600 px-6 py-3 font-semibold text-white shadow hover:bg-brand-700 hover:text-white"
+      <Hero popular={ranked.slice(0, 4).map((t) => ({ slug: t.slug, name: t.h1 }))} />
+
+      <Container className="py-12 sm:py-16">
+        <TrustStrip />
+
+        <section aria-labelledby="popular-heading" className="mt-16 sm:mt-20">
+          <SectionHeader
+            id="popular-heading"
+            title="Popular tools"
+            action={<ViewAll href="/tools/">View all tools</ViewAll>}
+          />
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {popular.map((t) => (
+              <li key={t.slug}>
+                <ToolCard tool={toIndexItem(t)} showFavourite />
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <FavouritesSection />
+
+        <section
+          id="categories"
+          aria-labelledby="categories-heading"
+          className="mt-16 scroll-mt-24 sm:mt-20"
         >
-          Browse all {tools.length} tools
-        </Link>
-      </section>
+          <SectionHeader id="categories-heading" title="Browse by category" />
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {liveCategories().map((c) => (
+              <li key={c.slug}>
+                <CategoryCard
+                  category={c}
+                  tools={toolIndex(ranked.filter((t) => t.category === c.slug)).slice(0, 3)}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <section className="mb-12">
-        <h2 className="mb-4 text-xl font-bold text-slate-900">Popular tools</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {tools.slice(0, 6).map((t) => (
-            <ToolCard key={t.slug} tool={toIndexItem(t)} showFavourite />
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <h2 className="mb-4 text-xl font-bold text-slate-900">Categories</h2>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {categories.map((c) => {
-            const count = toolsInCategory(c.slug).length;
-            return (
-              <Link
-                key={c.slug}
-                href={`/category/${c.slug}/`}
-                className="rounded-2xl border border-slate-200 bg-white p-5 no-underline shadow-sm hover:border-brand-500"
-              >
-                <ToolIcon name={c.icon} />
-                <p className="mt-2 font-semibold text-slate-900">{c.name}</p>
-                <p className="text-sm text-slate-600">{c.description}</p>
-                <p className="mt-2 text-xs text-slate-500">
-                  {count > 0 ? `${count} tools` : 'Coming soon'}
-                </p>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-    </Container>
+        {posts.length > 0 && (
+          <section aria-labelledby="guides-heading" className="mt-16 sm:mt-20">
+            <SectionHeader
+              id="guides-heading"
+              title="Latest guides"
+              action={<ViewAll href="/blog/">All guides</ViewAll>}
+            />
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {posts.map((p) => (
+                <li key={p.slug}>
+                  <PostCard post={p} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </Container>
+    </>
   );
 }

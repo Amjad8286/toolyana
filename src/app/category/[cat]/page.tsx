@@ -81,7 +81,7 @@ export default async function CategoryPage({ params }: Props) {
       {others.length > 0 && (
         <section aria-labelledby="explore-heading" className="mt-16">
           <SectionHeader id="explore-heading" title="Explore other categories" />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {others.map((c) => (
               <CategoryCard key={c.slug} category={c} tools={topTools(c.slug)} />
             ))}

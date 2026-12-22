@@ -105,6 +105,16 @@ export function searchItems(items: readonly SearchItem[], query: string, limit =
     .map((r) => r.item);
 }
 
+/**
+ * The tools among `items` for the given slugs, in the order of `slugs`. Slugs that match no tool
+ * (a removed tool still in someone's favourites) are dropped.
+ */
+export function toolsBySlug(items: readonly SearchItem[], slugs: readonly string[]): SearchItem[] {
+  if (slugs.length === 0) return [];
+  const tools = new Map(items.filter((i) => i.kind === 'tool').map((i) => [i.id, i]));
+  return slugs.flatMap((slug) => tools.get(slug) ?? []);
+}
+
 export function toolToSearchItem(t: ToolIndexItem): SearchItem {
   return {
     kind: 'tool',
