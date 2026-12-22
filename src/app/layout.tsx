@@ -4,6 +4,7 @@ import Script from 'next/script';
 import type { ReactNode } from 'react';
 import Footer from '@/components/layout/Footer';
 import Header from '@/components/layout/Header';
+import { SearchHost } from '@/components/search/SearchHost';
 import { ADS_ENABLED, ADSENSE_CLIENT, SITE } from '@/config/site';
 import { THEME_SCRIPT } from '@/lib/theme';
 import './globals.css';
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
         <Footer />
+        <SearchHost />
         {ADS_ENABLED && (
           <Script
             async
