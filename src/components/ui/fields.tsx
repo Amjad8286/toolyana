@@ -1,7 +1,15 @@
-import type { ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import type { ComponentProps, ReactNode } from 'react';
+import { cx } from './cx';
+import { rovingTarget } from './roving';
 
+// Inputs are 44px tall (text-base line + py-2.5 + border) so they meet the touch target size.
 const inputClass =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100';
+  'w-full rounded-control border border-line-strong bg-surface px-3 py-2.5 text-base text-fg shadow-card outline-hidden transition-colors duration-150 placeholder:text-fg-subtle focus:border-accent focus:ring-2 focus:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none';
+
+const labelClass = 'mb-1.5 block text-sm font-medium text-fg';
+const hintClass = 'mt-1.5 text-xs leading-5 text-fg-subtle';
+const hintId = (id: string) => `${id}-hint`;
 
 interface NumberFieldProps {
   id: string;
@@ -28,12 +36,12 @@ export function NumberField({
 }: NumberFieldProps) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-slate-700">
+      <label htmlFor={id} className={labelClass}>
         {label}
       </label>
       <div className="relative">
         {prefix && (
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500">
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-fg-subtle">
             {prefix}
           </span>
         )}
@@ -45,15 +53,84 @@ export function NumberField({
           step={step ?? 'any'}
           value={value}
           onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
-          className={`${inputClass} ${prefix ? 'pl-8' : ''} ${suffix ? 'pr-12' : ''}`}
+          aria-describedby={hint ? hintId(id) : undefined}
+          className={cx(inputClass, 'tabular-nums', prefix && 'pl-8', suffix && 'pr-12')}
         />
         {suffix && (
-          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-500">
+          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-fg-subtle">
             {suffix}
           </span>
         )}
       </div>
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {hint && (
+        <p id={hintId(id)} className={hintClass}>
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface TextFieldProps extends Omit<ComponentProps<'input'>, 'id' | 'value' | 'onChange' | 'type'> {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: 'text' | 'search' | 'email' | 'url' | 'password';
+  hint?: string;
+  /** A decorative icon inside the field, on the left (a search glass). */
+  icon?: ReactNode;
+  /** Keep the label for screen readers only, when the icon and placeholder make it obvious. */
+  hideLabel?: boolean;
+}
+
+export function TextField({
+  id,
+  label,
+  value,
+  onChange,
+  type = 'text',
+  hint,
+  icon,
+  hideLabel,
+  className, // sizes the wrapper (label + input), not the input
+  ...props
+}: TextFieldProps) {
+  const hasIcon = Boolean(icon);
+  return (
+    <div className={className}>
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : labelClass}>
+        {label}
+      </label>
+      <div className="relative">
+        {hasIcon && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-fg-subtle [&_svg]:size-5"
+          >
+            {icon}
+          </span>
+        )}
+        <input
+          id={id}
+          type={type}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-describedby={hint ? hintId(id) : undefined}
+          className={cx(
+            inputClass,
+            hasIcon && 'pl-10',
+            // The browser's own clear button clashes with the design; Esc still clears.
+            type === 'search' && '[&::-webkit-search-cancel-button]:appearance-none',
+          )}
+          {...props}
+        />
+      </div>
+      {hint && (
+        <p id={hintId(id)} className={hintClass}>
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -75,25 +152,35 @@ export function SelectField<T extends string>({
 }: SelectFieldProps<T>) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-slate-700">
+      <label htmlFor={id} className={labelClass}>
         {label}
       </label>
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value as T)}
-        className={inputClass}
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <select
+          id={id}
+          value={value}
+          onChange={(e) => onChange(e.target.value as T)}
+          className={cx(inputClass, 'appearance-none pr-10')}
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-3 size-5 -translate-y-1/2 text-fg-subtle"
+        />
+      </div>
     </div>
   );
 }
 
+/**
+ * A radio group drawn as a segmented control. One tab stop: arrow keys, Home and End move the
+ * selection, as in a native radio group.
+ */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -105,24 +192,122 @@ export function Segmented<T extends string>({
   options: { value: T; label: string }[];
   label: string;
 }) {
+  const selected = options.findIndex((o) => o.value === value);
+  const tabStop = selected === -1 ? 0 : selected;
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg bg-slate-100 p-1">
-      {options.map((o) => (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="inline-flex max-w-full flex-wrap gap-1 rounded-control bg-surface-2 p-1"
+    >
+      {options.map((o, i) => (
         <button
           key={o.value}
           type="button"
           role="radio"
-          aria-checked={value === o.value}
+          aria-checked={i === selected}
+          tabIndex={i === tabStop ? 0 : -1}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-            value === o.value
-              ? 'text-brand-700 bg-white shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
+          onKeyDown={(e) => {
+            const next = rovingTarget(e.key, i, options.length);
+            const target = next === null ? undefined : options[next];
+            if (next === null || !target) return;
+            e.preventDefault();
+            onChange(target.value);
+            e.currentTarget.parentElement
+              ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
+              [next]?.focus();
+          }}
+          className={cx(
+            'min-h-9 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none pointer-coarse:min-h-11',
+            i === selected
+              ? 'bg-surface text-fg shadow-card dark:bg-surface-3'
+              : 'text-fg-muted hover:text-fg',
+          )}
         >
           {o.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+export function Checkbox({
+  id,
+  label,
+  checked,
+  onChange,
+}: {
+  id: string;
+  label: ReactNode;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex min-h-9 items-center gap-3 pointer-coarse:min-h-11">
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="size-4.5 shrink-0 accent-primary"
+      />
+      <label htmlFor={id} className="text-sm text-fg">
+        {label}
+      </label>
+    </div>
+  );
+}
+
+export function Range({
+  id,
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  onChange,
+  valueLabel,
+  hint,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (value: number) => void;
+  /** What to show for the value ("80%"); defaults to the number. */
+  valueLabel?: string;
+  hint?: string;
+}) {
+  return (
+    <div>
+      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className="text-sm font-medium text-fg">
+          {label}
+        </label>
+        <output htmlFor={id} className="text-sm font-medium text-fg-muted tabular-nums">
+          {valueLabel ?? value}
+        </output>
+      </div>
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        aria-describedby={hint ? hintId(id) : undefined}
+        aria-valuetext={valueLabel}
+        className="h-6 w-full accent-primary pointer-coarse:h-11"
+      />
+      {hint && (
+        <p id={hintId(id)} className={hintClass}>
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -138,10 +323,34 @@ export function ResultRow({
 }) {
   return (
     <div
-      className={`flex items-center justify-between gap-4 py-2 ${strong ? 'text-lg font-bold text-slate-900' : 'text-slate-700'}`}
+      className={cx(
+        'flex items-center justify-between gap-4 py-2',
+        strong ? 'text-lg font-bold text-fg' : 'text-fg-muted',
+      )}
     >
       <span>{label}</span>
-      <span className="tabular-nums">{value}</span>
+      <span className="text-right tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+/** The headline result of a tool: one big number with its label. */
+export function ResultHero({
+  label,
+  value,
+  caption,
+}: {
+  label: string;
+  value: ReactNode;
+  caption?: ReactNode;
+}) {
+  return (
+    <div className="rounded-card bg-accent-soft px-5 py-4">
+      <p className="text-sm font-medium text-fg-muted">{label}</p>
+      <p className="mt-1 font-display text-4xl leading-tight font-extrabold tracking-tight break-words text-on-accent-soft tabular-nums">
+        {value}
+      </p>
+      {caption && <p className="mt-1 text-sm text-fg-muted">{caption}</p>}
     </div>
   );
 }
@@ -149,7 +358,7 @@ export function ResultRow({
 export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 ${className}`}
+      className={cx('rounded-card border border-line bg-surface p-5 shadow-card sm:p-6', className)}
     >
       {children}
     </div>

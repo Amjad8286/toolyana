@@ -184,6 +184,10 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  /* Lucide line icons at the brand's 1.75 stroke (they default to 2). A stroke-* utility overrides it. */
+  .lucide {
+    stroke-width: 1.75;
+  }
   ::selection {
     background-color: color-mix(in oklab, var(--primary) 24%, transparent);
   }

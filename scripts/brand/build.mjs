@@ -72,6 +72,12 @@ function faviconSVG() {
 
 const files = {
   [join(brandDir, 'toolyana-logo.svg')]: logoSVG({ tiles: C.indigo, spark: C.spark, text: C.ink }),
+  // For the site header in dark mode: Indigo 300 tiles keep the mark distinct on the ink canvas.
+  [join(brandDir, 'toolyana-logo-dark.svg')]: logoSVG({
+    tiles: C.indigoLight,
+    spark: C.spark,
+    text: C.white,
+  }),
   [join(brandDir, 'toolyana-logo-reversed.svg')]: logoSVG({
     tiles: C.white,
     spark: C.spark,
