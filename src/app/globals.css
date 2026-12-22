@@ -1,51 +1,277 @@
 @import 'tailwindcss';
 
+/* Dark mode follows the .dark class on <html>, set before paint by THEME_SCRIPT (src/lib/theme.ts). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Brand constants. The brand scale is Tailwind's indigo, matching the logo (#4F46E5 = brand-600).
+ * Components should use the semantic colours below, not this scale.
+ */
 @theme {
   --color-brand-50: #eef2ff;
   --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-300: #a5b4fc;
+  --color-brand-400: #818cf8;
   --color-brand-500: #6366f1;
   --color-brand-600: #4f46e5;
   --color-brand-700: #4338ca;
+  --color-brand-800: #3730a3;
   --color-brand-900: #312e81;
+  --color-brand-950: #1e1b4b;
+
   --font-sans:
     var(--font-inter), 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
     sans-serif;
+  --font-display:
+    var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    sans-serif;
+
+  /* The mark's tile language: large outer corners, tight inner ones. */
+  --radius-card: 1.125rem;
+  --radius-control: 0.625rem;
+  --radius-tile: 0.75rem;
+
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-dialog-in: dialog-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-sheet-in: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-pop-in: pop-in 140ms ease-out;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+}
+
+/* Semantic tokens. Values and contrast checks: docs/superpowers/specs/2026-12-22-platform-redesign-design.md §7.3 */
+:root {
+  color-scheme: light;
+  --canvas: #f8fafc;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #e2e8f0;
+  --line: #e2e8f0;
+  --line-strong: #7f8da3;
+  --fg: #0f172a;
+  --fg-muted: #475569;
+  --fg-subtle: #5f6f86;
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --on-primary: #ffffff;
+  --accent: #4f46e5;
+  --accent-soft: #eef2ff;
+  --on-accent-soft: #4338ca;
+  --spark: #fbbf24;
+  --spark-strong: #d97706;
+  --spark-soft: #fffbeb;
+  --on-spark-soft: #b45309;
+  --success-soft: #ecfdf5;
+  --on-success-soft: #047857;
+  --warning-soft: #fffbeb;
+  --on-warning-soft: #b45309;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --on-danger-soft: #b91c1c;
+  --ring: #6366f1;
+  --card-shadow: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.06);
+  --lift-shadow: 0 14px 30px -14px rgb(79 70 229 / 0.3), 0 2px 6px -2px rgb(15 23 42 / 0.08);
+  --pop-shadow: 0 18px 50px -12px rgb(15 23 42 / 0.28), 0 4px 12px -4px rgb(15 23 42 / 0.08);
+  --backdrop: rgb(15 23 42 / 0.45);
+}
+
+.dark {
+  color-scheme: dark;
+  --canvas: #020617;
+  --surface: #0f172a;
+  --surface-2: #1e293b;
+  --surface-3: #334155;
+  --line: #1e293b;
+  --line-strong: #64748b;
+  --fg: #f1f5f9;
+  --fg-muted: #94a3b8;
+  --fg-subtle: #8796ab;
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --on-primary: #ffffff;
+  --accent: #a5b4fc;
+  --accent-soft: rgb(99 102 241 / 0.16);
+  --on-accent-soft: #c7d2fe;
+  --spark: #fbbf24;
+  --spark-strong: #fbbf24;
+  --spark-soft: rgb(251 191 36 / 0.14);
+  --on-spark-soft: #fcd34d;
+  --success-soft: rgb(16 185 129 / 0.14);
+  --on-success-soft: #34d399;
+  --warning-soft: rgb(245 158 11 / 0.14);
+  --on-warning-soft: #fcd34d;
+  --danger: #dc2626;
+  --danger-soft: rgb(239 68 68 / 0.14);
+  --on-danger-soft: #fca5a5;
+  --ring: #818cf8;
+  /* Dark surfaces separate with borders, not shadows; floating layers keep a deep shadow. */
+  --card-shadow: none;
+  --lift-shadow: none;
+  --pop-shadow: 0 18px 50px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(148 163 184 / 0.08);
+  --backdrop: rgb(2 6 23 / 0.7);
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent-soft: var(--on-accent-soft);
+  --color-spark: var(--spark);
+  --color-spark-strong: var(--spark-strong);
+  --color-spark-soft: var(--spark-soft);
+  --color-on-spark-soft: var(--on-spark-soft);
+  --color-success-soft: var(--success-soft);
+  --color-on-success-soft: var(--on-success-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-on-warning-soft: var(--on-warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-on-danger-soft: var(--on-danger-soft);
+  --color-ring: var(--ring);
+  --shadow-card: var(--card-shadow);
+  --shadow-lift: var(--lift-shadow);
+  --shadow-pop: var(--pop-shadow);
 }
 
 @layer base {
   html {
-    @apply bg-slate-50 text-slate-800 antialiased;
+    background-color: var(--canvas);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
   }
-  a {
-    @apply text-brand-600 hover:text-brand-700;
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 24%, transparent);
+  }
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  summary,
+  select:not(:disabled),
+  label[for] {
+    cursor: pointer;
+  }
+  /* A modal <dialog> is open: keep the page behind it still. */
+  html:has(dialog[open]:modal) {
+    overflow: hidden;
+  }
+  dialog::backdrop {
+    background-color: var(--backdrop);
+    backdrop-filter: blur(2px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
+/* The mark's 16-unit grid, faded out from the centre. Decorative backgrounds only. */
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--accent) 10%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--accent) 10%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 25%, transparent 75%);
+}
+
 @layer components {
+  /* Long-form text: blog posts, legal pages and the explanation under each tool. */
+  .prose-tool {
+    @apply text-fg-muted;
+  }
+  .prose-tool > :first-child {
+    @apply mt-0;
+  }
   .prose-tool h2 {
-    @apply mt-10 mb-3 text-2xl font-bold text-slate-900;
+    @apply mt-12 mb-3 text-2xl font-bold tracking-tight text-fg;
   }
   .prose-tool h3 {
-    @apply mt-6 mb-2 text-lg font-semibold text-slate-900;
+    @apply mt-8 mb-2 text-lg font-semibold text-fg;
   }
   .prose-tool p,
   .prose-tool li {
-    @apply leading-7 text-slate-700;
-  }
-  .prose-tool ul {
-    @apply list-disc space-y-1 pl-6;
-  }
-  .prose-tool ol {
-    @apply list-decimal space-y-1 pl-6;
+    @apply leading-7;
   }
   .prose-tool p {
-    @apply my-3;
+    @apply my-4;
+  }
+  .prose-tool ul {
+    @apply my-4 list-disc space-y-2 pl-6 marker:text-accent;
+  }
+  .prose-tool ol {
+    @apply my-4 list-decimal space-y-2 pl-6 marker:font-semibold marker:text-accent;
+  }
+  .prose-tool a {
+    @apply font-medium text-accent underline decoration-accent/40 underline-offset-4 transition-colors hover:decoration-accent;
+  }
+  .prose-tool strong {
+    @apply font-semibold text-fg;
+  }
+  .prose-tool blockquote {
+    @apply my-6 border-l-4 border-accent/40 pl-4 text-fg-muted italic;
+  }
+  .prose-tool code {
+    @apply rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-[0.9em] text-fg;
+  }
+  .prose-tool hr {
+    @apply my-10 border-line;
   }
   .prose-tool table {
-    @apply my-4 w-full border-collapse text-sm;
+    @apply my-6 w-full border-collapse text-sm;
   }
-  .prose-tool th,
+  .prose-tool th {
+    @apply border border-line bg-surface-2 px-3 py-2 text-left font-semibold text-fg;
+  }
   .prose-tool td {
-    @apply border border-slate-200 px-3 py-2 text-left;
+    @apply border border-line px-3 py-2 text-left;
   }
 }
