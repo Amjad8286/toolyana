@@ -79,7 +79,8 @@ export default function HomePage() {
           aria-labelledby="categories-heading"
           className="mt-16 scroll-mt-24 sm:mt-20"
         >
-          <SectionHeader id="categories-heading" title="Browse by category" />
+          {/* Focusable: un-starring the last favourite removes the section above, and focus lands here. */}
+          <SectionHeader id="categories-heading" title="Browse by category" focusable />
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {liveCategories().map((c) => (
               <li key={c.slug}>

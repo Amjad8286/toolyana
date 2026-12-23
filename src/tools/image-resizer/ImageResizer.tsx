@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- previews use local blob: URLs, which next/image cannot optimise */
 
 import { Download, ImageUp } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
@@ -54,6 +54,7 @@ export default function ImageResizer() {
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const detailsId = useId();
 
   useEffect(
     () => () => {
@@ -151,8 +152,11 @@ export default function ImageResizer() {
   return (
     <div className="grid gap-6 lg:grid-cols-5">
       <Panel className="space-y-5 lg:col-span-3">
+        {/* With an image chosen the button shows only the preview, so it needs a name saying what it does. */}
         <button
           type="button"
+          aria-label={img ? 'Choose a different image' : undefined}
+          aria-describedby={img && original ? detailsId : undefined}
           onClick={() => inputRef.current?.click()}
           onDragOver={(e) => {
             e.preventDefault();
@@ -194,15 +198,19 @@ export default function ImageResizer() {
             </>
           )}
         </button>
+        {/* Opened by the button above: out of the Tab order and the accessibility tree, so
+            keyboard and screen reader users meet one control, not an invisible second one. */}
         <input
           ref={inputRef}
           type="file"
           accept="image/*"
+          tabIndex={-1}
+          aria-hidden="true"
           className="sr-only"
           onChange={(e) => void load(e.target.files?.[0])}
         />
         {img && original && (
-          <p className="text-sm text-fg-muted">
+          <p id={detailsId} className="text-sm text-fg-muted">
             {img.file.name}: {original.width} × {original.height}px, {formatBytes(img.file.size)}
           </p>
         )}

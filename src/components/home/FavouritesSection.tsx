@@ -32,7 +32,11 @@ export function FavouritesSection() {
           </Link>
         }
       />
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Un-starring drops the card; the last one takes the section with it (see FavouriteButton). */}
+      <ul
+        data-star-list="categories-heading"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+      >
         {tools.flatMap((t) =>
           t.icon
             ? [

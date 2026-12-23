@@ -33,11 +33,13 @@ const REGION_OPTIONS: { value: Region | 'all'; label: string }[] = [
 ];
 
 function Chip({
+  id,
   pressed,
   onClick,
   icon,
   children,
 }: {
+  id?: string;
   pressed: boolean;
   onClick: () => void;
   icon?: ReactNode;
@@ -45,6 +47,7 @@ function Chip({
 }) {
   return (
     <button
+      id={id}
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
@@ -178,6 +181,7 @@ export function ToolDirectory({
             </div>
           )}
           <Chip
+            id="directory-favourites"
             pressed={state.favouritesOnly}
             onClick={() => update({ favouritesOnly: !state.favouritesOnly })}
             icon={
@@ -209,7 +213,11 @@ export function ToolDirectory({
 
       <h2 className="sr-only">Results</h2>
       {results.length > 0 ? (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        // With the Favourites filter on, un-starring drops the card (see FavouriteButton).
+        <ul
+          data-star-list="directory-favourites"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        >
           {results.map((t) => (
             <li key={t.slug}>
               <ToolCard tool={t} showFavourite />

@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { rovingTarget } from './roving';
+import { neighbourAfterRemoval, rovingTarget } from './roving';
+
+describe('neighbourAfterRemoval', () => {
+  it('picks the next item, or the previous one when the last item goes', () => {
+    expect(neighbourAfterRemoval(0, 3)).toBe(1);
+    expect(neighbourAfterRemoval(1, 3)).toBe(2);
+    expect(neighbourAfterRemoval(2, 3)).toBe(1);
+  });
+
+  it('returns null when nothing is left or the item is not in the list', () => {
+    expect(neighbourAfterRemoval(0, 1)).toBeNull();
+    expect(neighbourAfterRemoval(-1, 3)).toBeNull();
+  });
+});
 
 describe('rovingTarget', () => {
   it('moves to the next item with ArrowRight and ArrowDown, wrapping at the end', () => {

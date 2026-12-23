@@ -44,7 +44,7 @@ function ToolList({
 }) {
   return (
     <section aria-labelledby={id} className="mt-12">
-      <SectionHeader id={id} title={title} description={description} />
+      <SectionHeader id={id} title={title} description={description} focusable />
       {tools === null ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Skeleton className="h-16" />
@@ -53,7 +53,8 @@ function ToolList({
       ) : tools.length === 0 ? (
         empty
       ) : (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        // In Favourites, un-starring drops the card; the heading takes focus when none are left.
+        <ul data-star-list={id} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {tools.flatMap((t) =>
             t.icon
               ? [
