@@ -126,9 +126,13 @@
   --danger-soft: rgb(239 68 68 / 0.14);
   --on-danger-soft: #fca5a5;
   --ring: #818cf8;
-  /* Dark surfaces separate with borders, not shadows; floating layers keep a deep shadow. */
-  --card-shadow: none;
-  --lift-shadow: none;
+  /*
+   * Dark surfaces separate with borders, not shadows; floating layers keep a deep shadow.
+   * "No shadow" is 0 0 #0000, never `none`: Tailwind joins shadows and focus rings into one
+   * box-shadow list, and `none` there would drop the ring too.
+   */
+  --card-shadow: 0 0 #0000;
+  --lift-shadow: 0 0 #0000;
   --pop-shadow: 0 18px 50px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(148 163 184 / 0.08);
   --backdrop: rgb(2 6 23 / 0.7);
 }
@@ -173,6 +177,8 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
+    /* Room for the sticky header (h-16), so focus and anchor jumps never land underneath it. */
+    scroll-padding-top: 5rem;
   }
   h1,
   h2,

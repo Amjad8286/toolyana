@@ -100,7 +100,8 @@ export default async function ToolPage({ params }: Props) {
 
       <AdSlot slot="tool-below-fold" />
 
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-3">
+      {/* Its own margin: with ads off the slot renders nothing (with ads on, the margins collapse). */}
+      <div className="mt-12 grid grid-cols-1 gap-10 lg:grid-cols-3">
         <article className="min-w-0 space-y-12 lg:col-span-2">
           <div>
             <SectionHeader title="About this tool" />
