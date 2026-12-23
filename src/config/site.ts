@@ -4,7 +4,7 @@ export const SITE = {
   tagline: 'Free online tools that just work',
   description:
     'Free, fast and private online tools: tax and salary calculators, image tools and PDF tools. Everything runs in your browser.',
-  contactEmail: 'hello@toolyana.com',
+  contactEmail: 'ansari.amjad8286@gmail.com',
   /** Studio CTA shown in the footer, for the software development business. */
   studioUrl: 'https://studio.toolyana.com',
 };
