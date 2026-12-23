@@ -1,3 +1,4 @@
+import { LazyAccountSlot } from '@/components/account/lazy';
 import { SearchTrigger } from '@/components/search/SearchTrigger';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { Container } from '@/components/ui/Container';
@@ -10,7 +11,8 @@ import { ToolsMenuPanel } from './ToolsMenuPanel';
 
 /**
  * Sticky site header. ≥1024px: logo, Tools, Blog, search field, theme. 768–1023px: search
- * becomes an icon. <768px: logo, search icon and the menu drawer.
+ * becomes an icon. <768px: logo, search icon and the menu drawer. Preview builds add Sign in or
+ * the user menu.
  */
 export function SiteHeader() {
   return (
@@ -33,6 +35,7 @@ export function SiteHeader() {
           <div className="hidden md:block">
             <ThemeToggle />
           </div>
+          {LazyAccountSlot && <LazyAccountSlot />}
           <div className="md:hidden">
             <MobileNav>
               <MobileNavPanel />

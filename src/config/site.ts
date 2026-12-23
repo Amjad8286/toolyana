@@ -16,3 +16,14 @@ export const SITE = {
  */
 export const ADSENSE_CLIENT: string = process.env.NEXT_PUBLIC_ADSENSE_CLIENT ?? '';
 export const ADS_ENABLED = ADSENSE_CLIENT.startsWith('ca-pub-');
+
+export type AccountsMode = 'off' | 'preview';
+
+/**
+ * Accounts, plans and sign-in are a future feature, off on the live site: their pages 404, nothing
+ * links to them and none of their code loads. NEXT_PUBLIC_ACCOUNTS_MODE=preview (local or staging
+ * builds only) turns the screens on with sample data kept in the browser.
+ */
+export const ACCOUNTS_MODE: AccountsMode =
+  process.env.NEXT_PUBLIC_ACCOUNTS_MODE === 'preview' ? 'preview' : 'off';
+export const ACCOUNTS_ENABLED = ACCOUNTS_MODE !== 'off';

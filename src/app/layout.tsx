@@ -2,10 +2,12 @@ import type { Metadata, Viewport } from 'next';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import Script from 'next/script';
 import type { ReactNode } from 'react';
+import { LazyAccountProvider } from '@/components/account/lazy';
+import { PreviewBanner } from '@/components/account/PreviewBanner';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SearchHost } from '@/components/search/SearchHost';
-import { ADS_ENABLED, ADSENSE_CLIENT, SITE } from '@/config/site';
+import { ACCOUNTS_ENABLED, ADS_ENABLED, ADSENSE_CLIENT, SITE } from '@/config/site';
 import { THEME_SCRIPT } from '@/lib/theme';
 import './globals.css';
 
@@ -40,6 +42,16 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  const page = (
+    <>
+      <SiteHeader />
+      {/* Pages lay out their own width (Container), so sections can run edge to edge. */}
+      <main id="main" className="flex-1">
+        {children}
+      </main>
+      <SiteFooter />
+    </>
+  );
   return (
     // The theme script sets the .dark class before hydration, so <html> may differ from the server HTML.
     <html lang="en" className={`${inter.variable} ${jakarta.variable}`} suppressHydrationWarning>
@@ -53,12 +65,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           Skip to content
         </a>
-        <SiteHeader />
-        {/* Pages lay out their own width (Container), so sections can run edge to edge. */}
-        <main id="main" className="flex-1">
-          {children}
-        </main>
-        <SiteFooter />
+        {ACCOUNTS_ENABLED && <PreviewBanner />}
+        {/* Accounts are off on the live site: the provider and its code exist only in preview builds. */}
+        {LazyAccountProvider ? <LazyAccountProvider>{page}</LazyAccountProvider> : page}
         <SearchHost />
         {ADS_ENABLED && (
           <Script

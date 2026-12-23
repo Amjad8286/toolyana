@@ -8,6 +8,12 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   images: { unoptimized: true },
   pageExtensions: ['ts', 'tsx', 'md', 'mdx'],
+  env: {
+    // Accounts are a future feature, off unless NEXT_PUBLIC_ACCOUNTS_MODE=preview (src/config/site.ts).
+    // Always inlined as a literal ('off' when unset), so an off build drops the account code.
+    NEXT_PUBLIC_ACCOUNTS_MODE:
+      process.env.NEXT_PUBLIC_ACCOUNTS_MODE === 'preview' ? 'preview' : 'off',
+  },
 };
 
 const withMDX = createMDX({

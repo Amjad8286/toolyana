@@ -7,15 +7,16 @@ import type { ReactNode } from 'react';
 export const navItemClass =
   'inline-flex h-10 items-center gap-1 rounded-control px-3 text-sm font-medium text-fg-muted transition-colors duration-150 hover:bg-surface-2 hover:text-fg aria-[current=page]:text-fg data-active:text-fg aria-expanded:bg-surface-2 aria-expanded:text-fg motion-reduce:transition-none';
 
-const trim = (path: string) => path.replace(/\/+$/, '') || '/';
+/** "/blog/" → "/blog", so paths compare the same with or without the trailing slash. */
+export const trimPath = (path: string) => path.replace(/\/+$/, '') || '/';
 
 /**
  * A header link: `aria-current="page"` on its own page, and the active look anywhere in its
  * section (a blog post highlights "Blog").
  */
 export function NavLink({ href, children }: { href: string; children: ReactNode }) {
-  const path = trim(usePathname());
-  const target = trim(href);
+  const path = trimPath(usePathname());
+  const target = trimPath(href);
   const inSection = path === target || path.startsWith(`${target}/`);
   return (
     <Link

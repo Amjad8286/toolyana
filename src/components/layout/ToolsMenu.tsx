@@ -2,8 +2,9 @@
 
 import { ChevronDown } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { cx } from '@/components/ui/cx';
+import { useDismiss } from '@/components/ui/useDismiss';
 import { usePathOpen } from '@/components/ui/usePathOpen';
 import { navItemClass } from './NavLink';
 
@@ -18,23 +19,7 @@ export function ToolsMenu({ children }: { children: ReactNode }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      setOpen(false);
-      buttonRef.current?.focus();
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open, setOpen]);
+  useDismiss(open, setOpen, rootRef, buttonRef);
 
   const inSection = pathname.startsWith('/tools') || pathname.startsWith('/category');
 
