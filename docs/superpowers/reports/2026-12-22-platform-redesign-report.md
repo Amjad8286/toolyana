@@ -13,11 +13,11 @@ Every page is rebuilt on one design system with light and dark themes. The site 
 - favourites and recently used tools;
 - a switched-off foundation for accounts and a Pro plan.
 
-URLs, SEO tags, structured data, ad slots and tool results are unchanged, checked page by page against a build of `main`. All checks pass. This QA pass found three problems and fixed them (see [Fixed in this pass](#fixed-in-this-pass)).
+URLs, SEO tags, structured data, ad slots and tool results are unchanged, checked page by page against a build of `main`. All checks pass. The QA pass and the final code review found five problems, all now fixed (see [Fixed in this pass](#fixed-in-this-pass)).
 
 | Check                                             | Result                                   |
 | ------------------------------------------------- | ---------------------------------------- |
-| Unit tests                                        | 84 of 84 pass                            |
+| Unit tests                                        | 86 of 86 pass                            |
 | Lint, typecheck, build                            | pass (25 pages)                          |
 | SEO compared with `main`                          | identical, apart from 2 intended changes |
 | Browser matrix: 15 pages × 4 widths × 2 themes    | 120 of 120 clean                         |
@@ -82,7 +82,7 @@ There is one new dependency, `lucide-react`. The tool calculation code and its 1
 
 | Check                   | Result                                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Unit tests (`npm test`) | 84 pass in 16 files: the 14 original tool tests, unchanged, plus 70 new                                      |
+| Unit tests (`npm test`) | 86 pass in 16 files: the 14 original tool tests, unchanged, plus 72 new                                      |
 | Lint                    | pass                                                                                                         |
 | Typecheck               | pass                                                                                                         |
 | Build                   | pass, 25 pages: `main`'s 18, `search-index.json`, and the 6 account URLs (not-found pages in the live build) |
@@ -149,6 +149,11 @@ That's 7 screens × 4 widths × 2 themes, 56 loads in all. None scrolled sideway
 2. **Shift+Tab could hide the focused element under the sticky header**, failing WCAG 2.2's "focus not obscured". Pages now keep 80px clear at the top for focus and for links to a section.
 3. **Tool pages had no gap above the content with ads off**, as on the live site today. The about section sat right against the tool or disclaimer; in development the ad placeholder had hidden this. The content now has its own 48px gap.
 
+Found in the final code review:
+
+4. **Un-starring a card in a favourites list lost the keyboard focus.** This affected the home favourites and the directory's Favourites filter: the card disappeared, and focus fell back to the top of the page. Focus now moves to the next star, or to a nearby heading or the Favourites chip when the list empties. A unit test covers the choice of neighbour.
+5. **The image resizer had an invisible Tab stop**: its hidden file input. Once an image was chosen, the drop zone was also only announced as "Selected image preview". The input is now skipped, and the drop zone is named "Choose a different image", with the file's name and size read after it.
+
 ## Known limits
 
 - **Account URLs in the live build** show the "Page not found" screen with `noindex`, but these quirks remain:
@@ -159,6 +164,7 @@ That's 7 screens × 4 widths × 2 themes, 56 loads in all. None scrolled sideway
   Nothing links to these URLs and they aren't in the sitemap.
 
 - **Link prefetching:** Next.js fetches the pages behind visible links ahead of a click. On a phone, the home page fetches 4 tool pages this way. This is the same as before the redesign.
+- **Phone browser bar colour** (`theme-color`) follows the phone's light or dark setting, not a theme picked on the site, so the bar can mismatch the page.
 - **Tested in Chromium only**, not Safari or Firefox. A quick look on an iPhone before merging is worthwhile.
 - **Ads were tested switched off.** With AdSense on, the slots render the same markup as before, but nobody has seen the spacing with real ads yet.
 - **"Popular" order** comes from a hand-set number per tool, since there are no analytics yet.
