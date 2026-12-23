@@ -48,11 +48,14 @@ export function ToolCard({
         <ToolIcon name={tool.icon} size="sm" />
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-2 text-sm leading-snug font-semibold text-fg">{title}</h3>
-          {tool.categoryName && (
-            <p className="truncate text-xs text-fg-subtle">{tool.categoryName}</p>
+          {/* The badge sits on the category line so the name keeps the card's full width. */}
+          {(tool.categoryName || tool.isNew) && (
+            <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-fg-subtle">
+              {tool.categoryName && <span className="truncate">{tool.categoryName}</span>}
+              {tool.isNew && <Badge tone="new">New</Badge>}
+            </p>
           )}
         </div>
-        {tool.isNew && <Badge tone="new">New</Badge>}
         {favourite}
       </Card>
     );

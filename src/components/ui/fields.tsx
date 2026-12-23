@@ -304,7 +304,7 @@ export function Range({
         onChange={(e) => onChange(Number(e.target.value))}
         aria-describedby={hint ? hintId(id) : undefined}
         aria-valuetext={valueLabel}
-        className="h-6 w-full accent-primary pointer-coarse:h-11"
+        className="h-11 w-full accent-primary"
       />
       {hint && (
         <p id={hintId(id)} className={hintClass}>
@@ -337,20 +337,23 @@ export function ResultRow({
   );
 }
 
-/** The headline result of a tool: one big number with its label. */
+/**
+ * The headline result of a tool: one big number, with an optional label above it (leave it out
+ * when the panel's `PanelTitle` already names the number) and an optional caption below.
+ */
 export function ResultHero({
   label,
   value,
   caption,
 }: {
-  label: string;
+  label?: string;
   value: ReactNode;
   caption?: ReactNode;
 }) {
   return (
     <div className="rounded-card bg-accent-soft px-5 py-4">
-      <p className="text-sm font-medium text-fg-muted">{label}</p>
-      <p className="mt-1 font-display text-4xl leading-tight font-extrabold tracking-tight break-words text-on-accent-soft tabular-nums">
+      {label && <p className="mb-1 text-sm font-medium text-fg-muted">{label}</p>}
+      <p className="font-display text-4xl leading-tight font-extrabold tracking-tight break-words text-on-accent-soft tabular-nums">
         {value}
       </p>
       {caption && <p className="mt-1 text-sm text-fg-muted">{caption}</p>}
@@ -365,6 +368,15 @@ export function Panel({ children, className = '' }: { children: ReactNode; class
     >
       {children}
     </div>
+  );
+}
+
+/** The small uppercase `h2` that names a tool's results panel ("Your estimate", "Result"). */
+export function PanelTitle({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="mb-3 text-sm font-semibold tracking-wide text-fg-subtle uppercase">
+      {children}
+    </h2>
   );
 }
 

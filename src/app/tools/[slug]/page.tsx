@@ -2,15 +2,19 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import AdSlot from '@/components/ads/AdSlot';
 import Breadcrumbs, { breadcrumbSchema } from '@/components/layout/Breadcrumbs';
+import { RecordVisit } from '@/components/personal/RecordVisit';
 import JsonLd from '@/components/seo/JsonLd';
-import { ToolCard } from '@/components/tools/ToolCard';
+import { RelatedTools } from '@/components/tools/RelatedTools';
+import { ToolPageHeader } from '@/components/tools/ToolPageHeader';
 import ToolRenderer from '@/components/ToolRenderer';
+import { AccordionItem } from '@/components/ui/Accordion';
+import { Alert } from '@/components/ui/Alert';
+import { Container } from '@/components/ui/Container';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SITE } from '@/config/site';
 import { getCategory } from '@/data/categories';
-import { formatDate } from '@/data/posts';
-import { getTool, relatedTools, toIndexItem, tools } from '@/data/tools';
+import { getTool, relatedTools, tools } from '@/data/tools';
 import { pageMetadata } from '@/lib/seo';
-import { Container } from '@/components/ui/Container';
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -31,8 +35,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * Every tool page has the same SEO-friendly shape: H1 + intro, the tool, how-to steps,
- * FAQs (with FAQPage schema), related tools and reserved ad slots.
+ * Every tool page has the same shape: the header (h1, summary, badges, save and share), the tool,
+ * then "About this tool" (the intro), how-to steps and FAQs (with HowTo and FAQPage schema),
+ * related tools and the reserved ad slots. Opening the page adds the tool to "recent".
  */
 export default async function ToolPage({ params }: Props) {
   const tool = getTool((await params).slug);
@@ -81,57 +86,67 @@ export default async function ToolPage({ params }: Props) {
         ]}
       />
       <Breadcrumbs items={crumbs} />
-      <header className="mb-6 max-w-3xl">
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-          {tool.h1}
-        </h1>
-        <p className="mt-3 text-lg text-slate-600">{tool.intro}</p>
-        <p className="mt-2 text-xs text-slate-500">Last reviewed {formatDate(tool.updated)}</p>
-      </header>
+      <ToolPageHeader tool={tool} />
 
-      <section aria-label="Tool">
+      <section aria-label="Tool" className="mt-8">
         <ToolRenderer slug={tool.slug} />
       </section>
 
       {tool.disclaimer && (
-        <p className="mt-4 max-w-3xl text-xs text-slate-500">{tool.disclaimer}</p>
+        <Alert tone="warning" className="mt-6">
+          {tool.disclaimer}
+        </Alert>
       )}
 
       <AdSlot slot="tool-below-fold" />
 
-      <div className="grid gap-10 lg:grid-cols-3">
-        <article className="prose-tool lg:col-span-2">
-          <h2>How to use this tool</h2>
-          <ol>
-            {tool.howTo.map((s) => (
-              <li key={s}>{s}</li>
-            ))}
-          </ol>
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-3">
+        <article className="min-w-0 space-y-12 lg:col-span-2">
+          <div>
+            <SectionHeader title="About this tool" />
+            <p className="max-w-prose text-lg leading-8 text-pretty text-fg-muted">{tool.intro}</p>
+          </div>
+
+          <div>
+            <SectionHeader title="How to use this tool" />
+            <ol className="space-y-4">
+              {tool.howTo.map((step, i) => (
+                <li key={step} className="flex gap-4">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-sm font-bold text-on-accent-soft tabular-nums">
+                    {i + 1}
+                  </span>
+                  <p className="pt-0.5 leading-7 text-fg">{step}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
 
           <AdSlot slot="tool-in-content" minHeight={250} />
 
-          <h2>Frequently asked questions</h2>
-          {tool.faqs.map((f) => (
-            <details
-              key={f.q}
-              className="mb-3 rounded-xl border border-slate-200 bg-white p-4 open:shadow-sm"
-            >
-              <summary className="cursor-pointer font-semibold text-slate-900">{f.q}</summary>
-              <p>{f.a}</p>
-            </details>
-          ))}
+          <div>
+            <SectionHeader title="Frequently asked questions" />
+            <div className="space-y-3">
+              {tool.faqs.map((f) => (
+                <AccordionItem key={f.q} question={f.q}>
+                  <p>{f.a}</p>
+                </AccordionItem>
+              ))}
+            </div>
+          </div>
         </article>
 
-        <aside className="space-y-4">
-          <h2 className="text-lg font-bold text-slate-900">Related tools</h2>
-          <div className="grid gap-4">
-            {relatedTools(tool).map((t) => (
-              <ToolCard key={t.slug} tool={toIndexItem(t)} />
-            ))}
-          </div>
-          <AdSlot slot="tool-sidebar" minHeight={600} className="hidden lg:block" />
+        <aside className="min-w-0 space-y-8">
+          <RelatedTools tools={relatedTools(tool)} />
+          {/* Only the ad sticks: the whole column would be taller than the screen. */}
+          <AdSlot
+            slot="tool-sidebar"
+            minHeight={600}
+            className="hidden lg:sticky lg:top-24 lg:block"
+          />
         </aside>
       </div>
+
+      <RecordVisit slug={tool.slug} />
     </Container>
   );
 }

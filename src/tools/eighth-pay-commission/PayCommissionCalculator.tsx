@@ -1,7 +1,15 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { NumberField, Panel, ResultRow, SelectField, num } from '@/components/ui/fields';
+import {
+  NumberField,
+  Panel,
+  PanelTitle,
+  ResultHero,
+  ResultRow,
+  SelectField,
+  num,
+} from '@/components/ui/fields';
 import {
   CURRENT_DA_PERCENT,
   DEFAULT_NEW_HRA,
@@ -113,22 +121,19 @@ export default function PayCommissionCalculator() {
         </div>
       </Panel>
 
-      <Panel className="lg:col-span-2 lg:self-start">
-        <h2 className="mb-2 text-sm font-semibold tracking-wide text-slate-500 uppercase">
-          New basic pay
-        </h2>
-        <p className="text-brand-700 text-4xl font-extrabold tabular-nums">{inr(r.newBasic)}</p>
-        <p className="mb-4 text-sm text-slate-500">at fitment factor {factor || 0}</p>
+      <Panel className="lg:sticky lg:top-24 lg:col-span-2 lg:self-start">
+        <PanelTitle>New basic pay</PanelTitle>
+        <ResultHero value={inr(r.newBasic)} caption={`at fitment factor ${factor || 0}`} />
 
-        <table className="w-full text-sm">
+        <table className="mt-5 w-full text-sm">
           <thead>
-            <tr className="text-left text-slate-500">
+            <tr className="text-left text-fg-muted">
               <th className="py-1 font-medium">Per month</th>
               <th className="py-1 text-right font-medium">Now</th>
               <th className="py-1 text-right font-medium">8th CPC</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 tabular-nums">
+          <tbody className="divide-y divide-line tabular-nums">
             <tr>
               <td className="py-1.5">Basic</td>
               <td className="text-right">{inr(r.current.basic)}</td>
@@ -144,7 +149,7 @@ export default function PayCommissionCalculator() {
               <td className="text-right">{inr(r.current.hra)}</td>
               <td className="text-right">{inr(r.revised.hra)}</td>
             </tr>
-            <tr className="font-semibold text-slate-900">
+            <tr className="font-semibold text-fg">
               <td className="py-1.5">Gross</td>
               <td className="text-right">{inr(r.current.gross)}</td>
               <td className="text-right">{inr(r.revised.gross)}</td>
@@ -152,7 +157,7 @@ export default function PayCommissionCalculator() {
           </tbody>
         </table>
 
-        <div className="mt-4 divide-y divide-slate-100 border-t border-slate-100">
+        <div className="mt-4 divide-y divide-line border-t border-line">
           <ResultRow
             label="Monthly hike"
             value={`${inr(r.monthlyIncrease)} (${r.increasePercent.toFixed(1)}%)`}

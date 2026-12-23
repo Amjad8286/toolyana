@@ -20,7 +20,10 @@ const tones: Record<AlertTone, { box: string; icon: LucideIcon }> = {
   },
 };
 
-/** Disclaimers, tool notes and messages. Info and success are polite live regions. */
+/**
+ * Disclaimers, tool notes and messages. Info and success are polite live regions; danger is for
+ * errors and is an alert, so screen readers announce it when it appears.
+ */
 export function Alert({
   tone = 'info',
   title,
@@ -35,7 +38,9 @@ export function Alert({
   const { box, icon: Icon } = tones[tone];
   return (
     <div
-      role={tone === 'info' || tone === 'success' ? 'status' : undefined}
+      role={
+        tone === 'danger' ? 'alert' : tone === 'info' || tone === 'success' ? 'status' : undefined
+      }
       className={cx(
         'flex gap-3 rounded-control border px-4 py-3.5 text-sm leading-6',
         box,

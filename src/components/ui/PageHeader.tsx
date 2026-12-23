@@ -19,10 +19,11 @@ export function PageHeader({
   return (
     <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 items-start gap-4">
-        {icon && <div className="shrink-0">{icon}</div>}
+        {/* The icon is decoration: phones give its width to the title instead. */}
+        {icon && <div className="hidden shrink-0 sm:block">{icon}</div>}
         <div className="min-w-0">
           {eyebrow && <p className="mb-2 text-sm font-semibold text-accent">{eyebrow}</p>}
-          <h1 className="text-[2rem] leading-[1.15] font-extrabold tracking-[-0.02em] text-balance text-fg sm:text-[2.5rem]">
+          <h1 className="text-[1.75rem] leading-[1.15] font-extrabold tracking-[-0.02em] text-balance text-fg sm:text-[2.5rem]">
             {title}
           </h1>
           {description && (

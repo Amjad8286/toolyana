@@ -1,7 +1,17 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { NumberField, Panel, ResultRow, Segmented, SelectField, num } from '@/components/ui/fields';
+import { Alert } from '@/components/ui/Alert';
+import {
+  NumberField,
+  Panel,
+  PanelTitle,
+  ResultHero,
+  ResultRow,
+  Segmented,
+  SelectField,
+  num,
+} from '@/components/ui/fields';
 import {
   FEDERAL_BRACKETS,
   calculateTipsOvertime,
@@ -73,7 +83,7 @@ export default function TipsOvertimeCalculator() {
 
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-medium text-slate-700">Overtime</span>
+            <span className="text-sm font-medium text-fg">Overtime</span>
             <Segmented
               label="Overtime input"
               value={otMode}
@@ -135,17 +145,12 @@ export default function TipsOvertimeCalculator() {
         />
       </Panel>
 
-      <Panel className="lg:col-span-2 lg:self-start">
-        <h2 className="mb-2 text-sm font-semibold tracking-wide text-slate-500 uppercase">
-          Your estimate
-        </h2>
+      <Panel className="lg:sticky lg:top-24 lg:col-span-2 lg:self-start">
+        <PanelTitle>Your estimate</PanelTitle>
         {result.eligible ? (
           <>
-            <p className="text-brand-700 text-4xl font-extrabold tabular-nums">
-              {usd(result.totalDeduction)}
-            </p>
-            <p className="mb-4 text-sm text-slate-500">total deduction</p>
-            <div className="divide-y divide-slate-100 border-t border-slate-100">
+            <ResultHero value={usd(result.totalDeduction)} caption="total deduction" />
+            <div className="mt-3 divide-y divide-line">
               <ResultRow label="Tips deduction" value={usd(result.tipsDeduction)} />
               <ResultRow label="Overtime deduction" value={usd(result.overtimeDeduction)} />
               <ResultRow label="Overtime premium counted" value={usd(premium)} />
@@ -157,14 +162,16 @@ export default function TipsOvertimeCalculator() {
             </div>
           </>
         ) : (
-          <p className="text-slate-700">Not eligible with this filing status.</p>
+          <p className="text-fg">Not eligible with this filing status.</p>
         )}
         {result.notes.length > 0 && (
-          <ul className="mt-4 space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-            {result.notes.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
+          <Alert tone="warning" className="mt-4">
+            <ul className="space-y-1">
+              {result.notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          </Alert>
         )}
       </Panel>
     </div>

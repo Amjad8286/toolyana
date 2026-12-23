@@ -1,8 +1,21 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- previews use local blob: URLs, which next/image cannot optimise */
 
+import { Download, ImageUp } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { NumberField, Panel, Segmented, SelectField, num } from '@/components/ui/fields';
+import { Alert } from '@/components/ui/Alert';
+import { Button, buttonClasses } from '@/components/ui/Button';
+import { cx } from '@/components/ui/cx';
+import {
+  Checkbox,
+  NumberField,
+  Panel,
+  PanelTitle,
+  Range,
+  Segmented,
+  SelectField,
+  num,
+} from '@/components/ui/fields';
 import {
   clampSize,
   fitAspect,
@@ -151,27 +164,31 @@ export default function ImageResizer() {
             setDragging(false);
             void load(e.dataTransfer.files[0]);
           }}
-          className={`flex min-h-48 w-full flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition ${
+          className={cx(
+            'flex min-h-48 w-full flex-col items-center justify-center rounded-card border-2 border-dashed p-6 text-center transition-colors duration-150 motion-reduce:transition-none',
             dragging
-              ? 'border-brand-500 bg-brand-50'
-              : 'hover:border-brand-500 border-slate-300 bg-slate-50'
-          }`}
+              ? 'border-accent bg-accent-soft'
+              : 'border-line-strong bg-surface-2 hover:border-accent',
+          )}
         >
           {img ? (
             <img
               src={img.url}
               alt="Selected image preview"
-              className="max-h-64 rounded-lg object-contain"
+              className="max-h-64 rounded-control object-contain"
             />
           ) : (
             <>
-              <span className="text-4xl" aria-hidden>
-                🖼️
+              <span
+                aria-hidden="true"
+                className="grid size-12 place-items-center rounded-tile bg-surface text-accent shadow-card"
+              >
+                <ImageUp className="size-6" />
               </span>
-              <span className="mt-2 font-semibold text-slate-800">
+              <span className="mt-3 font-semibold text-fg">
                 Drop an image here or click to choose
               </span>
-              <span className="text-sm text-slate-500">
+              <span className="mt-1 text-sm text-fg-subtle">
                 JPG, PNG, WebP, GIF, BMP. Stays on your device.
               </span>
             </>
@@ -185,7 +202,7 @@ export default function ImageResizer() {
           onChange={(e) => void load(e.target.files?.[0])}
         />
         {img && original && (
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-fg-muted">
             {img.file.name}: {original.width} × {original.height}px, {formatBytes(img.file.size)}
           </p>
         )}
@@ -201,15 +218,7 @@ export default function ImageResizer() {
             ]}
           />
           {mode === 'pixels' && (
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={lock}
-                onChange={(e) => setLock(e.target.checked)}
-                className="accent-brand-600 h-4 w-4"
-              />
-              Lock aspect ratio
-            </label>
+            <Checkbox id="lock" label="Lock aspect ratio" checked={lock} onChange={setLock} />
           )}
         </div>
 
@@ -259,54 +268,46 @@ export default function ImageResizer() {
             ]}
           />
           {format !== 'image/png' && (
-            <div>
-              <label htmlFor="q" className="mb-1 block text-sm font-medium text-slate-700">
-                Quality: {quality}%
-              </label>
-              <input
-                id="q"
-                type="range"
-                min={10}
-                max={100}
-                value={quality}
-                onChange={(e) => setQuality(Number(e.target.value))}
-                className="accent-brand-600 mt-3 w-full"
-              />
-            </div>
+            <Range
+              id="q"
+              label="Quality"
+              min={10}
+              max={100}
+              value={quality}
+              onChange={setQuality}
+              valueLabel={`${quality}%`}
+            />
           )}
         </div>
 
-        {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+        {error && <Alert tone="danger">{error}</Alert>}
 
-        <button
-          type="button"
-          disabled={!img || busy}
-          onClick={() => void resize()}
-          className="bg-brand-600 hover:bg-brand-700 w-full rounded-lg px-4 py-3 font-semibold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <Button size="lg" block disabled={!img || busy} onClick={() => void resize()}>
           {busy
             ? 'Resizing…'
             : preview
               ? `Resize to ${preview.width} × ${preview.height}`
               : 'Resize image'}
-        </button>
+        </Button>
       </Panel>
 
-      <Panel className="lg:col-span-2 lg:self-start">
-        <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">
-          Result
-        </h2>
+      <Panel className="lg:sticky lg:top-24 lg:col-span-2 lg:self-start">
+        <PanelTitle>Result</PanelTitle>
         {out ? (
           <div className="space-y-3">
             <img
               src={out.url}
               alt="Resized result"
-              className="max-h-64 w-full rounded-lg bg-slate-100 object-contain"
+              className="max-h-64 w-full rounded-control bg-surface-2 object-contain"
             />
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-fg-muted">
               {out.dims.width} × {out.dims.height}px, {formatBytes(out.size)}
               {img && (
-                <span className={out.size <= img.file.size ? 'text-emerald-700' : 'text-amber-700'}>
+                <span
+                  className={
+                    out.size <= img.file.size ? 'text-on-success-soft' : 'text-on-warning-soft'
+                  }
+                >
                   {' '}
                   ({out.size <= img.file.size ? '-' : '+'}
                   {Math.abs(Math.round((1 - out.size / img.file.size) * 100))}%)
@@ -316,13 +317,14 @@ export default function ImageResizer() {
             <a
               href={out.url}
               download={out.name}
-              className="block w-full rounded-lg bg-emerald-600 px-4 py-3 text-center font-semibold text-white no-underline hover:bg-emerald-700 hover:text-white"
+              className={buttonClasses({ variant: 'primary', size: 'lg', block: true })}
             >
+              <Download aria-hidden="true" />
               Download {out.name.split('.').pop()?.toUpperCase()}
             </a>
           </div>
         ) : (
-          <p className="text-sm text-slate-500">Your resized image will appear here.</p>
+          <p className="text-sm text-fg-subtle">Your resized image will appear here.</p>
         )}
       </Panel>
     </div>
