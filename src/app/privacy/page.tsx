@@ -10,7 +10,7 @@ export const metadata = pageMetadata({
 
 export default function PrivacyPage() {
   return (
-    <PageShell title="Privacy Policy" updated="14 December 2026">
+    <PageShell title="Privacy Policy" updated="23 December 2026">
       <p>
         This policy explains what information {SITE.name} (&quot;we&quot;, &quot;us&quot;) collects
         when you use {SITE.url} and how it is used.
@@ -21,6 +21,14 @@ export default function PrivacyPage() {
         Our tools run in your browser. Images, PDFs and other files you open are processed on your
         device and are not uploaded to our servers. Values you type into calculators are not sent to
         us.
+      </p>
+
+      <h2>Saved on your device</h2>
+      <p>
+        To make the site easier to use, we save your favourite tools, the tools you used recently
+        and your light or dark theme choice in your browser&apos;s local storage. This information
+        stays on your device, is never sent to us, and is deleted when you clear this site&apos;s
+        data in your browser.
       </p>
 
       <h2>Information collected automatically</h2>

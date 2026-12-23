@@ -1,32 +1,36 @@
-import Link from 'next/link';
-import { formatDate, sortedPosts } from '@/data/posts';
-import { pageMetadata } from '@/lib/seo';
+import { PostCard } from '@/components/blog/PostCard';
 import { Container } from '@/components/ui/Container';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { postReadingMinutes } from '@/data/post-stats';
+import { sortedPosts } from '@/data/posts';
+import { getTool } from '@/data/tools';
+import { pageMetadata } from '@/lib/seo';
+
+const description =
+  "Plain-English guides that explain the rules behind Toolyana's calculators and tools.";
 
 export const metadata = pageMetadata({
   title: 'Blog: Guides for Taxes, Salaries and Everyday Tools',
-  description:
-    "Plain-English guides that explain the rules behind Toolyana's calculators and tools.",
+  description,
   path: '/blog/',
 });
 
 export default function BlogIndex() {
   return (
-    <Container className="py-10">
-      <h1 className="mb-8 text-3xl font-extrabold text-slate-900">Blog</h1>
-      <div className="grid gap-4">
+    <Container className="py-10 sm:py-14">
+      <PageHeader eyebrow="Guides" title="Blog" description={description} />
+      <h2 className="sr-only">All guides</h2>
+      <ul className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {sortedPosts().map((p) => (
-          <Link
-            key={p.slug}
-            href={`/blog/${p.slug}/`}
-            className="rounded-2xl border border-slate-200 bg-white p-5 no-underline shadow-sm hover:border-brand-500"
-          >
-            <p className="text-xs text-slate-500">{formatDate(p.pubDate)}</p>
-            <h2 className="mt-1 text-lg font-semibold text-slate-900">{p.title}</h2>
-            <p className="mt-1 text-sm text-slate-600">{p.description}</p>
-          </Link>
+          <li key={p.slug}>
+            <PostCard
+              post={p}
+              minutes={postReadingMinutes(p.slug)}
+              tool={p.tool ? getTool(p.tool) : undefined}
+            />
+          </li>
         ))}
-      </div>
+      </ul>
     </Container>
   );
 }

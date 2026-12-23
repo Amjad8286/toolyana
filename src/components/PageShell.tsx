@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Container } from '@/components/ui/Container';
+import { PageHeader } from '@/components/ui/PageHeader';
 
-/** Simple article wrapper for About, Privacy, Terms and Contact. */
+/** About, Contact, Privacy and Terms: the page header, then the text in a prose card. */
 export default function PageShell({
   title,
   updated,
@@ -12,12 +13,13 @@ export default function PageShell({
   children: ReactNode;
 }) {
   return (
-    <Container className="py-10">
-      <article className="prose-tool mx-auto max-w-3xl rounded-2xl bg-white p-6 shadow-sm sm:p-10">
-        <h1 className="text-3xl font-extrabold text-slate-900">{title}</h1>
-        {updated && <p className="text-sm text-slate-500">Last updated: {updated}</p>}
-        {children}
-      </article>
+    <Container className="py-10 sm:py-14">
+      <div className="mx-auto max-w-3xl">
+        <PageHeader title={title} meta={updated && <p>Last updated: {updated}</p>} />
+        <div className="prose-tool mt-8 rounded-card border border-line bg-surface p-6 shadow-card sm:p-10">
+          {children}
+        </div>
+      </div>
     </Container>
   );
 }

@@ -10,8 +10,9 @@ import { ToolCard } from '@/components/tools/ToolCard';
 import { Container } from '@/components/ui/Container';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SITE } from '@/config/site';
+import { postReadingMinutes } from '@/data/post-stats';
 import { sortedPosts } from '@/data/posts';
-import { liveCategories, popularTools, toIndexItem, toolIndex } from '@/data/tools';
+import { getTool, liveCategories, popularTools, toIndexItem, toolIndex } from '@/data/tools';
 import { pageMetadata } from '@/lib/seo';
 
 export const metadata = pageMetadata({
@@ -101,7 +102,11 @@ export default function HomePage() {
             <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {posts.map((p) => (
                 <li key={p.slug}>
-                  <PostCard post={p} />
+                  <PostCard
+                    post={p}
+                    minutes={postReadingMinutes(p.slug)}
+                    tool={p.tool ? getTool(p.tool) : undefined}
+                  />
                 </li>
               ))}
             </ul>
