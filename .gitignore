@@ -10,3 +10,8 @@ next-env.d.ts
 .DS_Store
 .claude/settings.local.json
 .playwright-mcp/
+
+# Playwright
+e2e/.fixtures/
+test-results/
+playwright-report/

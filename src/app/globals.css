@@ -224,6 +224,25 @@
   }
 }
 
+/* Behind image previews, so transparent areas show as a checkerboard in light and dark. */
+@utility bg-checker {
+  background-color: var(--surface);
+  background-image: conic-gradient(
+    var(--surface-2) 25%,
+    transparent 0 50%,
+    var(--surface-2) 0 75%,
+    transparent 0
+  );
+  background-size: 16px 16px;
+}
+
+/* The image tools' sticky bottom button (below lg): keep focused fields clear of it. */
+@media (width < 64rem) {
+  html:has([data-sticky-actions]) {
+    scroll-padding-bottom: 6rem;
+  }
+}
+
 /* The mark's 16-unit grid, faded out from the centre. Decorative backgrounds only. */
 @utility bg-grid {
   background-image:

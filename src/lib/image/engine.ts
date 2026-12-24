@@ -1,0 +1,315 @@
+import { ImageError } from './errors';
+import { fitWithin } from './geometry';
+import { LIMITS, canvasLimitFor, concurrencyFor, deviceEnvFrom, type CanvasLimit } from './limits';
+import type { PipelineResult } from './pipeline';
+import { CancelledError, createPool, type Pool, type Runner, type SubmitOptions } from './pool';
+import type { RequestMessage, ResponseMessage, WorkerRequest, WorkerResult } from './protocol';
+import { rasteriseSvg, svgScaleFor, svgSize } from './svg';
+import type { ImageInfo, Notice, Operation, OutputSettings, Size } from './types';
+
+/**
+ * The page's door to the image engine: module workers when the browser has them (with
+ * OffscreenCanvas in the worker), otherwise the main thread, one file at a time. Created on first
+ * use, so no worker or codec loads until someone adds an image.
+ */
+
+/** A worker died (usually out of memory). Its runner is replaced. */
+class WorkerCrashed extends Error {}
+
+type ImageRunner = Runner<WorkerRequest, WorkerResult>;
+
+/** Feature test for `new Worker(url, { type: 'module' })`: the option is read before the URL fails. */
+function supportsModuleWorkers(): boolean {
+  if (typeof Worker === 'undefined') return false;
+  let supported = false;
+  try {
+    new Worker('blob://', {
+      get type() {
+        supported = true;
+        return 'module' as const;
+      },
+    }).terminate();
+  } catch {
+    // The URL is invalid on purpose.
+  }
+  return supported;
+}
+
+/** SVG is drawn here on the page and travels to the worker as a bitmap. */
+async function prepare(request: WorkerRequest): Promise<WorkerRequest> {
+  if (request.type === 'caps' || request.info.format !== 'svg' || request.source) return request;
+  const { size, defaulted } = svgSize(request.info);
+  if (request.type === 'probe') {
+    const thumb = fitWithin(size, { width: request.thumbnailSize, height: request.thumbnailSize });
+    return {
+      ...request,
+      size,
+      source: await rasteriseSvg(request.file, size, thumb, request.limit),
+    };
+  }
+  const k = svgScaleFor(size, request.operations);
+  const target = { width: size.width * k, height: size.height * k };
+  if (request.type === 'process') {
+    const notices: Notice[] = defaulted
+      ? [...request.notices, { code: 'svg-default-size' }]
+      : request.notices;
+    return {
+      ...request,
+      notices,
+      source: await rasteriseSvg(request.file, size, target, request.limit),
+    };
+  }
+  const small = fitWithin(target, { width: request.box * 2, height: request.box * 2 });
+  return { ...request, size, source: await rasteriseSvg(request.file, size, small, request.limit) };
+}
+
+function createWorkerRunner(): ImageRunner {
+  const worker = new Worker(new URL('./worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'image-worker',
+  });
+  const pending = new Map<
+    number,
+    {
+      resolve: (r: WorkerResult) => void;
+      reject: (e: unknown) => void;
+      onProgress: (p: number) => void;
+    }
+  >();
+  let seq = 0;
+  const crash = () => {
+    for (const p of pending.values()) p.reject(new WorkerCrashed());
+    pending.clear();
+  };
+  worker.onmessage = (event: MessageEvent<ResponseMessage>) => {
+    const message = event.data;
+    const p = pending.get(message.id);
+    if (!p) return;
+    if ('progress' in message) {
+      p.onProgress(message.progress);
+    } else {
+      pending.delete(message.id);
+      p.resolve(message.result);
+    }
+  };
+  worker.onerror = (event) => {
+    event.preventDefault();
+    crash();
+  };
+  worker.onmessageerror = crash;
+  return {
+    async run(request, onProgress) {
+      const prepared = await prepare(request);
+      return new Promise<WorkerResult>((resolve, reject) => {
+        const id = ++seq;
+        pending.set(id, { resolve, reject, onProgress });
+        const transfer = 'source' in prepared && prepared.source ? [prepared.source] : [];
+        worker.postMessage({ id, request: prepared } satisfies RequestMessage, transfer);
+      });
+    },
+    terminate() {
+      pending.clear();
+      worker.terminate();
+    },
+  };
+}
+
+function createMainThreadRunner(): ImageRunner {
+  return {
+    async run(request, onProgress) {
+      // Yield so the page can paint and respond between files.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const prepared = await prepare(request);
+      const { handleRequest } = await import('./handler');
+      return handleRequest(prepared, onProgress);
+    },
+    terminate() {
+      // Main-thread work can't be stopped; the pool ignores what it returns.
+    },
+  };
+}
+
+function unwrap<T extends WorkerResult['type']>(
+  result: WorkerResult,
+  type: T,
+): Extract<WorkerResult, { type: T }> {
+  if (result.type === 'error') throw new ImageError(result.code, result.suggestion);
+  if (result.type !== type) throw new ImageError('unknown');
+  return result as Extract<WorkerResult, { type: T }>;
+}
+
+function rethrow(error: unknown): never {
+  if (error instanceof WorkerCrashed) throw new ImageError('out-of-memory');
+  throw error;
+}
+
+export interface ProcessJob {
+  file: File;
+  info: ImageInfo;
+  operations: Operation[];
+  output: OutputSettings;
+  notices?: Notice[];
+}
+
+export interface PreviewJob extends ProcessJob {
+  /** The file's upright size. */
+  size: Size;
+}
+
+export interface PreviewResult {
+  blob: Blob;
+  width: number;
+  height: number;
+}
+
+type NavigatorExtras = Navigator & { deviceMemory?: number; userAgentData?: { mobile?: boolean } };
+
+class Engine {
+  private readonly env = deviceEnvFrom(navigator as NavigatorExtras);
+  readonly limit: CanvasLimit = canvasLimitFor(this.env);
+  private workers: Promise<boolean> | undefined;
+  private pool: Promise<Pool<WorkerRequest, WorkerResult>> | undefined;
+  private previewRunner: Promise<ImageRunner> | undefined;
+  private previewBusy = false;
+  private previewNext: {
+    request: WorkerRequest;
+    resolve: (r: PreviewResult | null) => void;
+    reject: (e: unknown) => void;
+  } | null = null;
+
+  /** Whether workers can do the work: module workers with OffscreenCanvas 2D inside. */
+  private useWorkers(): Promise<boolean> {
+    this.workers ??= (async () => {
+      if (!supportsModuleWorkers()) return false;
+      const runner = createWorkerRunner();
+      try {
+        const answer = await Promise.race([
+          runner.run({ type: 'caps' }, () => {}),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 10_000)),
+        ]);
+        return answer.type === 'caps' && answer.ok;
+      } catch {
+        return false;
+      } finally {
+        runner.terminate();
+      }
+    })();
+    return this.workers;
+  }
+
+  private getPool(): Promise<Pool<WorkerRequest, WorkerResult>> {
+    this.pool ??= this.useWorkers().then((workers) =>
+      createPool({
+        size: workers ? concurrencyFor(this.env) : 1,
+        createRunner: workers ? createWorkerRunner : createMainThreadRunner,
+        isFatal: (error) => error instanceof WorkerCrashed,
+      }),
+    );
+    return this.pool;
+  }
+
+  /** Decodes a file to learn its upright size and make its thumbnail. */
+  async probe(
+    id: string,
+    file: File,
+    info: ImageInfo,
+  ): Promise<{ width: number; height: number; thumbnail: Blob }> {
+    const pool = await this.getPool();
+    const request: WorkerRequest = {
+      type: 'probe',
+      file,
+      info,
+      thumbnailSize: LIMITS.thumbnailSize,
+      limit: this.limit,
+    };
+    return unwrap(await pool.submit(`probe:${id}`, request).catch(rethrow), 'probed');
+  }
+
+  async process(id: string, job: ProcessJob, options?: SubmitOptions): Promise<PipelineResult> {
+    const pool = await this.getPool();
+    const request: WorkerRequest = {
+      type: 'process',
+      file: job.file,
+      info: job.info,
+      operations: job.operations,
+      output: job.output,
+      notices: job.notices ?? [],
+      thumbnailSize: LIMITS.thumbnailSize,
+      limit: this.limit,
+    };
+    return unwrap(await pool.submit(`process:${id}`, request, options).catch(rethrow), 'done')
+      .result;
+  }
+
+  /** Stops all work on a file (it was removed). */
+  cancel(id: string): void {
+    void this.pool?.then((pool) => {
+      pool.cancel(`probe:${id}`);
+      pool.cancel(`process:${id}`);
+    });
+  }
+
+  cancelProcessing(ids: readonly string[]): void {
+    void this.pool?.then((pool) => ids.forEach((id) => pool.cancel(`process:${id}`)));
+  }
+
+  /**
+   * A small rendering of one file with the current settings. Only the latest request matters:
+   * an older one still waiting resolves to null.
+   */
+  preview(key: string, job: PreviewJob): Promise<PreviewResult | null> {
+    const request: WorkerRequest = {
+      type: 'preview',
+      key,
+      file: job.file,
+      info: job.info,
+      size: job.size,
+      operations: job.operations,
+      output: job.output,
+      box: LIMITS.previewSize,
+      limit: this.limit,
+    };
+    return new Promise((resolve, reject) => {
+      this.previewNext?.resolve(null);
+      this.previewNext = { request, resolve, reject };
+      void this.drainPreviews();
+    });
+  }
+
+  private async drainPreviews() {
+    if (this.previewBusy) return;
+    this.previewBusy = true;
+    try {
+      while (this.previewNext) {
+        const { request, resolve, reject } = this.previewNext;
+        this.previewNext = null;
+        try {
+          this.previewRunner ??= this.useWorkers().then((w) =>
+            w ? createWorkerRunner() : createMainThreadRunner(),
+          );
+          const runner = await this.previewRunner;
+          resolve(unwrap(await runner.run(request, () => {}), 'preview'));
+        } catch (error) {
+          if (error instanceof WorkerCrashed) {
+            (await this.previewRunner)?.terminate();
+            this.previewRunner = undefined;
+          }
+          reject(error instanceof WorkerCrashed ? new ImageError('out-of-memory') : error);
+        }
+      }
+    } finally {
+      this.previewBusy = false;
+    }
+  }
+}
+
+export { CancelledError };
+export type { Engine };
+
+let engine: Engine | undefined;
+
+/** The engine, created on first use (in the browser only). */
+export function getEngine(): Engine {
+  engine ??= new Engine();
+  return engine;
+}

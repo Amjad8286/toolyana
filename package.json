@@ -10,14 +10,17 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "format": "prettier --write .",
     "brand": "node scripts/brand/build.mjs",
     "deploy": "npm run build && wrangler pages deploy out --project-name toolyana"
   },
   "dependencies": {
+    "@jsquash/webp": "^1.5.0",
     "@mdx-js/loader": "^3.1.1",
     "@mdx-js/react": "^3.1.1",
     "@next/mdx": "^16.5.1",
+    "client-zip": "^2.6.0",
     "lucide-react": "^1.95.0",
     "next": "^16.5.1",
     "react": "^19.3.1",
@@ -25,6 +28,7 @@
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/mdx": "^2.0.14",
     "@types/node": "^26.6.12",
@@ -32,6 +36,8 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.1",
+    "fflate": "^0.8.4",
+    "gifenc": "^1.0.3",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tailwindcss": "^4.3.5",
