@@ -10,7 +10,7 @@ const meta = {
   category: 'finance',
   icon: 'hand-coins',
   region: 'US',
-  updated: '2026-12-14',
+  updated: '2026-12-25',
   added: '2026-12-14',
   popularity: 30,
   keywords: [
@@ -35,11 +35,11 @@ const meta = {
   faqs: [
     {
       q: 'How much can I deduct for tips?',
-      a: 'Up to $25,000 of qualified tips per return for each year from 2025 to 2028. The limit is reduced by $100 for every $1,000 of MAGI above $150,000 ($300,000 if married filing jointly).',
+      a: 'Up to $25,000 of qualified tips per return for each year from 2025 to 2028. Above $150,000 of MAGI ($300,000 if married filing jointly), the deduction is reduced by $100 for each full $1,000 over that line. The cut comes off your tips (up to $25,000), not off the $25,000 limit: a single filer with $10,000 of tips and $200,000 MAGI can deduct $5,000.',
     },
     {
       q: 'How much overtime is tax free?',
-      a: 'Only the premium portion of overtime is deductible, for example the extra half in "time and a half". The maximum deduction is $12,500 per year, or $25,000 if married filing jointly, and it phases out above $150,000 MAGI ($300,000 joint).',
+      a: 'Only the premium portion of overtime is deductible, for example the extra half in "time and a half". If you are paid double time, only the half-time premium federal law requires counts. The maximum deduction is $12,500 per year, or $25,000 if married filing jointly. Above $150,000 MAGI ($300,000 joint), the deduction is reduced by $100 for each full $1,000 over that line.',
     },
     {
       q: 'Do I still pay Social Security and Medicare tax on tips and overtime?',

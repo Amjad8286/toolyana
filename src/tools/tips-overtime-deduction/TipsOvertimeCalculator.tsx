@@ -129,6 +129,12 @@ export default function TipsOvertimeCalculator() {
                   { value: '2', label: 'Double time' },
                 ]}
               />
+              {otMultiplier === '2' && (
+                <p className="text-xs leading-5 text-fg-subtle sm:col-span-3">
+                  Even at double time, only the half-time premium that federal law requires
+                  counts: half your regular rate for each hour.
+                </p>
+              )}
             </div>
           )}
         </div>

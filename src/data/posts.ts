@@ -17,6 +17,7 @@ export const posts: Post[] = [
     description:
       'A plain-English guide to the tips and overtime deductions in the One Big Beautiful Bill Act: who qualifies, the limits, the income phase-out and worked examples.',
     pubDate: '2026-12-14',
+    updatedDate: '2026-12-25',
     tool: 'no-tax-on-tips-overtime-calculator',
   },
 ];
