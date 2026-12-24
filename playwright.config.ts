@@ -1,10 +1,29 @@
+import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
  * End-to-end tests against the static export: run `npm run build` first. They use their own
- * port, so a dev server can stay open.
+ * port, so a dev server can stay open. Install the browsers once with
+ * `npx playwright install chromium webkit firefox`.
  */
 const PORT = 4174;
+
+/**
+ * On macOS 27, Firefox can't find its own data folder in ~/Library and quits at once with
+ * "Could not find profile folder". Giving it one of its own fixes that.
+ */
+function firefoxEnv(): Record<string, string> | undefined {
+  if (process.platform !== 'darwin') return undefined;
+  const data = join(tmpdir(), 'toolyana-e2e-firefox');
+  mkdirSync(data, { recursive: true });
+  return {
+    ...(process.env as Record<string, string>),
+    MOZ_APP_DATA: data,
+    MOZ_LOCAL_APP_DATA: data,
+  };
+}
 
 export default defineConfig({
   testDir: './e2e',
@@ -14,7 +33,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: [['list']],
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
     baseURL: `http://localhost:${PORT}`,
     acceptDownloads: true,
@@ -23,11 +42,10 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
-    // Opt-in (E2E_FIREFOX=1, after `npx playwright install firefox`): Playwright's Firefox 162 build
-    // does not start on macOS 27 ("Could not find profile folder"), but it runs on Linux.
-    ...(process.env.E2E_FIREFOX
-      ? [{ name: 'firefox', use: { ...devices['Desktop Firefox'] } }]
-      : []),
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'], launchOptions: { env: firefoxEnv() } },
+    },
   ],
   webServer: {
     command: `node scripts/serve-out.mjs ${PORT}`,

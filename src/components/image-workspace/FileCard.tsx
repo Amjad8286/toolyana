@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { cx } from '@/components/ui/cx';
+import { TickBox } from '@/components/ui/fields';
 import { errorMessage, missedTarget } from '@/lib/image/errors';
 import { FORMATS, INPUT_LABELS } from '@/lib/image/formats';
 import { kilobytes } from '@/lib/image/words';
@@ -313,17 +314,11 @@ export function ResultCard({
         onCheck && done ? (
           <label
             className={cx(
-              'grid size-9 cursor-pointer place-items-center rounded-control pointer-coarse:size-11',
+              'group/tick grid size-9 cursor-pointer place-items-center rounded-control pointer-coarse:size-11',
               view === 'grid' && 'bg-surface/90 shadow-card backdrop-blur-sm',
             )}
           >
-            <input
-              type="checkbox"
-              checked={checked}
-              onChange={onCheck}
-              aria-label={`Select ${name}`}
-              className="size-4.5 accent-primary"
-            />
+            <TickBox checked={checked ?? false} onChange={onCheck} aria-label={`Select ${name}`} />
           </label>
         ) : undefined
       }

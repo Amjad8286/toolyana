@@ -1,14 +1,16 @@
 import { LayoutGrid, List, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
 import { checkBatch } from '@/lib/image/limits';
 import type { InputFormat } from '@/lib/image/types';
+import { isEditable } from './collect';
 import { FileInput } from './DropZone';
 import { EditCard } from './FileCard';
 import { PreviewPane } from './PreviewPane';
 import { ScopeBar } from './ScopeBar';
+import { StudioCanvas } from './StudioCanvas';
 import {
   codeDidNotLoad,
   formatBytes,
@@ -35,6 +37,7 @@ import {
   type ViewMode,
 } from './store';
 import type { ToolDefinition } from './tool';
+import { useHistory } from './useHistory';
 
 /** Builds a job, or null when the settings can't make one for this file. */
 function tryBuild<S>(
@@ -68,11 +71,11 @@ export function ViewToggle({ tool, view }: { tool: string; view: ViewMode }) {
           aria-pressed={view === o.value}
           onClick={() => setView(tool, o.value)}
           className={cx(
-            'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11 [&_svg]:size-4',
-            // As in Segmented: the ring is the chosen pill's edge.
+            'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11 [&_svg]:size-4',
+            // As in Segmented: the border is the chosen pill's edge.
             view === o.value
-              ? 'bg-surface text-fg shadow-card ring-1 ring-line-strong dark:bg-surface-3'
-              : 'text-fg-muted hover:text-fg',
+              ? 'border-line-strong bg-surface text-fg shadow-card dark:bg-surface-3'
+              : 'border-transparent text-fg-muted hover:text-fg',
           )}
         >
           {o.icon}
@@ -129,6 +132,7 @@ export function EditStage<S>({
   const input = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
+  const imagesId = useId();
 
   // The button that opened this stage is gone (Choose images, Change settings): land on the heading.
   const focusHeading = useEffectEvent(() => {
@@ -154,10 +158,55 @@ export function EditStage<S>({
   const invalid = settingsProblem(items, settings, tool.validate);
   const missing = tool.missing ? settingsProblem(items, settings, tool.missing) : null;
   const job = tryBuild(tool, selected, shown);
-  const change = (next: S) =>
+  const apply = (next: S) =>
     own && selected
       ? setItemSettings(tool.id, selected.id, next as object)
       : setSettings(tool.id, next);
+
+  // In the editor layout, every change can be undone: the shared settings and each image's own
+  // keep separate histories.
+  const studio = tool.studio === true;
+  const history = useHistory<object>(`${tool.id}|${own && selected ? selected.id : 'shared'}`);
+  const [notice, setNotice] = useState('');
+  const said = useRef(0);
+  const say = (text: string) => {
+    // A different string each time, so saying the same thing twice is still read out.
+    said.current++;
+    setNotice(said.current % 2 ? text : `${text}\u00a0`);
+  };
+  const change = (next: S) => {
+    if (studio) history.note(shown as object, next as object);
+    apply(next);
+  };
+  const undoChange = () => {
+    const back = history.undo(shown as object);
+    if (back) {
+      apply(back as S);
+      say('Undid the last change.');
+    }
+  };
+  const redoChange = () => {
+    const forward = history.redo(shown as object);
+    if (forward) {
+      apply(forward as S);
+      say('Redid the change.');
+    }
+  };
+  // Ctrl or ⌘ with Z to undo, and with Shift+Z or Y to redo; text fields keep their own.
+  const onShortcut = useEffectEvent((e: KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || isEditable(e.target)) return;
+    const key = e.key.toLowerCase();
+    const redo = (key === 'z' && e.shiftKey) || (key === 'y' && !e.shiftKey);
+    if (key !== 'z' && !redo) return;
+    e.preventDefault();
+    if (redo) redoChange();
+    else undoChange();
+  });
+  useEffect(() => {
+    if (!studio) return;
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, [studio]);
 
   const reason = invalid
     ? invalid
@@ -171,150 +220,204 @@ export function EditStage<S>({
 
   const { Options, Editor } = tool;
 
+  const images = (
+    <section
+      aria-labelledby={imagesId}
+      className={cx('min-w-0', studio && 'lg:col-start-1 lg:row-start-2')}
+    >
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2
+            ref={studio ? undefined : heading}
+            id={imagesId}
+            tabIndex={-1}
+            className="font-display text-lg font-semibold text-fg outline-none"
+          >
+            Your images
+          </h2>
+          <p className="text-sm text-fg-muted tabular-nums">
+            {count(summary.total, 'image', 'images')} · {formatBytes(summary.inputBytes)}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <ViewToggle tool={tool.id} view={view} />
+          <Button size="sm" variant="outline" onClick={() => input.current?.click()}>
+            <Plus aria-hidden="true" />
+            Add more
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => clearAll(tool.id)}>
+            <Trash2 aria-hidden="true" />
+            Clear all
+          </Button>
+        </div>
+      </div>
+
+      {session.skipped > 0 && (
+        <Alert className="mb-4">
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Skipped {count(session.skipped, 'file', 'files')} from the folder that{' '}
+              {session.skipped === 1 ? 'isn’t an image' : 'aren’t images'}.
+            </span>
+            <Button size="sm" variant="ghost" onClick={() => dismissSkipped(tool.id)}>
+              OK
+            </Button>
+          </span>
+        </Alert>
+      )}
+      {stalled > 0 && (
+        <Alert tone="warning" className="mb-4">
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {count(stalled, 'image', 'images')} couldn’t be opened because part of this tool
+              didn’t load. Check your connection, then try again.
+            </span>
+            <Button size="sm" variant="outline" onClick={() => retryLoads(tool.id)}>
+              <RotateCcw aria-hidden="true" />
+              Try again
+            </Button>
+          </span>
+        </Alert>
+      )}
+      {(batch.manyFiles || batch.manyBytes) && (
+        <Alert tone="warning" className="mb-4" title="That’s a big batch">
+          {count(summary.total, 'image', 'images')} ({formatBytes(batch.totalBytes)}) may slow your
+          browser down. It will still work: they’re done a few at a time, or one at a time on
+          phones. Splitting them into smaller batches is quicker on phones.
+        </Alert>
+      )}
+
+      <ul aria-label="Images" className={cx(gridClass(view), dragging && 'opacity-60')}>
+        {items.map((item) => (
+          <EditCard
+            key={item.id}
+            item={item}
+            view={view}
+            selected={item.id === selectedItem?.id}
+            onSelect={() => select(tool.id, item.id)}
+            onRemove={() => removeItem(tool.id, item.id)}
+          />
+        ))}
+      </ul>
+      <FileInput inputRef={input} onFiles={onFiles} />
+    </section>
+  );
+
+  const panel = (
+    <aside
+      aria-label="Options"
+      className={cx(
+        'min-w-0 lg:sticky lg:top-24 lg:self-start',
+        studio && 'lg:col-start-2 lg:row-span-2 lg:row-start-1',
+      )}
+    >
+      <div className="rounded-card border border-line bg-surface shadow-card lg:flex lg:max-h-[calc(100dvh-7rem)] lg:flex-col">
+        <div className="space-y-5 p-5 lg:overflow-y-auto">
+          {/* A preview shows what the options below make. An editor works on one image, so the
+                options for all of them come first, and the editor's own controls after it. */}
+          {!studio && !(Editor && selected) && <PreviewPane item={selected} job={job} />}
+          {/* From the moment files are added, so nothing under it moves when they are read. */}
+          {selectedItem &&
+            selectedItem.load.status !== 'error' &&
+            (own || summary.readable + summary.reading > 1) && (
+              <ScopeBar
+                name={selectedItem.file.name}
+                custom={own !== null}
+                readable={summary.readable + summary.reading}
+                customCount={customCount}
+                onCustomise={
+                  selected ? () => setItemSettings(tool.id, selected.id, shown as object) : null
+                }
+                onReset={() => resetItemSettings(tool.id, selectedItem.id)}
+              />
+            )}
+          <Options
+            // Controls that keep state of their own start again when the scope changes. Keys
+            // are unique among these siblings: a key shared with the editor would make React
+            // keep the old panel's DOM on every change, stacking copies of it.
+            key={own && selected ? `options-${selected.id}` : 'options-shared'}
+            settings={shown}
+            onChange={change}
+            inputs={inputs}
+            selected={selected && { width: selected.width, height: selected.height }}
+            thumbnail={selected?.thumbUrl ?? null}
+          />
+          {Editor && selected && (
+            <Editor
+              key={`editor-${selected.id}`}
+              item={selected}
+              settings={shown}
+              onChange={(next) => setItemSettings(tool.id, selected.id, next as object)}
+              onShare={
+                own && summary.readable > 1 ? () => shareItemSettings(tool.id, selected.id) : null
+              }
+            />
+          )}
+        </div>
+        <div className="hidden space-y-2 border-t border-line p-5 lg:block">
+          {reason && (
+            <p
+              id={`${reasonId}-lg`}
+              className={cx('text-sm', invalid ? 'text-on-danger-soft' : 'text-fg-muted')}
+            >
+              {reason}
+            </p>
+          )}
+          <MainAction
+            label={label}
+            disabled={disabled}
+            reasonId={reason ? `${reasonId}-lg` : undefined}
+            onRun={onRun}
+          />
+        </div>
+      </div>
+    </aside>
+  );
+
   return (
     <div
       className={cx(
         'grid grid-cols-1 gap-6 pb-8',
-        // An editor needs room to work in.
-        Editor
-          ? 'lg:grid-cols-[minmax(0,1fr)_26rem] xl:grid-cols-[minmax(0,1fr)_30rem]'
-          : 'lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]',
+        studio
+          ? // A large preview with the images under it, and the options beside them.
+            'lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_26rem]'
+          : // An editor needs room to work in.
+            Editor
+            ? 'lg:grid-cols-[minmax(0,1fr)_26rem] xl:grid-cols-[minmax(0,1fr)_30rem]'
+            : 'lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]',
       )}
     >
-      <section aria-labelledby={headingId} className="min-w-0">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2
-              ref={heading}
-              id={headingId}
-              tabIndex={-1}
-              className="font-display text-lg font-semibold text-fg outline-none"
-            >
-              Your images
-            </h2>
-            <p className="text-sm text-fg-muted tabular-nums">
-              {count(summary.total, 'image', 'images')} · {formatBytes(summary.inputBytes)}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <ViewToggle tool={tool.id} view={view} />
-            <Button size="sm" variant="outline" onClick={() => input.current?.click()}>
-              <Plus aria-hidden="true" />
-              Add more
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => clearAll(tool.id)}>
-              <Trash2 aria-hidden="true" />
-              Clear all
-            </Button>
-          </div>
-        </div>
-
-        {session.skipped > 0 && (
-          <Alert className="mb-4">
-            <span className="flex flex-wrap items-center justify-between gap-2">
-              <span>
-                Skipped {count(session.skipped, 'file', 'files')} from the folder that{' '}
-                {session.skipped === 1 ? 'isn’t an image' : 'aren’t images'}.
-              </span>
-              <Button size="sm" variant="ghost" onClick={() => dismissSkipped(tool.id)}>
-                OK
-              </Button>
-            </span>
-          </Alert>
-        )}
-        {stalled > 0 && (
-          <Alert tone="warning" className="mb-4">
-            <span className="flex flex-wrap items-center justify-between gap-2">
-              <span>
-                {count(stalled, 'image', 'images')} couldn’t be opened because part of this tool
-                didn’t load. Check your connection, then try again.
-              </span>
-              <Button size="sm" variant="outline" onClick={() => retryLoads(tool.id)}>
-                <RotateCcw aria-hidden="true" />
-                Try again
-              </Button>
-            </span>
-          </Alert>
-        )}
-        {(batch.manyFiles || batch.manyBytes) && (
-          <Alert tone="warning" className="mb-4" title="That’s a big batch">
-            {count(summary.total, 'image', 'images')} ({formatBytes(batch.totalBytes)}) may slow
-            your browser down. It will still work: they’re done a few at a time, or one at a time on
-            phones. Splitting them into smaller batches is quicker on phones.
-          </Alert>
-        )}
-
-        <ul aria-label="Images" className={cx(gridClass(view), dragging && 'opacity-60')}>
-          {items.map((item) => (
-            <EditCard
-              key={item.id}
-              item={item}
-              view={view}
-              selected={item.id === selectedItem?.id}
-              onSelect={() => select(tool.id, item.id)}
-              onRemove={() => removeItem(tool.id, item.id)}
+      {studio ? (
+        <>
+          {/* First in reading order: on phones it stays in view above the options. */}
+          <section
+            aria-labelledby={headingId}
+            data-studio-canvas
+            className="min-w-0 bg-canvas max-lg:-mx-4 max-lg:px-4 max-lg:pb-3 sm:max-lg:-mx-6 sm:max-lg:px-6 lg:col-start-1 lg:row-start-1"
+          >
+            <StudioCanvas
+              item={selected}
+              job={job}
+              headingId={headingId}
+              headingRef={heading}
+              history={{
+                canUndo: history.canUndo,
+                canRedo: history.canRedo,
+                onUndo: undoChange,
+                onRedo: redoChange,
+                notice,
+              }}
             />
-          ))}
-        </ul>
-        <FileInput inputRef={input} onFiles={onFiles} />
-      </section>
-
-      <aside aria-label="Options" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-        <div className="rounded-card border border-line bg-surface shadow-card lg:flex lg:max-h-[calc(100dvh-7rem)] lg:flex-col">
-          <div className="space-y-5 p-5 lg:overflow-y-auto">
-            {/* A preview shows what the options below make. An editor works on one image, so the
-                options for all of them come first, and the editor's own controls after it. */}
-            {!(Editor && selected) && <PreviewPane item={selected} job={job} />}
-            {selected && (own || summary.readable > 1) && (
-              <ScopeBar
-                name={selected.file.name}
-                custom={own !== null}
-                readable={summary.readable}
-                customCount={customCount}
-                onCustomise={() => setItemSettings(tool.id, selected.id, shown as object)}
-                onReset={() => resetItemSettings(tool.id, selected.id)}
-              />
-            )}
-            <Options
-              // Controls that keep state of their own start again when the scope changes. Keys
-              // are unique among these siblings: a key shared with the editor would make React
-              // keep the old panel's DOM on every change, stacking copies of it.
-              key={own && selected ? `options-${selected.id}` : 'options-shared'}
-              settings={shown}
-              onChange={change}
-              inputs={inputs}
-              selected={selected && { width: selected.width, height: selected.height }}
-            />
-            {Editor && selected && (
-              <Editor
-                key={`editor-${selected.id}`}
-                item={selected}
-                settings={shown}
-                onChange={(next) => setItemSettings(tool.id, selected.id, next as object)}
-                onShare={
-                  own && summary.readable > 1 ? () => shareItemSettings(tool.id, selected.id) : null
-                }
-              />
-            )}
-          </div>
-          <div className="hidden space-y-2 border-t border-line p-5 lg:block">
-            {reason && (
-              <p
-                id={`${reasonId}-lg`}
-                className={cx('text-sm', invalid ? 'text-on-danger-soft' : 'text-fg-muted')}
-              >
-                {reason}
-              </p>
-            )}
-            <MainAction
-              label={label}
-              disabled={disabled}
-              reasonId={reason ? `${reasonId}-lg` : undefined}
-              onRun={onRun}
-            />
-          </div>
-        </div>
-      </aside>
+          </section>
+          {panel}
+          {images}
+        </>
+      ) : (
+        <>
+          {images}
+          {panel}
+        </>
+      )}
 
       <div
         data-sticky-actions

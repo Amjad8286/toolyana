@@ -147,6 +147,7 @@ test('the watermark and the photo editor send nothing, logo included, and work o
   await context.setOffline(false);
 
   await page.getByRole('link', { name: 'Edit these 5 images' }).click();
+  await page.getByRole('tab', { name: 'Effects', exact: true }).click();
   await page.getByRole('radio', { name: 'Sepia' }).click();
   const apply = page.getByRole('button', { name: 'Apply edits to 5 images' });
   await expect(apply).toBeEnabled();

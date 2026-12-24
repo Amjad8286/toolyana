@@ -24,7 +24,8 @@ export function ScopeBar({
   readable: number;
   /** How many images have settings of their own. */
   customCount: number;
-  onCustomise: () => void;
+  /** Null until the selected image has been read. */
+  onCustomise: (() => void) | null;
   onReset: () => void;
 }) {
   const shared = readable - customCount;
@@ -45,7 +46,12 @@ export function ScopeBar({
           `These settings apply to all ${images(readable)}.`
         )}
       </p>
-      <Button size="sm" variant="outline" onClick={custom ? onReset : onCustomise}>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={!custom && !onCustomise}
+        onClick={custom ? onReset : (onCustomise ?? undefined)}
+      >
         {custom ? <RotateCcw aria-hidden="true" /> : <SlidersHorizontal aria-hidden="true" />}
         {custom ? (
           <>

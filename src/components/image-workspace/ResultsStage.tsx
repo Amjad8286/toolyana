@@ -436,10 +436,12 @@ export function ResultsStage<S>({
           )}
           <div className="hidden space-y-2 lg:block">
             {primary}
-            {summary.active && finished.length > 0 && (
+            {/* One line in both, so nothing under it moves when the batch ends. */}
+            {inRun.length > 1 && finished.length > 0 && (
               <p className="text-xs text-fg-muted">
-                The ZIP is ready when all are done. Finished images can be downloaded one by one
-                now.
+                {summary.active
+                  ? 'The ZIP is ready when all are done.'
+                  : 'Or download them one at a time.'}
               </p>
             )}
           </div>
@@ -487,8 +489,8 @@ export function ResultsStage<S>({
               {message.text}
             </Alert>
           )}
-          {!summary.active && finished.length > 0 && (
-            <ContinueWith from={tool.id} count={finished.length} />
+          {finished.length > 0 && (
+            <ContinueWith from={tool.id} count={finished.length} ready={!summary.active} />
           )}
           <div
             className={cx(

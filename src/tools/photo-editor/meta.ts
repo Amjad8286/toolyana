@@ -2,11 +2,11 @@ import type { Tool } from '@/data/types';
 
 const meta = {
   slug: 'photo-editor',
-  title: 'Photo Editor Online – Adjust Brightness, Colour and Blur',
+  title: 'Photo Editor Online – Filters, Brightness and Colour',
   h1: 'Free Online Photo Editor',
   description:
-    'Brighten, warm up, sharpen or blur many photos at once, or turn them greyscale or sepia. Works with JPG, PNG, WebP and HEIC. Your photos stay on your device.',
-  summary: 'Adjust brightness, contrast, colour and sharpness, blur, or go greyscale or sepia.',
+    'Edit many photos at once with one-click looks, light and colour sliders, fade and vignette, undo and before-and-after. Your photos stay on your device.',
+  summary: 'One-click looks, light and colour sliders, fade, vignette, sharpening and blur.',
   category: 'image',
   icon: 'sliders-horizontal',
   region: 'Global',
@@ -39,6 +39,19 @@ const meta = {
     'sepia',
     'vintage',
     'filter',
+    'filters',
+    'looks',
+    'presets',
+    'highlights',
+    'shadows',
+    'vibrance',
+    'tint',
+    'fade',
+    'matte',
+    'vignette',
+    'noir',
+    'undo',
+    'before and after',
     'bulk',
     'batch',
     'jpg',
@@ -48,13 +61,13 @@ const meta = {
     'heic',
   ],
   intro:
-    'Fix dark or dull photos and give a batch the same look. Brighten them, add contrast, make the colours richer, warm them up or cool them down, sharpen or blur them, or turn them greyscale or sepia. You see the result as you move each slider, and any photo can have its own settings. Everything happens on your device, so your photos are never uploaded.',
+    'Fix dark or dull photos and give a batch the same look. Start from a one-click look such as Vivid, Golden or Noir, then fine-tune it: brightness, contrast, highlights and shadows; saturation, vibrance, warmth and tint; fade, vignette, greyscale or sepia; sharpening and blur. The large preview follows each slider as you move it, Compare shows the photo before and after, and Undo takes back any change. Any photo can have its own settings. Everything happens on your device, so your photos are never uploaded.',
   howTo: [
     'Drop your photos onto the box, paste them, or click Choose images. You can drop a whole folder too.',
-    'Move the sliders, or choose Greyscale or Sepia. The preview shows the selected photo as you go.',
+    'Pick a look, or move the sliders under Light, Colour, Effects and Detail. The large preview shows the selected photo as you go.',
+    'Click Compare to see it before and after. Undo, or Ctrl+Z (⌘Z on a Mac), takes back a change.',
     'To edit one photo differently, select it and click Customise this image.',
-    'Click Apply edits.',
-    'Download each photo, or all of them in one ZIP.',
+    'Click Apply edits, then download each photo, or all of them in one ZIP.',
   ],
   faqs: [
     {
@@ -68,6 +81,18 @@ const meta = {
     {
       q: 'How do I edit just one photo in a batch?',
       a: 'Select it, click Customise this image, then move the sliders. It gets a Custom badge, and the other photos keep the shared settings. Reset puts it back on them.',
+    },
+    {
+      q: 'What are looks?',
+      a: 'Ready-made settings, each shown on your own photo. Choosing one moves the sliders for you, so you can fine-tune it under Light, Colour, Effects and Detail. Original puts every slider back to 0.',
+    },
+    {
+      q: 'What do Highlights and Shadows do?',
+      a: 'Highlights changes only the bright parts of a photo: move it left to bring back detail in a bright sky. Shadows changes only the dark parts: move it right to see into them without brightening the rest.',
+    },
+    {
+      q: 'Can I undo a change?',
+      a: 'Yes. Click Undo above the preview, or press Ctrl+Z (⌘Z on a Mac), to go back one change at a time, up to 100. Redo, or Ctrl+Shift+Z, brings a change back. To put one slider back to 0, click the reset button next to its value, or double-click the slider.',
     },
     {
       q: 'What does Warmth do?',

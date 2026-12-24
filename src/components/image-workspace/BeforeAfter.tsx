@@ -2,6 +2,7 @@
 
 import { ChevronsLeftRight } from 'lucide-react';
 import { useId, useRef, useState, type PointerEvent } from 'react';
+import { cx } from '@/components/ui/cx';
 
 /**
  * The original over the result, split by a handle. Drag it, or press anywhere to move it there
@@ -14,6 +15,7 @@ export function BeforeAfter({
   width,
   height,
   label,
+  fill = false,
 }: {
   before: string;
   after: string;
@@ -21,6 +23,8 @@ export function BeforeAfter({
   height: number;
   /** Names the image for screen readers. */
   label: string;
+  /** Fills a box its parent sizes, instead of sizing itself up to 28rem tall. */
+  fill?: boolean;
 }) {
   const [position, setPosition] = useState(50);
   const [dragging, setDragging] = useState(false);
@@ -46,8 +50,14 @@ export function BeforeAfter({
       onPointerMove={(e) => dragging && moveTo(e.clientX)}
       onPointerUp={() => setDragging(false)}
       onPointerCancel={() => setDragging(false)}
-      className="relative mx-auto max-h-[28rem] max-w-full cursor-ew-resize touch-pan-y overflow-hidden rounded-control border border-line bg-checker outline-offset-2 outline-ring select-none has-[input:focus-visible]:outline-2"
-      style={{ aspectRatio: `${width} / ${height}` }}
+      className={cx(
+        'relative cursor-ew-resize touch-pan-y overflow-hidden bg-checker select-none',
+        // Filling a box, the box draws the focus ring: it would be clipped here.
+        fill
+          ? 'size-full'
+          : 'mx-auto max-h-[28rem] max-w-full rounded-control border border-line outline-offset-2 outline-ring has-[input:focus-visible]:outline-2',
+      )}
+      style={fill ? undefined : { aspectRatio: `${width} / ${height}` }}
     >
       <input
         id={id}

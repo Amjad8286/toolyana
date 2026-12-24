@@ -68,10 +68,20 @@ export interface Adjustments {
   brightness: number;
   /** −1 (flatter) to 1 (punchier). */
   contrast: number;
+  /** −1 (bright tones toned down, to bring back detail) to 1 (brighter). */
+  highlights: number;
+  /** −1 (deeper) to 1 (dark tones lifted, to show what is in them). */
+  shadows: number;
+  /** 0 to 1: black lifted towards grey, for a soft, matte look. */
+  fade: number;
   /** −1 (grey) to 1 (twice as vivid). */
   saturation: number;
+  /** −1 to 1: like saturation, but strongest on the dullest colours. */
+  vibrance: number;
   /** −1 (cooler, bluer) to 1 (warmer, more orange). */
   warmth: number;
+  /** −1 (greener) to 1 (more magenta). */
+  tint: number;
   /** 0 to 1 (a strong blur). */
   blur: number;
   /** 0 to 1. */
@@ -80,6 +90,8 @@ export interface Adjustments {
   greyscale: number;
   /** 0 to 1: how far towards sepia. */
   sepia: number;
+  /** 0 to 1: how much the corners darken. */
+  vignette: number;
 }
 
 /** Changes the colours and detail of every pixel. Radii follow the image's size. */

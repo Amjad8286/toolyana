@@ -139,7 +139,7 @@ function adjust(current: Current, op: AdjustOperation, limit: CanvasLimit): Curr
       strip.ctx.clearRect(0, 0, size.width, tallest);
       strip.ctx.drawImage(current.image, 0, s.top, size.width, height, 0, 0, size.width, height);
       const pixels = strip.ctx.getImageData(0, 0, size.width, height);
-      adjustPixels(pixels.data, size.width, height, op.values, size);
+      adjustPixels(pixels.data, size.width, height, op.values, size, s.top);
       out.ctx.putImageData(pixels, 0, s.top, 0, s.from - s.top, size.width, s.to - s.from);
     }
   } catch (error) {

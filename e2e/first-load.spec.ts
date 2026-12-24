@@ -17,7 +17,7 @@ const MARKERS: Record<string, string> = {
   'image-cropper': 'Each image starts with all of it kept',
   'image-rotator': 'Straighten a tilted photo',
   'image-watermark': 'Shadow, so it shows on light and dark parts',
-  'photo-editor': 'Move a slider or choose an effect',
+  'photo-editor': 'Choose a look or move a slider',
 };
 
 /** Code that loads only when a file needs it. */

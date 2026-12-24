@@ -44,6 +44,8 @@ export interface ReadyItem {
   height: number;
   /** The file itself, for an <img>; null when the browser can't show it (HEIC, mostly). */
   fileUrl: string | null;
+  /** A small upright copy, from any format. */
+  thumbUrl: string;
   /** Its own settings, or null for the shared ones. */
   custom: object | null;
 }
@@ -368,6 +370,7 @@ export function readyItem(item: WorkspaceItem | undefined): ReadyItem | null {
     width: item.load.width,
     height: item.load.height,
     fileUrl: item.load.fileUrl,
+    thumbUrl: item.load.thumbUrl,
     custom: item.custom,
   };
 }

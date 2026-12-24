@@ -30,6 +30,7 @@ const TOOLS: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('textbox', { name: 'Text' }).fill('© Sample');
   },
   'photo-editor': async (page) => {
+    await page.getByRole('tab', { name: 'Effects', exact: true }).click();
     await page.getByRole('radio', { name: 'Sepia' }).click();
   },
 };
@@ -56,14 +57,32 @@ function contrast(a: number[], b: number[]): number {
 }
 
 /**
- * An element's screenshot, decoded in the page and read in CSS pixels from its top left. On a
- * 2x screen (Desktop Safari) each CSS pixel is two screenshot pixels, and a 1px edge often
- * covers only one of them fully, so `strongest` checks every screenshot pixel along its line.
+ * An element's screenshot, with `margin` CSS pixels of what is around it, decoded in the page
+ * and read in CSS pixels from its top left. On a 2x screen (Desktop Safari) each CSS pixel is
+ * two screenshot pixels, and a 1px edge often covers only one of them fully, so `strongest`
+ * checks every screenshot pixel along its line. Transitions are finished first, so a control
+ * just clicked is read as it ends up, not on its way there.
  */
-async function shoot(page: Page, element: Locator) {
-  const png = await element.screenshot();
-  // After the screenshot, which scrolls the element into view: boxes measured later agree.
-  const box = (await element.boundingBox())!;
+async function shoot(page: Page, element: Locator, margin = 0) {
+  let png: Buffer;
+  let box: { x: number; y: number; width: number; height: number };
+  if (margin === 0) {
+    png = await element.screenshot({ animations: 'disabled' });
+    // After the screenshot, which scrolls the element into view: boxes measured later agree.
+    box = (await element.boundingBox())!;
+  } else {
+    await element.scrollIntoViewIfNeeded();
+    const b = (await element.boundingBox())!;
+    const x = Math.floor(b.x - margin);
+    const y = Math.floor(b.y - margin);
+    box = {
+      x,
+      y,
+      width: Math.ceil(b.x + b.width + margin) - x,
+      height: Math.ceil(b.y + b.height + margin) - y,
+    };
+    png = await page.screenshot({ clip: box, animations: 'disabled' });
+  }
   const { width, height, data } = await page.evaluate(async (base64) => {
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }), {
@@ -95,6 +114,36 @@ async function shoot(page: Page, element: Locator) {
     );
   };
   return { box, at, strongest };
+}
+
+/**
+ * A tick box against what is around it, each part 3:1 (WCAG 1.4.11): unticked, its edge;
+ * ticked, its fill, and the tick against the fill. Clicks it twice, so it ends as it began.
+ */
+async function tickBoxParts(page: Page, tick: Locator): Promise<Record<string, number>> {
+  const parts: Record<string, number> = {};
+  let outside: number[] | undefined;
+  for (let i = 0; i < 2; i++) {
+    // Not pointed at or focused, which may change how it looks.
+    await page.mouse.move(0, 0);
+    await tick.blur();
+    const shot = await shoot(page, tick, 6);
+    const b = (await tick.boundingBox())!;
+    const x = b.x - shot.box.x;
+    const cx = x + b.width / 2;
+    const cy = b.y - shot.box.y + b.height / 2;
+    // 5px out from its left edge, read once: a focus outline could cover it later.
+    outside ??= shot.at(x - 5, cy);
+    if (await tick.isChecked()) {
+      const fill = shot.at(cx, cy - 5);
+      parts.fill = contrast(fill, outside);
+      parts.tick = shot.strongest(fill, cx, cy - 2, cx, cy + 4);
+    } else {
+      parts.edge = shot.strongest(outside, x - 4, cy, x + 4, cy);
+    }
+    await tick.click();
+  }
+  return parts;
 }
 
 /** Where a control's middle and right edge are, in CSS pixels from its group's top left. */
@@ -146,6 +195,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('a slider’s track and handle stand out from the panel', async ({ page }) => {
       await page.goto('/tools/photo-editor/');
       await chooseFiles(page, [fixturePath('photo-01.jpg')]);
+      await page.getByRole('tab', { name: 'Light', exact: true }).click();
       // Brightness starts at 0, so the handle sits in the middle with empty track to its right.
       const slider = page.getByRole('slider', { name: 'Brightness', exact: true });
       await expect(slider).toBeVisible();
@@ -206,6 +256,64 @@ for (const colorScheme of ['light', 'dark'] as const) {
         const { x, y } = await placeIn(cells, cell);
         expect(contrast(cells.at(x, y), cells.at(x - 12, y)), name).toBeGreaterThanOrEqual(3);
       }
+    });
+
+    test('the photo editor’s chosen tab and look stand out', async ({ page }) => {
+      await page.goto('/tools/photo-editor/');
+      await chooseFiles(page, [fixturePath('photo-01.jpg')]);
+      await page.mouse.move(0, 0);
+
+      // The chosen tab is a raised pill, as in Segmented: its edge has to show.
+      const tablist = page.getByRole('tablist', { name: 'Editing tools' });
+      const strip = await shoot(page, tablist);
+      const tab = await placeIn(strip, tablist.getByRole('tab', { selected: true }));
+      expect(
+        strip.strongest(
+          strip.at(strip.box.width - 2, tab.y),
+          tab.right - 2,
+          tab.y,
+          tab.right + 3,
+          tab.y,
+        ),
+        'the chosen tab’s edge',
+      ).toBeGreaterThanOrEqual(3);
+
+      // The chosen look's ring, against the panel around it.
+      const looks = page.getByRole('radiogroup', { name: 'Looks' });
+      await expect(looks.locator('img')).toHaveCount(10);
+      const picture = looks.getByRole('radio', { checked: true }).locator('span').first();
+      const shot = await shoot(page, picture, 8);
+      const b = (await picture.boundingBox())!;
+      const x = b.x - shot.box.x;
+      const y = b.y - shot.box.y + b.height / 2;
+      expect(
+        shot.strongest(shot.at(x - 7, y), x - 5, y, x - 1, y),
+        'the chosen look’s ring',
+      ).toBeGreaterThanOrEqual(3);
+    });
+
+    test('a tick box’s edge, fill and tick stand out', async ({ page }) => {
+      const expectParts = async (tick: Locator, where: string) => {
+        const parts = await tickBoxParts(page, tick);
+        expect(Object.keys(parts).sort(), where).toEqual(['edge', 'fill', 'tick']);
+        for (const [part, ratio] of Object.entries(parts))
+          expect(ratio, `${where}: the ${part}`).toBeGreaterThanOrEqual(3);
+      };
+
+      // In the options, on the panel.
+      await page.goto('/tools/image-resizer/');
+      await chooseFiles(page, [fixturePath('photo-01.jpg'), fixturePath('photo-05.jpg')]);
+      const enlarge = page.getByRole('checkbox', { name: 'Don’t enlarge smaller images' });
+      await expectParts(enlarge, 'in the options');
+
+      // On a result, over its picture, and in the list, on the card.
+      await page.getByLabel('Width', { exact: true }).fill('300');
+      await page.getByRole('button', { name: 'Resize 2 images' }).click();
+      await expect(page.getByRole('heading', { name: /^2 images [a-z]+$/ })).toBeVisible();
+      const pick = page.getByRole('checkbox', { name: /^Select / }).first();
+      await expectParts(pick, 'on a result');
+      await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'List' }).click();
+      await expectParts(pick, 'in the list');
     });
   });
 }

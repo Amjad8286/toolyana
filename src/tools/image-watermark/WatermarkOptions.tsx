@@ -79,10 +79,11 @@ function PositionGrid({
                 cells.current[POSITIONS.findIndex((q) => q.value === next)]?.focus();
               }}
               className={cx(
-                'grid size-11 place-items-center rounded-lg transition-colors duration-150 motion-reduce:transition-none',
+                'grid size-11 place-items-center rounded-lg border transition-colors duration-150 motion-reduce:transition-none',
+                // As in Segmented: a border, which Firefox keeps sharp where a ring would blur.
                 checked
-                  ? 'bg-surface shadow-card ring-1 ring-line-strong dark:bg-surface-3'
-                  : 'hover:bg-surface',
+                  ? 'border-line-strong bg-surface shadow-card dark:bg-surface-3'
+                  : 'border-transparent hover:bg-surface',
               )}
             >
               <span

@@ -243,6 +243,22 @@
   }
 }
 
+/*
+ * The photo editor's preview stays in view under the header while its options scroll, below lg
+ * on screens tall enough for both (not a phone on its side). Focused controls stay clear of it:
+ * the header, the toolbar and the stage (StudioCanvas), and a little room.
+ */
+@media (width < 64rem) and (height >= 36rem) {
+  [data-studio-canvas] {
+    position: sticky;
+    top: 4rem;
+    z-index: 10;
+  }
+  html:has([data-studio-canvas]) {
+    scroll-padding-top: calc(9.5rem + clamp(12rem, 34dvh, 22rem));
+  }
+}
+
 /* The mark's 16-unit grid, faded out from the centre. Decorative backgrounds only. */
 @utility bg-grid {
   background-image:

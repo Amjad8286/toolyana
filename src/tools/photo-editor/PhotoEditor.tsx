@@ -24,6 +24,7 @@ const editor: ToolDefinition<EditSettings> = {
   missing: missingEdit,
   buildJob: (_item, settings) => buildEditJob(settings),
   Options: EditOptions,
+  studio: true,
 };
 
 export default function PhotoEditor() {

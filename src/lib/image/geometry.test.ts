@@ -17,6 +17,7 @@ import {
   scaleOperations,
   toPixels,
 } from './geometry';
+import { NO_ADJUSTMENTS } from './adjust';
 import { ASPECT_RATIOS, DEVICE_WIDTHS, SOCIAL_PRESETS } from './presets';
 import type {
   AdjustOperation,
@@ -32,16 +33,7 @@ import type {
 
 const photo = { width: 4000, height: 3000 };
 
-const UNCHANGED: Adjustments = {
-  brightness: 0,
-  contrast: 0,
-  saturation: 0,
-  warmth: 0,
-  blur: 0,
-  sharpen: 0,
-  greyscale: 0,
-  sepia: 0,
-};
+const UNCHANGED: Adjustments = NO_ADJUSTMENTS;
 const adjust = (values: Partial<Adjustments> = {}): AdjustOperation => ({
   kind: 'adjust',
   values: { ...UNCHANGED, ...values },
@@ -523,6 +515,7 @@ describe('paint steps', () => {
     expect(isIdentityStep(photo, adjust())).toBe(true);
     expect(isIdentityStep(photo, adjust({ sepia: 0.5 }))).toBe(false);
     expect(isIdentityStep(photo, adjust({ brightness: -0.1 }))).toBe(false);
+    expect(isIdentityStep(photo, adjust({ vignette: 0.2 }))).toBe(false);
     expect(isIdentityStep(photo, textMark())).toBe(false);
     expect(isIdentityStep(photo, textMark({}, '   '))).toBe(true);
     expect(isIdentityStep(photo, textMark({ opacity: 0 }))).toBe(true);

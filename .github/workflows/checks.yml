@@ -1,0 +1,70 @@
+# Lint, types, unit tests and the build, then the end-to-end tests in Chromium, WebKit and
+# Firefox against that build. Firefox runs here because Playwright's Firefox may not start on
+# macOS 27 without the workaround in playwright.config.ts.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      # After the build, which writes the route types the typecheck reads.
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+      - uses: actions/upload-artifact@v5
+        with:
+          name: site
+          path: out/
+          retention-days: 1
+
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit, firefox]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v5
+        with:
+          name: site
+          path: out/
+      # Chromium as well every time: it draws the test images before the run.
+      - run: npx playwright install --with-deps chromium ${{ matrix.browser }}
+      - run: npx playwright test --project=${{ matrix.browser }}
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: e2e-${{ matrix.browser }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

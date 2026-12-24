@@ -103,9 +103,10 @@ See [CLAUDE.md](CLAUDE.md#adding-a-tool): one folder in `src/tools` (with its `m
 ## Testing
 
 - `npm test` runs the unit tests (Vitest). Logic lives in pure modules with tests next to them.
-- `npm run test:e2e` runs Playwright against the static export, so run `npm run build` first. It serves `out/` on its own port, 4174, so a dev server can stay open. It runs Chromium and WebKit. Firefox is opt-in (`E2E_FIREFOX=1`, after `npx playwright install firefox`) because Playwright's Firefox doesn't start on macOS 27. It does run on Linux.
+- `npm run test:e2e` runs Playwright against the static export, so run `npm run build` first. It serves `out/` on its own port, 4174, so a dev server can stay open. It runs Chromium, WebKit and Firefox (install them once with `npx playwright install chromium webkit firefox`). Add `--project=firefox` to run one. On macOS 27 Firefox can't find its own data folder and quits at once, so the config gives it one in the temp folder.
+- `.github/workflows/checks.yml` runs on pull requests and on pushes to `main`. It runs lint, the build, the typecheck and the unit tests, then the end-to-end tests in each browser on Linux. A failed browser uploads its report and traces as an artifact.
 - The first run writes test images into `e2e/.fixtures/` (git-ignored). Change `VERSION` in `e2e/fixtures.ts` to make them again. The HEIC fixtures are synthetic, so test a real iPhone photo by hand.
-- Besides each tool's own flows, the specs check that nothing leaves the browser (`privacy`), what the first load fetches (`first-load`), accessibility with axe plus the contrast of sliders and chosen options (`accessibility`), keyboard use (`keyboard`), layout shift while a batch runs (`layout-shift`, Chromium only), memory and the iPhone canvas limit (`memory`), and a connection lost before the first image (`offline`).
+- Besides each tool's own flows, the specs check that nothing leaves the browser (`privacy`), what the first load fetches (`first-load`), accessibility with axe plus the contrast of sliders, chosen options and tick boxes (`accessibility`), keyboard use (`keyboard`), layout shift while a batch runs (`layout-shift`, Chromium only), memory and the iPhone canvas limit (`memory`), and a connection lost before the first image (`offline`).
 
 **Check by hand on a real iPhone.** Playwright's WebKit is not Safari on iOS. Before a release that touches the image tools, check these in Safari on an iPhone:
 

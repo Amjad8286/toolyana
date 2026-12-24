@@ -149,8 +149,11 @@ test('the crop box moves and resizes by keyboard and by pointer', async ({ page 
     page.getByText('760 × 570 pixels, 36 from the left, 30 from the top.'),
   ).toBeAttached();
 
-  // Dragging the bottom-right handle up and left shrinks the box from that corner.
-  const handle = (await page.locator('[data-handle="se"]').boundingBox())!;
+  // Dragging the bottom-right handle up and left shrinks the box from that corner. Focus
+  // scrolls less in Firefox, so the handle can still be below the window.
+  const corner = page.locator('[data-handle="se"]');
+  await corner.scrollIntoViewIfNeeded();
+  const handle = (await corner.boundingBox())!;
   const x = handle.x + handle.width / 2;
   const y = handle.y + handle.height / 2;
   await page.mouse.move(x, y);

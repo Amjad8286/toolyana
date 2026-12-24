@@ -48,6 +48,7 @@ for (const [screen, use] of Object.entries(SCREENS)) {
       // and that image comes first, so its card finishes in view.
       await chooseFiles(page, ['large.png', 'photo-01.jpg', 'photo-05.jpg'].map(fixturePath));
       await expect(page.getByText('3 images ready.').first()).toBeAttached();
+      await page.getByRole('tab', { name: 'Detail', exact: true }).click();
       await page.getByRole('slider', { name: 'Blur', exact: true }).fill('30');
       const clicked = await page.evaluate(() => performance.now());
       await page.getByRole('button', { name: 'Apply edits to 3 images' }).click();
@@ -64,8 +65,9 @@ for (const [screen, use] of Object.entries(SCREENS)) {
         )
       ).filter((s) => s.t > clicked);
       const total = shifts.reduce((sum, s) => sum + Number(s.value), 0);
-      // The budget is 0.1 for the whole visit. On a wide screen the side panel still moves a little
-      // when the batch ends (about 0.01: the Continue with buttons appear), which this allows.
+      // The budget is 0.1 for the whole visit. The side panel keeps its place for the Continue
+      // with buttons while the batch runs; the cards' buttons still move a few pixels when it
+      // ends (about 0.004 on a laptop), which this allows.
       expect(total, JSON.stringify(shifts, null, 1)).toBeLessThan(0.02);
     });
   });

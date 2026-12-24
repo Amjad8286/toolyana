@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { cx } from './cx';
 import { rovingTarget } from './roving';
@@ -222,11 +222,13 @@ export function Segmented<T extends string>({
               [next]?.focus();
           }}
           className={cx(
-            'min-h-9 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11',
-            // The ring is the chosen pill's edge: the fill alone barely differs from the group.
+            'min-h-9 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+            // The border is the chosen pill's edge: the fill alone barely differs from the group.
+            // A border, not a ring: Firefox doesn't snap rings to whole pixels, and at a
+            // fractional x a 1px ring blurs over two of them to about 2.3:1.
             i === selected
-              ? 'bg-surface text-fg shadow-card ring-1 ring-line-strong dark:bg-surface-3'
-              : 'text-fg-muted hover:text-fg',
+              ? 'border-line-strong bg-surface text-fg shadow-card dark:bg-surface-3'
+              : 'border-transparent text-fg-muted hover:text-fg',
           )}
         >
           {o.label}
@@ -251,17 +253,35 @@ export function Checkbox({
   return (
     <label
       htmlFor={id}
-      className="flex min-h-9 items-center gap-3 text-sm text-fg pointer-coarse:min-h-11"
+      className="group/tick flex min-h-9 items-center gap-3 text-sm text-fg pointer-coarse:min-h-11"
     >
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="size-4.5 shrink-0 accent-primary"
-      />
+      <TickBox id={id} checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span>{label}</span>
     </label>
+  );
+}
+
+/**
+ * A tick box in the theme's colours. The browser's own fades into dark panels, under 3:1, so
+ * this one draws its edge in line-strong and, ticked, fills with accent: each stands out at
+ * least 3:1 in light and dark (WCAG 1.4.11), and so does the tick on the fill. It is still a
+ * real checkbox, so clicks, Space, its label and screen readers work as they always do. In
+ * forced-colours mode the system draws it. Put it in a label with `group/tick`, so pointing
+ * anywhere on the label shows on the box.
+ */
+export function TickBox({ className, ...props }: Omit<ComponentProps<'input'>, 'type'>) {
+  return (
+    <span className={cx('grid size-5 shrink-0 place-items-center', className)}>
+      <input
+        type="checkbox"
+        {...props}
+        className="peer col-start-1 row-start-1 size-5 cursor-pointer appearance-none rounded-md border-2 border-line-strong bg-surface transition-colors duration-150 checked:border-accent checked:bg-accent enabled:group-hover/tick:border-accent disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none forced-colors:appearance-auto"
+      />
+      <Check
+        aria-hidden="true"
+        className="pointer-events-none col-start-1 row-start-1 size-3.5 scale-50 stroke-3 text-surface opacity-0 transition duration-150 peer-checked:scale-100 peer-checked:opacity-100 motion-reduce:transition-none forced-colors:hidden"
+      />
+    </span>
   );
 }
 
@@ -275,6 +295,8 @@ export function Range({
   onChange,
   valueLabel,
   hint,
+  action,
+  onDoubleClick,
 }: {
   id: string;
   label: string;
@@ -286,6 +308,9 @@ export function Range({
   /** What to show for the value ("80%"); defaults to the number. */
   valueLabel?: string;
   hint?: string;
+  /** A small control after the value, such as a reset button. */
+  action?: ReactNode;
+  onDoubleClick?: () => void;
 }) {
   // Where the fill starts and ends, as fractions of the range (the .range styles draw it). A
   // slider that runs through 0, such as −100 to 100, fills out from 0, so 0 shows as no fill.
@@ -300,13 +325,21 @@ export function Range({
 
   return (
     <div>
-      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+      <div
+        className={cx(
+          'mb-1.5 flex justify-between gap-3',
+          action ? 'min-h-8 items-center' : 'items-baseline',
+        )}
+      >
         <label htmlFor={id} className="text-sm font-medium text-fg">
           {label}
         </label>
-        <output htmlFor={id} className="text-sm font-medium text-fg-muted tabular-nums">
-          {valueLabel ?? value}
-        </output>
+        <span className="flex items-center gap-1">
+          <output htmlFor={id} className="text-sm font-medium text-fg-muted tabular-nums">
+            {valueLabel ?? value}
+          </output>
+          {action}
+        </span>
       </div>
       <input
         id={id}
@@ -316,6 +349,7 @@ export function Range({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
+        onDoubleClick={onDoubleClick}
         aria-describedby={hint ? hintId(id) : undefined}
         aria-valuetext={valueLabel}
         className="range h-11 w-full"

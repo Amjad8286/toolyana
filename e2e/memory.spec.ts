@@ -73,6 +73,7 @@ test.describe('with an iPhone’s user agent', () => {
     await page.goto('/tools/photo-editor/');
     await chooseFiles(page, [fixturePath('huge.png')]);
     await expect(page.getByText('1 image ready.').first()).toBeAttached();
+    await page.getByRole('tab', { name: 'Light', exact: true }).click();
     await page.getByLabel('Brightness', { exact: true }).fill('20');
     await page.getByRole('button', { name: 'Apply edits to 1 image' }).click();
     // 8,688 × 7,723 is the largest size of the same shape that fits.

@@ -10,6 +10,8 @@ export interface OptionsProps<S> {
   inputs: readonly InputFormat[];
   /** The selected file's upright size, for hints. */
   selected: Size | null;
+  /** A small upright copy of the selected file, to show choices on (the photo editor's looks). */
+  thumbnail: string | null;
 }
 
 /** What a tool's editor of the selected image gets (the cropper's crop area). */
@@ -48,4 +50,10 @@ export interface ToolDefinition<S> {
   Options: ComponentType<OptionsProps<S>>;
   /** Shown in place of the preview, to edit the selected image directly. Load it lazily. */
   Editor?: ComponentType<EditorProps<S>>;
+  /**
+   * Lays the stage out as an editor: a large live preview of the selected image with Undo, Redo
+   * and Compare above the images, and the options beside it. For tools that change how images
+   * look, not their shape (the photo editor).
+   */
+  studio?: boolean;
 }
