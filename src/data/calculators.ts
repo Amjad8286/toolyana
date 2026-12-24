@@ -12,6 +12,7 @@ export type CalculatorGroup = (typeof CALCULATOR_GROUPS)[number];
  */
 export const SUITE: readonly { slug: string; short: string; group: CalculatorGroup }[] = [
   { slug: 'gst-calculator', short: 'GST', group: 'India' },
+  { slug: 'in-hand-salary-calculator', short: 'In-hand salary', group: 'India' },
   { slug: '8th-pay-commission-salary-calculator', short: '8th Pay Commission', group: 'India' },
   {
     slug: 'no-tax-on-tips-overtime-calculator',
@@ -34,7 +35,7 @@ export interface SuiteItem {
 export const HUB_META = {
   title: 'Calculators: GST, Pay, Tax and More in One Place',
   description:
-    'GST, 8th Pay Commission and US tips and overtime calculators in one place. Switch between them and keep your figures. Free, and nothing leaves your device.',
+    'GST, in-hand salary, 8th Pay Commission and US tips and overtime calculators in one place. Switch freely and keep your figures. Nothing leaves your device.',
 };
 
 export const isInSuite = (slug: string) => SUITE.some((c) => c.slug === slug);

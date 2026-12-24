@@ -15,6 +15,11 @@ export const CALCULATORS: Record<string, ComponentType> = {
       <CalculatorSkeleton className="min-h-[208rem] md:min-h-[168rem] lg:min-h-[122rem]" />
     ),
   }),
+  'in-hand-salary-calculator': dynamic(() => import('@/tools/in-hand-salary/SalaryCalculator'), {
+    loading: () => (
+      <CalculatorSkeleton className="min-h-[151rem] md:min-h-[132rem] lg:min-h-[101rem]" />
+    ),
+  }),
   'no-tax-on-tips-overtime-calculator': dynamic(
     () => import('@/tools/tips-overtime-deduction/TipsOvertimeCalculator'),
     { loading: () => <CalculatorSkeleton /> },

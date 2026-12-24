@@ -37,7 +37,7 @@ describe('tool registry', () => {
 
   it('lists only categories that have tools, with counts', () => {
     expect(liveCategories().map((c) => [c.slug, c.count])).toEqual([
-      ['finance', 3],
+      ['finance', 4],
       ['image', 9],
     ]);
   });
@@ -46,10 +46,10 @@ describe('tool registry', () => {
     expect(popularTools().map((t) => t.slug)).toEqual([
       'no-tax-on-tips-overtime-calculator',
       'gst-calculator',
+      'in-hand-salary-calculator',
       '8th-pay-commission-salary-calculator',
       'image-compressor',
       'image-resizer',
-      'heic-to-jpg',
     ]);
   });
 

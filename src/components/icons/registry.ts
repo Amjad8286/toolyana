@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   Smartphone,
   Stamp,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -42,6 +43,7 @@ export const ICONS = {
   'sliders-horizontal': SlidersHorizontal,
   smartphone: Smartphone,
   stamp: Stamp,
+  wallet: Wallet,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

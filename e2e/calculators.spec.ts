@@ -12,8 +12,10 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const GST = 'gst-calculator';
 const PAY = '8th-pay-commission-salary-calculator';
 const TIPS = 'no-tax-on-tips-overtime-calculator';
+const SALARY = 'in-hand-salary-calculator';
 
 const ready = (page: Page) => waitForHydration(page, '#gst-amount');
+const salaryReady = (page: Page) => waitForHydration(page, '#sal-ctc');
 const panel = (page: Page, slug: string) => page.locator(`section[aria-labelledby="hub-${slug}"]`);
 /** A calculator's link in the hub: the rail on wide screens, a chip on narrow ones. */
 const hubLink = (page: Page, name: RegExp) =>
@@ -247,12 +249,106 @@ test('typed figures never leave the page or reach its address', async ({
   await panel(page, PAY).getByLabel('Current basic pay (7th CPC)').fill('73914');
   await hubLink(page, /tips and overtime/i).click();
   await panel(page, TIPS).locator('#magi').fill('73914');
+  await hubLink(page, /in-hand salary/i).click();
+  await page.locator('#sal-ctc').fill('');
+  await page.locator('#sal-ctc').pressSequentially('73914');
+  await page.getByRole('radio', { name: 'Old regime' }).click();
+  await page.locator('#sal-rent').fill('73914');
   await hubLink(page, /GST/).click();
   // Long enough for anything the typing set off (prefetches, timers) to go out.
   await page.waitForTimeout(1500);
 
   for (const figure of figures) expect(decodeURIComponent(page.url())).not.toContain(figure);
   expect(sent).toEqual([]);
+});
+
+test('salary: the worked examples, typed and pasted', async ({ page }) => {
+  await page.goto(`/tools/${SALARY}/`);
+  await salaryReady(page);
+  const result = page.locator('#sal-result');
+  await expect(result).toContainText('₹91,388');
+  await expect(result).toContainText('₹10,96,654 a year');
+
+  await page.locator('#sal-ctc').fill('1360000');
+  await expect(page.locator('#sal-ctc')).toHaveValue('13,60,000');
+  await expect(result).toContainText('₹1,02,987');
+  await expect(result).toContainText('over ₹12 lakh');
+
+  await paste(page, '₹20,00,000', '#sal-ctc');
+  await expect(page.locator('#sal-ctc')).toHaveValue('20,00,000');
+  await expect(result).toContainText('₹1,41,876');
+
+  await page.locator('#sal-ctc').fill('800000');
+  await page.locator('summary', { hasText: 'More options' }).click();
+  await page.getByLabel('Basic pay, % of CTC').fill('30');
+  await expect(result).toContainText('₹58,893');
+  await expect(result).toContainText('worked out on ₹3,90,610');
+});
+
+test('salary: the old regime with deductions, compared with the new', async ({ page }) => {
+  await page.goto(`/tools/${SALARY}/`);
+  await salaryReady(page);
+  await page.getByRole('radio', { name: 'Old regime' }).click();
+  await page.getByLabel('Rent, a month').fill('25000');
+  await page.getByLabel('80C investments, a year').fill('114000');
+  await page.getByLabel('Health insurance for you and family, a year').fill('25000');
+  await page.getByLabel('Your own NPS, a year').fill('50000');
+  const result = page.locator('#sal-result');
+  await expect(result).toContainText('₹88,265');
+  await expect(result).toContainText('₹6,17,650');
+  await expect(result).toContainText('The new regime saves you ₹37,470 a year.');
+});
+
+test('salary: from a pay slip', async ({ page }) => {
+  await page.goto(`/tools/${SALARY}/`);
+  await salaryReady(page);
+  await page.getByRole('radio', { name: 'Pay slip' }).click();
+  await page.getByLabel('Basic pay, a month').fill('50000');
+  await page.getByLabel('HRA, a month').fill('25000');
+  await page.getByLabel('Other allowances, a month').fill('20000');
+  await expect(page.locator('#sal-result')).toContainText('₹91,792');
+});
+
+test('salary: a copied link carries the inputs and nothing else', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => Object.assign(window, { copied: text }),
+      },
+    });
+  });
+  await page.goto(`/tools/${SALARY}/`);
+  await salaryReady(page);
+  await page.locator('#sal-ctc').fill('1360000');
+  await page.getByLabel('State, for professional tax').selectOption('karnataka');
+  await page.getByRole('radio', { name: 'Old regime' }).click();
+  expect(page.url()).not.toContain('1360000');
+
+  await page.getByRole('button', { name: 'Copy link' }).click();
+  const link = await page.evaluate(() => (window as unknown as { copied: string }).copied);
+  expect(link).toMatch(new RegExp(`/tools/${SALARY}/#c=salary&v=1&`));
+  expect(new URL(link).search).toBe('');
+
+  const other = await page.context().newPage();
+  await other.goto(link);
+  await salaryReady(other);
+  await expect(other.locator('#sal-ctc')).toHaveValue('13,60,000');
+  await expect(other.getByLabel('State, for professional tax')).toHaveValue('karnataka');
+  await expect(other.getByRole('radio', { name: 'Old regime' })).toBeChecked();
+  await expect(other).toHaveURL(new RegExp(`/tools/${SALARY}/$`));
+});
+
+test('the hub keeps the salary figures while switching', async ({ page }) => {
+  await page.goto(`/calculators/?tool=${SALARY}`);
+  await salaryReady(page);
+  await page.locator('#sal-ctc').fill('1360000');
+  await expect(page.locator('#sal-result')).toContainText('₹1,02,987');
+  await hubLink(page, /GST/).click();
+  await expect(panel(page, SALARY)).toBeHidden();
+  await hubLink(page, /in-hand salary/i).click();
+  await expect(page.locator('#sal-ctc')).toHaveValue('13,60,000');
+  await expect(page.locator('#sal-result')).toContainText('₹1,02,987');
 });
 
 test.describe('on a phone', () => {
@@ -285,10 +381,10 @@ test.describe('on a phone', () => {
 test.describe('at 320 px wide', () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
-  for (const path of ['/calculators/', '/tools/gst-calculator/']) {
+  for (const path of ['/calculators/', '/tools/gst-calculator/', `/tools/${SALARY}/`]) {
     test(`${path} doesn't scroll sideways`, async ({ page }) => {
       await page.goto(path);
-      await ready(page);
+      await (path.includes(SALARY) ? salaryReady(page) : ready(page));
       const { scrollWidth, clientWidth } = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
@@ -325,6 +421,27 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(await problems(page)).toEqual([]);
       await page.getByLabel('Quantity').fill('1');
       await page.getByRole('checkbox', { name: /Several lines/ }).check();
+      expect(await problems(page)).toEqual([]);
+    });
+
+    test('axe finds no WCAG A or AA problem in the salary calculator, opened up', async ({
+      page,
+    }) => {
+      await page.goto(`/tools/${SALARY}/`);
+      await salaryReady(page);
+      await page.locator('summary', { hasText: 'Old regime deductions' }).click();
+      await page.locator('summary', { hasText: 'More options' }).click();
+      await page.locator('summary', { hasText: 'How we worked this out' }).click();
+      expect(await problems(page)).toEqual([]);
+
+      // The old regime, an error, and a pay slip.
+      await page.getByRole('radio', { name: 'Old regime' }).click();
+      await page.getByLabel('Variable pay in the CTC, a year').fill('1200000');
+      await expect(page.getByText('Variable pay has to be less than the CTC.')).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+      await page.getByLabel('Variable pay in the CTC, a year').fill('');
+      await page.getByRole('radio', { name: 'Pay slip' }).click();
+      await expect(page.getByLabel('HRA, a month')).toBeVisible();
       expect(await problems(page)).toEqual([]);
     });
   });
