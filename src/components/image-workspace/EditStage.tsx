@@ -251,8 +251,10 @@ export function EditStage<S>({
               />
             )}
             <Options
-              // Controls that keep state of their own start again when the scope changes.
-              key={own && selected ? selected.id : 'shared'}
+              // Controls that keep state of their own start again when the scope changes. Keys
+              // are unique among these siblings: a key shared with the editor would make React
+              // keep the old panel's DOM on every change, stacking copies of it.
+              key={own && selected ? `options-${selected.id}` : 'options-shared'}
               settings={shown}
               onChange={change}
               inputs={inputs}
@@ -260,7 +262,7 @@ export function EditStage<S>({
             />
             {Editor && selected && (
               <Editor
-                key={selected.id}
+                key={`editor-${selected.id}`}
                 item={selected}
                 settings={shown}
                 onChange={(next) => setItemSettings(tool.id, selected.id, next as object)}

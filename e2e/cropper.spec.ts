@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { fixturePath } from './fixtures';
 import { chooseFiles, corners, download, isRed, sizeOf } from './helpers';
@@ -16,6 +16,22 @@ async function open(page: Page, files: string[]) {
   await expect(page.getByRole('button', { name: `Crop ${count}` })).toBeEnabled();
   return count;
 }
+
+/** Drags from the middle of `target` by (dx, dy) screen pixels, with the mouse. */
+async function drag(page: Page, target: Locator, dx: number, dy: number) {
+  await target.scrollIntoViewIfNeeded();
+  const at = (await target.boundingBox())!;
+  const x = at.x + at.width / 2;
+  const y = at.y + at.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 5 });
+  await page.mouse.up();
+}
+
+/** Width, height, left and top, as the pixel fields show them. */
+const cropOf = (page: Page) =>
+  Promise.all(['Width', 'Height', 'Left', 'Top'].map((l) => field(page, l).inputValue()));
 
 async function cropAndZip(page: Page, count: string) {
   await page.getByRole('button', { name: `Crop ${count}` }).click();
@@ -51,6 +67,44 @@ test('crops to a ratio, and one image to typed pixels', async ({ page }) => {
   // Cut from the middle: the red marker in the top-left corner is gone.
   const photo = await corners(page, zip['photo-07-cropped.jpg']!, 'image/jpeg');
   expect(isRed(photo.topLeft)).toBe(false);
+});
+
+test('dragging the box changes the crop, never the ratio', async ({ page }) => {
+  await open(page, ['photo-01.jpg', 'photo-05.jpg']);
+  const box = cropBox(page, 'photo-01.jpg');
+  const ratios = page.getByRole('radiogroup', { name: 'Ratio' });
+
+  for (const choice of ['Free', '16:9']) {
+    await ratios.getByRole('radio', { name: choice }).click();
+    for (const [target, dx, dy] of [
+      [page.locator('[data-handle="se"]'), -80, -60],
+      [box, 30, 20],
+      [page.locator('[data-handle="nw"]'), 25, 15],
+      [box, -10, 25],
+    ] as const) {
+      const before = await cropOf(page);
+      await drag(page, target, dx, dy);
+      await expect
+        .poll(() => cropOf(page), `${choice}: the drag moves the box`)
+        .not.toEqual(before);
+      // One ratio control, still on the visitor's choice, and the box keeps the focus.
+      await expect(ratios).toHaveCount(1);
+      await expect(ratios.getByRole('radio', { name: choice })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+      await expect(box).toBeFocused();
+    }
+  }
+  const [width, height] = (await cropOf(page)).map(Number);
+  expect(width! / height!).toBeCloseTo(16 / 9, 2);
+
+  // Only the dragged image got settings of its own: the other one is still on Free.
+  await card(page, 'photo-05.jpg')
+    .getByRole('button', { name: /^Show photo-05\.jpg/ })
+    .click();
+  await expect(ratios.getByRole('radio', { name: 'Free' })).toHaveAttribute('aria-checked', 'true');
+  await expect(ratios).toHaveCount(1);
 });
 
 test('one image’s crop can be reset, or shared with every image', async ({ page }) => {
