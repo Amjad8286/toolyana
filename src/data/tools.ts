@@ -5,6 +5,8 @@ import imageConverter from '@/tools/image-converter/meta';
 import imageCropper from '@/tools/image-cropper/meta';
 import imageResizer from '@/tools/image-resizer/meta';
 import imageRotator from '@/tools/image-rotator/meta';
+import imageWatermark from '@/tools/image-watermark/meta';
+import photoEditor from '@/tools/photo-editor/meta';
 import tipsOvertimeDeduction from '@/tools/tips-overtime-deduction/meta';
 import webpToJpg from '@/tools/webp-to-jpg/meta';
 import { categories, getCategory } from './categories';
@@ -26,6 +28,8 @@ export const tools: Tool[] = [
   imageConverter,
   imageCropper,
   imageRotator,
+  imageWatermark,
+  photoEditor,
   heicToJpg,
   webpToJpg,
 ];

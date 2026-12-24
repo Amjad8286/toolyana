@@ -10,7 +10,9 @@ import {
   RotateCw,
   Scaling,
   Shrink,
+  SlidersHorizontal,
   Smartphone,
+  Stamp,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -31,7 +33,9 @@ export const ICONS = {
   'rotate-cw': RotateCw,
   scaling: Scaling,
   shrink: Shrink,
+  'sliders-horizontal': SlidersHorizontal,
   smartphone: Smartphone,
+  stamp: Stamp,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

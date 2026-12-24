@@ -1,5 +1,5 @@
 import { ImageError } from './errors';
-import { fitWithin } from './geometry';
+import { fitWithin, isIdentityStep, outputSize, roundSize, stepSize } from './geometry';
 import { LIMITS, canvasLimitFor, concurrencyFor, deviceEnvFrom, type CanvasLimit } from './limits';
 import type { PipelineResult } from './pipeline';
 import { CancelledError, createPool, type Pool, type Runner, type SubmitOptions } from './pool';
@@ -36,7 +36,7 @@ function supportsModuleWorkers(): boolean {
 }
 
 /** SVG is drawn here on the page and travels to the worker as a bitmap. */
-async function prepare(request: WorkerRequest): Promise<WorkerRequest> {
+async function prepareSource(request: WorkerRequest): Promise<WorkerRequest> {
   if (request.type === 'caps' || request.info.format !== 'svg' || request.source) return request;
   const { size, defaulted } = svgSize(request.info);
   if (request.type === 'probe') {
@@ -61,6 +61,51 @@ async function prepare(request: WorkerRequest): Promise<WorkerRequest> {
   }
   const small = fitWithin(target, { width: request.box * 2, height: request.box * 2 });
   return { ...request, size, source: await rasteriseSvg(request.file, size, small, request.limit) };
+}
+
+type JobRequest = Extract<WorkerRequest, { type: 'process' | 'preview' }>;
+
+/**
+ * Watermarks are drawn here on the page too, which has the fonts, at the size each one gets:
+ * previews at the size they are shown. The drawing code loads with the first watermark.
+ */
+async function drawMarks(request: JobRequest): Promise<JobRequest> {
+  if (!request.operations.some((op) => op.kind === 'watermark')) return request;
+  const { drawMark } = await import('./mark');
+  const final = outputSize(request.size, request.operations);
+  const k =
+    request.type === 'preview'
+      ? fitWithin(final, { width: request.box, height: request.box }).width / final.width
+      : 1;
+  let size = request.size;
+  const operations = [];
+  for (const op of request.operations) {
+    const at = roundSize(size.width * k, size.height * k);
+    operations.push(
+      op.kind === 'watermark' && !isIdentityStep(at, op)
+        ? { ...op, drawn: await drawMark(op.mark, at, request.limit) }
+        : op,
+    );
+    size = stepSize(size, op);
+  }
+  return { ...request, operations };
+}
+
+async function prepare(request: WorkerRequest): Promise<WorkerRequest> {
+  const prepared = await prepareSource(request);
+  return prepared.type === 'process' || prepared.type === 'preview'
+    ? drawMarks(prepared)
+    : prepared;
+}
+
+/** The bitmaps a request hands over to the worker: they are moved, not copied. */
+function transferables(request: WorkerRequest): ImageBitmap[] {
+  if (request.type === 'caps') return [];
+  const bitmaps = request.source ? [request.source] : [];
+  if (request.type === 'probe') return bitmaps;
+  for (const op of request.operations)
+    if (op.kind === 'watermark' && op.drawn) bitmaps.push(op.drawn.bitmap);
+  return bitmaps;
 }
 
 function createWorkerRunner(): ImageRunner {
@@ -103,8 +148,10 @@ function createWorkerRunner(): ImageRunner {
       return new Promise<WorkerResult>((resolve, reject) => {
         const id = ++seq;
         pending.set(id, { resolve, reject, onProgress });
-        const transfer = 'source' in prepared && prepared.source ? [prepared.source] : [];
-        worker.postMessage({ id, request: prepared } satisfies RequestMessage, transfer);
+        worker.postMessage(
+          { id, request: prepared } satisfies RequestMessage,
+          transferables(prepared),
+        );
       });
     },
     terminate() {
@@ -146,15 +193,14 @@ function rethrow(error: unknown): never {
 export interface ProcessJob {
   file: File;
   info: ImageInfo;
+  /** The file's upright size, as probed: watermarks are drawn for it. */
+  size: Size;
   operations: Operation[];
   output: OutputSettings;
   notices?: Notice[];
 }
 
-export interface PreviewJob extends ProcessJob {
-  /** The file's upright size. */
-  size: Size;
-}
+export type PreviewJob = ProcessJob;
 
 export interface PreviewResult {
   blob: Blob;
@@ -231,6 +277,7 @@ class Engine {
       type: 'process',
       file: job.file,
       info: job.info,
+      size: job.size,
       operations: job.operations,
       output: job.output,
       notices: job.notices ?? [],

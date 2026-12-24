@@ -379,6 +379,7 @@ async function runItem(tool: string, id: string, build: JobBuilder) {
       {
         file: ready.file,
         info: ready.info,
+        size: { width: ready.width, height: ready.height },
         operations: built.operations,
         output: built.output,
         notices: built.notices,

@@ -38,6 +38,11 @@ export interface ToolDefinition<S> {
   zipName: string;
   /** What is wrong with the settings, in plain words, or null. */
   validate: (settings: S) => string | null;
+  /**
+   * What the visitor still has to choose before the main button works ("Type the text for your
+   * watermark."), or null. Unlike `validate`, it isn't an error, and the preview still shows.
+   */
+  missing?: (settings: S) => string | null;
   buildJob: (item: ReadyItem, settings: S) => BuiltJob;
   /** The tool's options panel. A module-level component, never one made during render. */
   Options: ComponentType<OptionsProps<S>>;

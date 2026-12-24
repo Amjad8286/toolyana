@@ -9,7 +9,9 @@ import {
   type Drawable,
   type Surface,
 } from './canvas';
+import { adjustPixels, adjustReach, planStrips } from './adjust';
 import { encodeCanvas } from './encode';
+import { ImageError } from './errors';
 import { FORMATS, keepOriginal, resolveOutputFormat, samePicture } from './formats';
 import {
   cropRect,
@@ -23,7 +25,9 @@ import {
 import { ICO_MAX } from './ico';
 import type { CanvasLimit } from './limits';
 import { QUALITY_TRIES, SCALE_TRIES, searchTargetSize } from './target';
+import { markCentres, shadowColour } from './watermark';
 import type {
+  AdjustOperation,
   CropOperation,
   ImageInfo,
   JobDone,
@@ -34,6 +38,7 @@ import type {
   ResizeOperation,
   RotateOperation,
   Size,
+  WatermarkOperation,
 } from './types';
 
 export interface PipelineInput {
@@ -118,6 +123,74 @@ function rotate(current: Current, op: RotateOperation, limit: CanvasLimit): Curr
   return { image: out.canvas, size, surface: out };
 }
 
+/**
+ * The photo editor's changes, worked through in strips with the rows around them, so a large
+ * image is never read into memory whole. Each strip's own rows go onto a new canvas.
+ */
+function adjust(current: Current, op: AdjustOperation, limit: CanvasLimit): Current {
+  const { size } = current;
+  const strips = planStrips(size.width, size.height, adjustReach(op.values, size));
+  const tallest = Math.max(...strips.map((s) => s.bottom - s.top));
+  const out = newSurface(size, limit);
+  const strip = newSurface({ width: size.width, height: tallest }, limit);
+  try {
+    for (const s of strips) {
+      const height = s.bottom - s.top;
+      strip.ctx.clearRect(0, 0, size.width, tallest);
+      strip.ctx.drawImage(current.image, 0, s.top, size.width, height, 0, 0, size.width, height);
+      const pixels = strip.ctx.getImageData(0, 0, size.width, height);
+      adjustPixels(pixels.data, size.width, height, op.values, size);
+      out.ctx.putImageData(pixels, 0, s.top, 0, s.from - s.top, size.width, s.to - s.from);
+    }
+  } catch (error) {
+    releaseSurface(out);
+    throw error;
+  } finally {
+    releaseSurface(strip);
+  }
+  return { image: out.canvas, size, surface: out };
+}
+
+/**
+ * Places the mark the page drew, once or tiled, over a copy of the image. The mark was drawn for
+ * an image of `drawn.image`'s size, so it is scaled if this one turned out different.
+ */
+function watermark(current: Current, op: WatermarkOperation, limit: CanvasLimit): Current {
+  if (!op.drawn) throw new ImageError('unknown');
+  const { bitmap, image } = op.drawn;
+  const { size } = current;
+  const k = Math.min(size.width / image.width, size.height / image.height);
+  const drawn = { width: bitmap.width * k, height: bitmap.height * k };
+  const out = newSurface(size, limit);
+  const { ctx } = out;
+  ctx.drawImage(current.image, 0, 0);
+  ctx.save();
+  ctx.globalAlpha = op.mark.opacity;
+  const { content, rotation } = op.mark;
+  if (content.type === 'text' && content.shadow) {
+    ctx.shadowColor = shadowColour(content.color);
+    ctx.shadowBlur = drawn.height * 0.12;
+    ctx.shadowOffsetY = drawn.height * 0.03;
+  }
+  const straight = rotation % 360 === 0;
+  const turn = (rotation * Math.PI) / 180;
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  for (const c of markCentres(size, drawn, op.mark)) {
+    if (straight) {
+      // Whole pixels, so a mark drawn at its own size stays crisp.
+      const x = Math.round(c.x - drawn.width / 2);
+      const y = Math.round(c.y - drawn.height / 2);
+      ctx.drawImage(bitmap, x, y, drawn.width, drawn.height);
+    } else {
+      ctx.setTransform(cos, sin, -sin, cos, c.x, c.y);
+      ctx.drawImage(bitmap, -drawn.width / 2, -drawn.height / 2, drawn.width, drawn.height);
+    }
+  }
+  ctx.restore();
+  return { image: out.canvas, size, surface: out };
+}
+
 /** Draws one operation onto a new canvas; null when it would change nothing. */
 function applyOperation(current: Current, op: Operation, limit: CanvasLimit): Current | null {
   if (isIdentityStep(current.size, op)) return null;
@@ -128,6 +201,10 @@ function applyOperation(current: Current, op: Operation, limit: CanvasLimit): Cu
       return crop(current, op, limit);
     case 'rotate':
       return rotate(current, op, limit);
+    case 'adjust':
+      return adjust(current, op, limit);
+    case 'watermark':
+      return watermark(current, op, limit);
   }
 }
 

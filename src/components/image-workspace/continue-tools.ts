@@ -7,4 +7,6 @@ export const CONTINUE_TOOLS: readonly { id: string; label: string; icon: IconNam
   { id: 'image-converter', label: 'Convert', icon: 'arrow-right-left' },
   { id: 'image-cropper', label: 'Crop', icon: 'crop' },
   { id: 'image-rotator', label: 'Rotate', icon: 'rotate-cw' },
+  { id: 'image-watermark', label: 'Watermark', icon: 'stamp' },
+  { id: 'photo-editor', label: 'Edit', icon: 'sliders-horizontal' },
 ];

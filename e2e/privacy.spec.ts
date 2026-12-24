@@ -9,15 +9,42 @@ import { chooseFiles, download, watchRequests } from './helpers';
  * the page or its workers make is checked, and the tool must keep working offline.
  */
 
-const FILES = ['photo-01.jpg', 'photo.webp', 'transparent.png', 'animated.gif', 'तस्वीर.jpg'];
+/**
+ * The test pictures, under names no address on this site could contain, so a leaked name can't
+ * hide inside a page's own URL (one tool is called "photo-editor").
+ */
+const FILES: readonly (readonly [fixture: string, name: string])[] = [
+  ['photo-01.jpg', 'qx7-holiday.jpg'],
+  ['photo.webp', 'qx7-sunset.webp'],
+  ['transparent.png', 'qx7-clear.png'],
+  ['animated.gif', 'qx7-moving.gif'],
+  ['तस्वीर.jpg', 'तस्वीर.jpg'],
+];
 const stemOf = (file: string) => file.replace(/\.\w+$/, '');
-const stems = FILES.map(stemOf);
+const stems = FILES.map(([, name]) => stemOf(name));
+
+const TYPES: Record<string, string> = {
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  heic: 'image/heic',
+  svg: 'image/svg+xml',
+};
+
+/** The pictures as the page gets them: their bytes, under their private names. */
+function asFiles(list: readonly (readonly [fixture: string, name: string])[]) {
+  return Promise.all(
+    list.map(async ([fixture, name]) => ({
+      name,
+      mimeType: TYPES[name.split('.').pop()!]!,
+      buffer: await readFile(fixturePath(fixture)),
+    })),
+  );
+}
 
 async function resizeAndZip(page: Page): Promise<string[]> {
-  await chooseFiles(
-    page,
-    FILES.map((f) => fixturePath(f)),
-  );
+  await chooseFiles(page, await asFiles(FILES));
   await page.getByLabel('Width', { exact: true }).fill('300');
   await page.getByRole('button', { name: 'Resize 5 images' }).click();
   await expect(page.getByRole('heading', { name: '5 images resized' })).toBeVisible();
@@ -31,8 +58,11 @@ test('no request carries image data or a file name, and it works offline', async
   page,
   context,
   baseURL,
+  browserName,
 }) => {
   const problems = watchRequests(context, new URL(baseURL!).origin, stems);
+  // In WebKit the WebP file is saved with the WebAssembly encoder: see oneWorkerInWebKit.
+  await oneWorkerInWebKit(page, browserName);
 
   await page.goto('/tools/image-resizer/');
   expect(await resizeAndZip(page)).toHaveLength(5);
@@ -54,10 +84,7 @@ test('the cropper and the rotator send nothing, and work offline after Continue 
   const problems = watchRequests(context, new URL(baseURL!).origin, stems);
   await oneWorkerInWebKit(page, browserName);
   await page.goto('/tools/image-cropper/');
-  await chooseFiles(
-    page,
-    FILES.map((f) => fixturePath(f)),
-  );
+  await chooseFiles(page, await asFiles(FILES));
   await page.getByRole('radio', { name: '1:1' }).click();
   await page.getByRole('button', { name: 'Crop 5 images' }).click();
   await expect(page.getByRole('heading', { name: '5 images cropped' })).toBeVisible();
@@ -78,13 +105,73 @@ test('the cropper and the rotator send nothing, and work offline after Continue 
   expect(problems).toEqual([]);
 });
 
+test('the watermark and the photo editor send nothing, logo included, and work offline', async ({
+  page,
+  context,
+  baseURL,
+  browserName,
+}) => {
+  const problems = watchRequests(context, new URL(baseURL!).origin, [...stems, 'qx7-mark']);
+  await oneWorkerInWebKit(page, browserName);
+  await page.goto('/tools/image-watermark/');
+  await chooseFiles(page, await asFiles(FILES));
+  await page.getByRole('radio', { name: 'Logo' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose a logo' }).click();
+  await (await chooser).setFiles(await asFiles([['logo.svg', 'qx7-mark.svg']]));
+  const run = page.getByRole('button', { name: 'Watermark 5 images' });
+  const done = page.getByRole('heading', { name: '5 images watermarked' });
+  await expect(run).toBeEnabled();
+  await run.click();
+  await expect(done).toBeVisible();
+  expect(Object.keys(unzipSync((await download(page, 'Download all (ZIP)')).bytes))).toHaveLength(
+    5,
+  );
+
+  // Offline, the page draws the SVG logo again, then text.
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Change settings' }).click();
+  await run.click();
+  await expect(done).toBeVisible();
+  expect(Object.keys(unzipSync((await download(page, 'Download all (ZIP)')).bytes))).toHaveLength(
+    5,
+  );
+  await page.getByRole('button', { name: 'Change settings' }).click();
+  await page.getByRole('radio', { name: 'Text' }).click();
+  await page.getByRole('textbox', { name: 'Text' }).fill('© Private');
+  await run.click();
+  await expect(done).toBeVisible();
+  expect(Object.keys(unzipSync((await download(page, 'Download all (ZIP)')).bytes))).toHaveLength(
+    5,
+  );
+  await context.setOffline(false);
+
+  await page.getByRole('link', { name: 'Edit these 5 images' }).click();
+  await page.getByRole('radio', { name: 'Sepia' }).click();
+  const apply = page.getByRole('button', { name: 'Apply edits to 5 images' });
+  await expect(apply).toBeEnabled();
+  await context.setOffline(true);
+  await apply.click();
+  await expect(page.getByRole('heading', { name: '5 images edited' })).toBeVisible();
+  expect(Object.keys(unzipSync((await download(page, 'Download all (ZIP)')).bytes))).toHaveLength(
+    5,
+  );
+
+  expect(problems).toEqual([]);
+});
+
 /**
  * The WebAssembly codecs are fetched from this site too, only when a file needs them: the AVIF
  * and MozJPEG encoders, oxipng, and in Chromium the HEIC decoder. Once a worker has loaded one,
  * it works offline. A worker that hasn't needs the HTTP cache, which Chromium's offline mode still
  * answers but Playwright's WebKit doesn't, so WebKit runs these with a single worker.
  */
-const CODEC_FILES = ['photo.heic', 'noisy.png', 'noisy.jpg'];
+const CODEC_FILES = [
+  ['photo.heic', 'qx7-phone.heic'],
+  ['noisy.png', 'qx7-grain-a.png'],
+  ['noisy.jpg', 'qx7-grain-b.jpg'],
+] as const;
+const codecStems = CODEC_FILES.map(([, name]) => stemOf(name));
 
 /** The engine runs min(4, cores − 1) workers, so two cores give one. */
 async function oneWorkerInWebKit(page: Page, browserName: string) {
@@ -112,10 +199,10 @@ test('the converter’s codecs come from this site and keep working offline', as
   browserName,
 }) => {
   test.setTimeout(300_000);
-  const problems = watchRequests(context, new URL(baseURL!).origin, CODEC_FILES.map(stemOf));
+  const problems = watchRequests(context, new URL(baseURL!).origin, codecStems);
   await oneWorkerInWebKit(page, browserName);
   await page.goto('/tools/image-converter/');
-  await chooseFiles(page, CODEC_FILES.map(fixturePath));
+  await chooseFiles(page, await asFiles(CODEC_FILES));
   await page.getByRole('radio', { name: 'AVIF', exact: true }).click();
   await runTwice(page, context, 'Convert 3 images to AVIF', '3 images converted');
   expect(problems).toEqual([]);
@@ -128,10 +215,10 @@ test('the compressor’s codecs come from this site and keep working offline', a
   browserName,
 }) => {
   test.setTimeout(300_000);
-  const problems = watchRequests(context, new URL(baseURL!).origin, CODEC_FILES.map(stemOf));
+  const problems = watchRequests(context, new URL(baseURL!).origin, codecStems);
   await oneWorkerInWebKit(page, browserName);
   await page.goto('/tools/image-compressor/');
-  await chooseFiles(page, CODEC_FILES.map(fixturePath));
+  await chooseFiles(page, await asFiles(CODEC_FILES));
   await runTwice(page, context, 'Compress 3 images', '3 images compressed');
   expect(problems).toEqual([]);
 });

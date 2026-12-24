@@ -22,7 +22,7 @@ import { encodePngRows } from './png';
 export const FIXTURES_DIR = fileURLToPath(new URL('./.fixtures/', import.meta.url));
 const ASSETS_DIR = fileURLToPath(new URL('./assets/', import.meta.url));
 /** Bump when the fixtures change, so old copies are rebuilt. */
-const VERSION = '4';
+const VERSION = '5';
 
 export type OutFormat = OutputFormat;
 export type Expected =
@@ -38,6 +38,8 @@ type Source =
       orientation?: number;
       /** Grain over the gradient, so the picture compresses like a photo, not a flat graphic. */
       noise?: boolean;
+      /** One flat colour in place of the gradient, so changes to it are easy to measure. */
+      fill?: string;
     }
   | { kind: 'gif'; width: number; height: number; frames: number }
   | { kind: 'animated-webp'; width: number; height: number; frames: number }
@@ -199,6 +201,19 @@ export const EXTRA: { file: string; source: Source }[] = [
   { file: 'photo.heic', source: { kind: 'asset', name: 'photo.heic' } },
   { file: 'rotated.heic', source: { kind: 'asset', name: 'rotated.heic' } },
   { file: 'broken.heic', source: { kind: 'truncated-asset', name: 'photo.heic' } },
+  // Mid-grey, for the photo editor and the watermark: a lossless picture that is easy to measure.
+  {
+    file: 'grey.png',
+    source: { kind: 'canvas', type: 'image/png', width: 800, height: 600, fill: '#808080' },
+  },
+  // A logo: a green 200 × 100 rectangle.
+  {
+    file: 'logo.svg',
+    source: {
+      kind: 'text',
+      text: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><rect width="200" height="100" fill="#16a34a"/></svg>',
+    },
+  },
 ];
 
 export const fixturePath = (file: string) => join(FIXTURES_DIR, file);
@@ -208,7 +223,7 @@ async function canvasImage(
   page: Page,
   s: Extract<Source, { kind: 'canvas' }>,
 ): Promise<Uint8Array> {
-  const base64 = await page.evaluate(async ({ type, width, height, alpha, noise }) => {
+  const base64 = await page.evaluate(async ({ type, width, height, alpha, noise, fill }) => {
     const canvas = new OffscreenCanvas(width, height);
     const ctx = canvas.getContext('2d')!;
     if (alpha) {
@@ -217,6 +232,9 @@ async function canvasImage(
       ctx.beginPath();
       ctx.arc(width / 2, height / 2, Math.min(width, height) / 3, 0, Math.PI * 2);
       ctx.fill();
+    } else if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fillRect(0, 0, width, height);
     } else {
       const g = ctx.createLinearGradient(0, 0, width, height);
       g.addColorStop(0, '#0ea5e9');

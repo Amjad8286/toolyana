@@ -142,6 +142,7 @@ export function EditStage<S>({
   const shown = selectedItem ? settingsFor(selectedItem, settings) : settings;
   const customCount = items.filter((i) => i.custom).length;
   const invalid = settingsProblem(items, settings, tool.validate);
+  const missing = tool.missing ? settingsProblem(items, settings, tool.missing) : null;
   const job = tryBuild(tool, selected, shown);
   const change = (next: S) =>
     own && selected
@@ -154,7 +155,7 @@ export function EditStage<S>({
       ? `Reading ${count(summary.reading, 'image', 'images')}…`
       : summary.readable === 0
         ? 'None of these files can be opened.'
-        : null;
+        : missing;
   const label = tool.actionLabel(summary.readable || summary.total, settings);
   const disabled = reason !== null;
 

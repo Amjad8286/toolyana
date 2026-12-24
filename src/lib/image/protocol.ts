@@ -4,7 +4,8 @@ import type { ErrorCode, ImageInfo, Notice, Operation, OutputSettings, Size } fr
 
 /**
  * Messages between the page and an image worker. SVG never reaches a worker as text: the page
- * draws it and sends `source`, a transferred ImageBitmap.
+ * draws it and sends `source`, a transferred ImageBitmap. Watermarks come drawn the same way,
+ * in their steps' `drawn`.
  */
 export type WorkerRequest =
   | { type: 'caps' }
@@ -23,6 +24,8 @@ export type WorkerRequest =
       file: Blob;
       info: ImageInfo;
       source?: ImageBitmap;
+      /** The file's upright size, as probed: watermarks are drawn for it. */
+      size: Size;
       operations: Operation[];
       output: OutputSettings;
       notices: Notice[];

@@ -5,11 +5,17 @@ import { fitWithin, previewOperations } from './geometry';
 import type { CanvasLimit } from './limits';
 import { makeThumbnail, runPipeline } from './pipeline';
 import type { WorkerRequest, WorkerResult } from './protocol';
+import type { Operation } from './types';
 
 /**
  * Does one request. Shared by the module worker and the main-thread fallback, so both run the
  * same code. Errors come back as results with a code, never as exceptions.
  */
+
+/** Frees the watermarks the page drew for a job, once it is done with them. */
+function closeMarks(operations: readonly Operation[]) {
+  for (const op of operations) if (op.kind === 'watermark') op.drawn?.bitmap.close();
+}
 
 /** A smaller copy of the file being previewed, reused while its settings change. */
 let previewCache: { key: string; bitmap: ImageBitmap } | null = null;
@@ -74,6 +80,17 @@ async function preview(
 }
 
 export async function handleRequest(
+  request: WorkerRequest,
+  onProgress: (p: number) => void,
+): Promise<WorkerResult> {
+  try {
+    return await respond(request, onProgress);
+  } finally {
+    if (request.type === 'process' || request.type === 'preview') closeMarks(request.operations);
+  }
+}
+
+async function respond(
   request: WorkerRequest,
   onProgress: (p: number) => void,
 ): Promise<WorkerResult> {

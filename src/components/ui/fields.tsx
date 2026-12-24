@@ -246,8 +246,12 @@ export function Checkbox({
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
+  // The label is the whole row, so a tap anywhere on it counts: 44 px tall on touch screens.
   return (
-    <div className="flex min-h-9 items-center gap-3 pointer-coarse:min-h-11">
+    <label
+      htmlFor={id}
+      className="flex min-h-9 items-center gap-3 text-sm text-fg pointer-coarse:min-h-11"
+    >
       <input
         id={id}
         type="checkbox"
@@ -255,10 +259,8 @@ export function Checkbox({
         onChange={(e) => onChange(e.target.checked)}
         className="size-4.5 shrink-0 accent-primary"
       />
-      <label htmlFor={id} className="text-sm text-fg">
-        {label}
-      </label>
-    </div>
+      <span>{label}</span>
+    </label>
   );
 }
 

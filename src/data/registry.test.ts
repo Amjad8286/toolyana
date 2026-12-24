@@ -37,7 +37,7 @@ describe('tool registry', () => {
   it('lists only categories that have tools, with counts', () => {
     expect(liveCategories().map((c) => [c.slug, c.count])).toEqual([
       ['finance', 2],
-      ['image', 7],
+      ['image', 9],
     ]);
   });
 

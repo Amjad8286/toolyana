@@ -18,9 +18,47 @@ import {
   toPixels,
 } from './geometry';
 import { ASPECT_RATIOS, DEVICE_WIDTHS, SOCIAL_PRESETS } from './presets';
-import type { CornerFill, Operation, Rect, RotateOperation, Size } from './types';
+import type {
+  AdjustOperation,
+  Adjustments,
+  CornerFill,
+  Operation,
+  Rect,
+  RotateOperation,
+  Size,
+  Watermark,
+  WatermarkOperation,
+} from './types';
 
 const photo = { width: 4000, height: 3000 };
+
+const UNCHANGED: Adjustments = {
+  brightness: 0,
+  contrast: 0,
+  saturation: 0,
+  warmth: 0,
+  blur: 0,
+  sharpen: 0,
+  greyscale: 0,
+  sepia: 0,
+};
+const adjust = (values: Partial<Adjustments> = {}): AdjustOperation => ({
+  kind: 'adjust',
+  values: { ...UNCHANGED, ...values },
+});
+const textMark = (patch: Partial<Watermark> = {}, text = '© Toolyana'): WatermarkOperation => ({
+  kind: 'watermark',
+  mark: {
+    content: { type: 'text', text, font: 'sans-serif', bold: true, color: '#ffffff', shadow: true },
+    position: 'bottom-right',
+    tiled: false,
+    opacity: 0.6,
+    size: 0.05,
+    rotation: 0,
+    margin: 0.03,
+    ...patch,
+  },
+});
 
 describe('toPixels', () => {
   it('converts physical units with the DPI', () => {
@@ -433,5 +471,66 @@ describe('previewOperations', () => {
   it('adds nothing when the result is already small enough', () => {
     const small = { width: 800, height: 600 };
     expect(previewOperations(small, small, [turn(90)], 1200)).toEqual([turn(90)]);
+    expect(previewOperations(small, small, [adjust({ blur: 0.5 })], 1200)).toEqual([
+      adjust({ blur: 0.5 }),
+    ]);
+  });
+
+  it('paints the shown size: paint steps at the end come after the shrink', () => {
+    expect(previewOperations(photo, copy, [adjust({ brightness: 0.5 })], 1200)).toEqual([
+      { kind: 'resize', width: 1200, height: 900, fit: 'stretch', barColor: '#ffffff' },
+      adjust({ brightness: 0.5 }),
+    ]);
+    expect(previewOperations(photo, copy, [textMark()], 1200)).toEqual([
+      { kind: 'resize', width: 1200, height: 900, fit: 'stretch', barColor: '#ffffff' },
+      textMark(),
+    ]);
+  });
+
+  it('keeps a paint step before a geometric one where it is', () => {
+    const half: Operation = { kind: 'crop', x: 0, y: 0, width: 0.5, height: 1 };
+    expect(previewOperations(photo, copy, [adjust({ sepia: 1 }), half], 1200)).toEqual([
+      adjust({ sepia: 1 }),
+      half,
+      { kind: 'resize', width: 800, height: 1200, fit: 'stretch', barColor: '#ffffff' },
+    ]);
+  });
+});
+
+describe('paint steps', () => {
+  const logo: WatermarkOperation = {
+    ...textMark(),
+    mark: {
+      ...textMark().mark,
+      content: {
+        type: 'logo',
+        logo: {
+          id: 'logo-1',
+          file: new Blob([]),
+          info: { format: 'png', orientation: 1, animated: false, hasExif: false, hasGps: false },
+          width: 200,
+          height: 100,
+        },
+      },
+    },
+  };
+
+  it('leave the size as it is', () => {
+    expect(outputSize(photo, [adjust({ blur: 1 }), textMark(), logo])).toEqual(photo);
+  });
+
+  it('are no step when they would change nothing', () => {
+    expect(isIdentityStep(photo, adjust())).toBe(true);
+    expect(isIdentityStep(photo, adjust({ sepia: 0.5 }))).toBe(false);
+    expect(isIdentityStep(photo, adjust({ brightness: -0.1 }))).toBe(false);
+    expect(isIdentityStep(photo, textMark())).toBe(false);
+    expect(isIdentityStep(photo, textMark({}, '   '))).toBe(true);
+    expect(isIdentityStep(photo, textMark({ opacity: 0 }))).toBe(true);
+    expect(isIdentityStep(photo, logo)).toBe(false);
+  });
+
+  it('are not scaled for previews: their sizes are fractions of the image', () => {
+    const ops = [adjust({ blur: 1 }), textMark(), logo];
+    expect(scaleOperations(ops, 0.25)).toEqual(ops);
   });
 });

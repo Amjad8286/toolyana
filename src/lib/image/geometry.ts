@@ -1,4 +1,12 @@
-import type { CornerFill, FitMethod, Operation, Rect, Size } from './types';
+import type {
+  AdjustOperation,
+  CornerFill,
+  FitMethod,
+  Operation,
+  Rect,
+  Size,
+  WatermarkOperation,
+} from './types';
 
 export type Unit = 'px' | 'cm' | 'mm' | 'in';
 
@@ -193,8 +201,15 @@ export function stepSize(size: Size, op: Operation): Size {
     }
     case 'rotate':
       return rotatedSize(size, op.degrees, op.corners);
+    case 'adjust':
+    case 'watermark':
+      return size;
   }
 }
+
+/** Steps that paint over the image without changing its size. */
+export const isPaintStep = (op: Operation): op is AdjustOperation | WatermarkOperation =>
+  op.kind === 'adjust' || op.kind === 'watermark';
 
 /** The size a list of operations makes from `size`. */
 export function outputSize(size: Size, operations: readonly Operation[]): Size {
@@ -203,7 +218,8 @@ export function outputSize(size: Size, operations: readonly Operation[]): Size {
 
 /**
  * The same steps for an image and result `k` times the size, as previews draw them. Only resize
- * steps have sizes to scale: crops are fractions, and rotations have none.
+ * steps have sizes to scale: crops are fractions, rotations have none, and paint steps measure
+ * everything against the image they get.
  */
 export function scaleOperations(operations: readonly Operation[], k: number): Operation[] {
   return operations.map((op) =>
@@ -219,8 +235,9 @@ export function scaleOperations(operations: readonly Operation[], k: number): Op
 
 /**
  * The steps that draw a preview of a `size` image from a smaller `copy` of it, at most `box` on
- * its longest side. Resize steps are scaled to the preview, and a last step brings crops and
- * rotations (which follow the copy's size) down to it, so a preview never draws more than it shows.
+ * its longest side. Resize steps are scaled to the preview, and a shrink brings crops and
+ * rotations (which follow the copy's size) down to it, so a preview never draws more than it
+ * shows. Paint steps at the end come after the shrink: a smaller image is quicker to paint.
  */
 export function previewOperations(
   size: Size,
@@ -231,11 +248,14 @@ export function previewOperations(
   const final = outputSize(size, operations);
   const shown = fitWithin(final, { width: box, height: box });
   const steps = scaleOperations(operations, shown.width / final.width);
-  const drawn = outputSize(copy, steps);
+  let end = steps.length;
+  while (end > 0 && isPaintStep(steps[end - 1]!)) end--;
+  const shape = steps.slice(0, end);
+  const drawn = outputSize(copy, shape);
   if (drawn.width > shown.width || drawn.height > shown.height) {
-    steps.push({ kind: 'resize', ...shown, fit: 'stretch', barColor: '#ffffff' });
+    shape.push({ kind: 'resize', ...shown, fit: 'stretch', barColor: '#ffffff' });
   }
-  return steps;
+  return [...shape, ...steps.slice(end)];
 }
 
 /** True when a step would leave the image as it is. */
@@ -249,6 +269,13 @@ export function isIdentityStep(size: Size, op: Operation): boolean {
     }
     case 'rotate':
       return turnOf(op.degrees) === 0 && !op.flipX && !op.flipY;
+    case 'adjust':
+      return Object.values(op.values).every((value) => value === 0);
+    case 'watermark':
+      return (
+        !(op.mark.opacity > 0) ||
+        (op.mark.content.type === 'text' && op.mark.content.text.trim() === '')
+      );
   }
 }
 
