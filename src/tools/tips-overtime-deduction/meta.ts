@@ -5,7 +5,7 @@ const meta = {
   title: 'No Tax on Tips & Overtime Calculator (2025–2028)',
   h1: 'No Tax on Tips and Overtime Deduction Calculator',
   description:
-    'Estimate your federal deduction for qualified tips (up to $25,000) and overtime pay (up to $12,500, or $25,000 joint) under the One Big Beautiful Bill, with income phase-out.',
+    'Estimate your new federal deduction for qualified tips (up to $25,000) and overtime pay (up to $12,500, or $25,000 joint), with the income phase-out.',
   summary: 'Estimate your new federal deduction for tips and overtime pay.',
   category: 'finance',
   icon: 'hand-coins',

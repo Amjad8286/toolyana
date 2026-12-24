@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ICONS } from '@/components/icons/registry';
 import { CONTINUE_TOOLS } from '@/components/image-workspace/continue-tools';
+import { HUB_META, SUITE, suiteItems } from './calculators';
 import { categories } from './categories';
 import { isNew, liveCategories, popularTools, toolIndex, tools } from './tools';
 
@@ -36,7 +37,7 @@ describe('tool registry', () => {
 
   it('lists only categories that have tools, with counts', () => {
     expect(liveCategories().map((c) => [c.slug, c.count])).toEqual([
-      ['finance', 2],
+      ['finance', 3],
       ['image', 9],
     ]);
   });
@@ -44,12 +45,37 @@ describe('tool registry', () => {
   it('orders popular tools by popularity', () => {
     expect(popularTools().map((t) => t.slug)).toEqual([
       'no-tax-on-tips-overtime-calculator',
+      'gst-calculator',
       '8th-pay-commission-salary-calculator',
       'image-compressor',
       'image-resizer',
       'heic-to-jpg',
-      'webp-to-jpg',
     ]);
+  });
+
+  it('keeps titles and descriptions to the lengths search results show', () => {
+    for (const t of tools) {
+      expect(t.title.length, t.slug).toBeLessThanOrEqual(60);
+      expect(t.description.length, t.slug).toBeGreaterThanOrEqual(140);
+      expect(t.description.length, t.slug).toBeLessThanOrEqual(160);
+    }
+  });
+
+  it('puts every suite calculator in the hub, with a component, a disclaimer and 5 to 7 FAQs', () => {
+    for (const c of SUITE) {
+      const tool = tools.find((t) => t.slug === c.slug);
+      expect(tool, c.slug).toBeDefined();
+      expect(tool?.disclaimer, c.slug).toBeTruthy();
+      expect(tool?.faqs.length, c.slug).toBeGreaterThanOrEqual(5);
+      expect(tool?.faqs.length, c.slug).toBeLessThanOrEqual(7);
+    }
+    expect(suiteItems().map((c) => c.slug)).toEqual(SUITE.map((c) => c.slug));
+  });
+
+  it('gives the hub a title of up to 60 characters and a description of 140 to 160', () => {
+    expect(HUB_META.title.length).toBeLessThanOrEqual(60);
+    expect(HUB_META.description.length).toBeGreaterThanOrEqual(140);
+    expect(HUB_META.description.length).toBeLessThanOrEqual(160);
   });
 
   it('sends "Continue with" results only to image tools that exist', () => {

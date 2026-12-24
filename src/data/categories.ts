@@ -11,6 +11,7 @@ export const categories: Category[] = [
     description:
       'Free calculators for taxes, deductions, salaries and pay commissions in the US and India.',
     icon: 'calculator',
+    applicationCategory: 'FinanceApplication',
   },
   {
     slug: 'image',
@@ -19,6 +20,7 @@ export const categories: Category[] = [
     description:
       'Resize, compress, convert, crop, rotate, watermark and edit images in your browser. Nothing is uploaded.',
     icon: 'image',
+    applicationCategory: 'MultimediaApplication',
   },
   {
     slug: 'pdf',
@@ -26,6 +28,25 @@ export const categories: Category[] = [
     shortName: 'PDF',
     description: 'Merge, split and convert PDF files privately in your browser.',
     icon: 'file-text',
+    applicationCategory: 'UtilitiesApplication',
+  },
+  {
+    slug: 'construction',
+    name: 'Building Calculators',
+    shortName: 'Building',
+    description:
+      'Roof pitch, angles, rafter lengths and areas for builders, roofers and home projects.',
+    icon: 'hard-hat',
+    applicationCategory: 'UtilitiesApplication',
+  },
+  {
+    slug: 'developer',
+    name: 'Developer Tools',
+    shortName: 'Developer',
+    description:
+      'Token counts and API costs for AI models, worked out in your browser. Nothing you paste is sent anywhere.',
+    icon: 'braces',
+    applicationCategory: 'DeveloperApplication',
   },
 ];
 

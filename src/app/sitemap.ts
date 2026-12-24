@@ -11,6 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const staticPages = [
     '/',
     '/tools/',
+    '/calculators/',
     '/blog/',
     '/about/',
     '/contact/',

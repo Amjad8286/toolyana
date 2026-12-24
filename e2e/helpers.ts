@@ -19,6 +19,20 @@ export async function waitForWorkspace(page: Page) {
   );
 }
 
+/**
+ * Waits until React has hydrated the element `selector` finds (its props are attached), then lets
+ * two frames pass, so its handlers and the effects that ran with it are in place.
+ */
+export async function waitForHydration(page: Page, selector: string) {
+  await page.waitForFunction((sel) => {
+    const element = document.querySelector(sel);
+    return !!element && Object.keys(element).some((key) => key.startsWith('__reactProps'));
+  }, selector);
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+}
+
 /** A file given by its bytes, under any name. */
 export interface FilePayload {
   name: string;

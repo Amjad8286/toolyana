@@ -399,3 +399,59 @@
       0 0 0 6px color-mix(in oklab, var(--accent) 20%, transparent);
   }
 }
+
+/*
+ * Print. Paper is white, so a dark theme prints in the light palette. A calculator's Print button
+ * marks its calculator [data-printing] and <html> .printing-calculator (clipboard.ts): everything
+ * that neither holds the calculator nor sits inside it is left out.
+ */
+@media print {
+  .dark {
+    color-scheme: light;
+    --canvas: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --surface-3: #e2e8f0;
+    --line: #e2e8f0;
+    --line-strong: #7f8da3;
+    --fg: #0f172a;
+    --fg-muted: #475569;
+    --fg-subtle: #5f6f86;
+    --accent: #4f46e5;
+    --accent-soft: #eef2ff;
+    --on-accent-soft: #4338ca;
+    --spark-strong: #d97706;
+    --success-soft: #ecfdf5;
+    --on-success-soft: #047857;
+    --warning-soft: #fffbeb;
+    --on-warning-soft: #b45309;
+    --danger-soft: #fef2f2;
+    --on-danger-soft: #b91c1c;
+  }
+  :root,
+  .dark {
+    --card-shadow: 0 0 #0000;
+    --lift-shadow: 0 0 #0000;
+  }
+  html.printing-calculator
+    body
+    *:not([data-printing], [data-printing] *):not(:has([data-printing])) {
+    display: none !important;
+  }
+}
+
+/*
+ * The calculator hub opened at a calculator other than the first: its built HTML shows the first,
+ * so the workspace stays hidden until the hub shows the right one and clears the mark
+ * (hub-script.ts). If the hub's own code fails to load, it shows anyway after 4 seconds.
+ */
+html[data-hub-pending] [data-hub-workspace] {
+  visibility: hidden;
+  animation: hub-reveal 0s 4s forwards;
+}
+
+@keyframes hub-reveal {
+  to {
+    visibility: visible;
+  }
+}

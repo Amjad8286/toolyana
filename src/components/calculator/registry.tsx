@@ -1,0 +1,26 @@
+'use client';
+
+import dynamic from 'next/dynamic';
+import type { ComponentType } from 'react';
+import { CalculatorSkeleton } from './CalculatorSkeleton';
+
+/**
+ * The calculators of the suite, each code-split into its own chunk and prerendered on its page.
+ * Tool pages (through ToolRenderer) and the hub render the same components from here. The loading
+ * state holds each calculator's height.
+ */
+export const CALCULATORS: Record<string, ComponentType> = {
+  'gst-calculator': dynamic(() => import('@/tools/gst/GstCalculator'), {
+    loading: () => (
+      <CalculatorSkeleton className="min-h-[208rem] md:min-h-[168rem] lg:min-h-[122rem]" />
+    ),
+  }),
+  'no-tax-on-tips-overtime-calculator': dynamic(
+    () => import('@/tools/tips-overtime-deduction/TipsOvertimeCalculator'),
+    { loading: () => <CalculatorSkeleton /> },
+  ),
+  '8th-pay-commission-salary-calculator': dynamic(
+    () => import('@/tools/eighth-pay-commission/PayCommissionCalculator'),
+    { loading: () => <CalculatorSkeleton /> },
+  ),
+};

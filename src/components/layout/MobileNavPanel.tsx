@@ -6,6 +6,7 @@ import { toolCountLabel } from '@/lib/directory/logic';
 
 const LINKS = [
   { href: '/tools/', label: 'All tools' },
+  { href: '/calculators/', label: 'Calculators' },
   { href: '/blog/', label: 'Blog' },
   { href: '/about/', label: 'About' },
   { href: '/contact/', label: 'Contact' },

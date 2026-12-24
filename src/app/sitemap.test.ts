@@ -7,8 +7,11 @@ describe('sitemap', () => {
     expect(urls).toContain('https://toolyana.com/tools/image-resizer/');
     expect(urls).toContain('https://toolyana.com/tools/heic-to-jpg/');
     expect(urls).toContain('https://toolyana.com/licenses/');
+    expect(urls).toContain('https://toolyana.com/calculators/');
+    expect(urls).toContain('https://toolyana.com/tools/gst-calculator/');
     expect(urls).toContain('https://toolyana.com/category/finance/');
     expect(urls).not.toContain('https://toolyana.com/category/pdf/');
+    expect(urls).not.toContain('https://toolyana.com/category/developer/');
     expect(urls.some((u) => /\/(account|pricing|signin|signup)\//.test(u))).toBe(false);
   });
 });

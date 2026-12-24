@@ -10,8 +10,8 @@ import { ToolsMenu } from './ToolsMenu';
 import { ToolsMenuPanel } from './ToolsMenuPanel';
 
 /**
- * Sticky site header. ≥1024px: logo, Tools, Blog, search field, theme. 768–1023px: search
- * becomes an icon. <768px: logo, search icon and the menu drawer. Preview builds add Sign in or
+ * Sticky site header. ≥1024px: logo, Tools, Calculators, Blog, search field, theme. 768–1023px:
+ * search becomes an icon. <768px: logo, search icon and the menu drawer. Preview builds add Sign in or
  * the user menu.
  */
 export function SiteHeader() {
@@ -23,6 +23,7 @@ export function SiteHeader() {
           <ToolsMenu>
             <ToolsMenuPanel />
           </ToolsMenu>
+          <NavLink href="/calculators/">Calculators</NavLink>
           <NavLink href="/blog/">Blog</NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">

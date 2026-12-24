@@ -1,0 +1,49 @@
+import { getTool } from './tools';
+import type { IconName } from '@/components/icons/registry';
+
+/** The hub's groups, in rail order. */
+export const CALCULATOR_GROUPS = ['India', 'United States', 'Building', 'Developer'] as const;
+export type CalculatorGroup = (typeof CALCULATOR_GROUPS)[number];
+
+/**
+ * The calculators of the suite, in the order the hub lists them, with the short names its chips
+ * use. Each is a tool too (src/tools/<name>/meta.ts), with its own page; its component is in
+ * src/components/calculator/registry.tsx.
+ */
+export const SUITE: readonly { slug: string; short: string; group: CalculatorGroup }[] = [
+  { slug: 'gst-calculator', short: 'GST', group: 'India' },
+  { slug: '8th-pay-commission-salary-calculator', short: '8th Pay Commission', group: 'India' },
+  {
+    slug: 'no-tax-on-tips-overtime-calculator',
+    short: 'Tips and overtime',
+    group: 'United States',
+  },
+];
+
+/** What the hub and the "More calculators" links need of each calculator (no page copy). */
+export interface SuiteItem {
+  slug: string;
+  name: string;
+  short: string;
+  summary: string;
+  group: CalculatorGroup;
+  icon: IconName;
+}
+
+/** The hub page's title and description, as search results show them. */
+export const HUB_META = {
+  title: 'Calculators: GST, Pay, Tax and More in One Place',
+  description:
+    'GST, 8th Pay Commission and US tips and overtime calculators in one place. Switch between them and keep your figures. Free, and nothing leaves your device.',
+};
+
+export const isInSuite = (slug: string) => SUITE.some((c) => c.slug === slug);
+
+/** Server-only: joins the suite with the tools' own names and summaries. */
+export function suiteItems(): SuiteItem[] {
+  return SUITE.map((c) => {
+    const tool = getTool(c.slug);
+    if (!tool) throw new Error(`The calculator suite lists ${c.slug}, which is not a tool`);
+    return { ...c, name: tool.h1, summary: tool.summary, icon: tool.icon };
+  });
+}

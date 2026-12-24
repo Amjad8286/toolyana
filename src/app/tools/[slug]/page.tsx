@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import AdSlot from '@/components/ads/AdSlot';
+import { MoreCalculators } from '@/components/calculator/MoreCalculators';
 import Breadcrumbs, { breadcrumbSchema } from '@/components/layout/Breadcrumbs';
 import { RecordVisit } from '@/components/personal/RecordVisit';
 import JsonLd from '@/components/seo/JsonLd';
@@ -12,6 +13,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Container } from '@/components/ui/Container';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SITE } from '@/config/site';
+import { isInSuite } from '@/data/calculators';
 import { getCategory } from '@/data/categories';
 import { getTool, relatedTools, tools } from '@/data/tools';
 import { adBelowTool } from '@/lib/ads';
@@ -62,8 +64,7 @@ export default async function ToolPage({ params }: Props) {
             name: tool.h1,
             url: SITE.url + path,
             description: tool.description,
-            applicationCategory:
-              tool.category === 'finance' ? 'FinanceApplication' : 'MultimediaApplication',
+            applicationCategory: category.applicationCategory,
             operatingSystem: 'Any (runs in the browser)',
             offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
             dateModified: tool.updated,
@@ -98,6 +99,8 @@ export default async function ToolPage({ params }: Props) {
           {tool.disclaimer}
         </Alert>
       )}
+
+      {isInSuite(tool.slug) && <MoreCalculators current={tool.slug} />}
 
       {adBelowTool(tool.category) && <AdSlot slot="tool-below-fold" />}
 

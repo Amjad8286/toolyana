@@ -1,4 +1,5 @@
 import eighthPayCommission from '@/tools/eighth-pay-commission/meta';
+import gst from '@/tools/gst/meta';
 import heicToJpg from '@/tools/heic-to-jpg/meta';
 import imageCompressor from '@/tools/image-compressor/meta';
 import imageConverter from '@/tools/image-converter/meta';
@@ -21,6 +22,7 @@ export type { Faq, Tool } from './types';
  * src/components/ToolRenderer.tsx. Server-only: client components get `ToolIndexItem`s instead.
  */
 export const tools: Tool[] = [
+  gst,
   tipsOvertimeDeduction,
   eighthPayCommission,
   imageResizer,

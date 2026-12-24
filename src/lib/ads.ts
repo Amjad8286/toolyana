@@ -1,11 +1,20 @@
 import type { CategorySlug } from '@/data/types';
 
-/** Tools that take files: their upload, process and download buttons fill the tool area. */
-const FILE_TOOLS: ReadonlySet<CategorySlug> = new Set(['image', 'pdf']);
+/**
+ * Tools whose last controls end the tool area: upload, process and download buttons, or a
+ * calculator's result with its Copy, Print and Reset buttons. An ad right under them would sit
+ * next to those buttons.
+ */
+const NO_AD_BELOW: ReadonlySet<CategorySlug> = new Set([
+  'finance',
+  'image',
+  'pdf',
+  'construction',
+  'developer',
+]);
 
 /**
- * Whether a tool page shows the ad slot right under the tool. Never under a tool with upload,
- * process or download buttons, where an ad would sit next to them: their pages keep the slots
+ * Whether a tool page shows the ad slot right under the tool. Pages without it keep the slots
  * further down, in the copy and the sidebar.
  */
-export const adBelowTool = (category: CategorySlug) => !FILE_TOOLS.has(category);
+export const adBelowTool = (category: CategorySlug) => !NO_AD_BELOW.has(category);

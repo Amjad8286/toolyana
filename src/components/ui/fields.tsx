@@ -1,15 +1,13 @@
 import { Check, ChevronDown } from 'lucide-react';
 import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { cx } from './cx';
+import { describedBy, fieldInputClass, hintClass, hintId } from './field-styles';
+import { FieldLabel } from './FieldLabel';
+import { FieldError, FieldHint } from './FieldMessages';
 import { rovingTarget } from './roving';
 
-// Inputs are 44px tall (text-base line + py-2.5 + border) so they meet the touch target size.
-const inputClass =
-  'w-full rounded-control border border-line-strong bg-surface px-3 py-2.5 text-base text-fg shadow-card outline-hidden transition-colors duration-150 placeholder:text-fg-subtle focus:border-accent focus:ring-2 focus:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none';
-
-const labelClass = 'mb-1.5 block text-sm font-medium text-fg';
-const hintClass = 'mt-1.5 text-xs leading-5 text-fg-subtle';
-const hintId = (id: string) => `${id}-hint`;
+export { FieldError } from './FieldMessages';
+export { MoneyField } from './MoneyField';
 
 interface NumberFieldProps {
   id: string;
@@ -20,7 +18,13 @@ interface NumberFieldProps {
   suffix?: string;
   step?: number;
   min?: number;
-  hint?: string;
+  max?: number;
+  hint?: ReactNode;
+  /** What to fix, shown under the field; marks it invalid. */
+  error?: string;
+  /** A one-sentence explanation of the term, behind a "?" beside the label. */
+  info?: ReactNode;
+  onBlur?: () => void;
 }
 
 export function NumberField({
@@ -32,13 +36,15 @@ export function NumberField({
   suffix,
   step,
   min = 0,
+  max,
   hint,
+  error,
+  info,
+  onBlur,
 }: NumberFieldProps) {
   return (
     <div>
-      <label htmlFor={id} className={labelClass}>
-        {label}
-      </label>
+      <FieldLabel id={id} label={label} info={info} />
       <div className="relative">
         {prefix && (
           <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-fg-subtle">
@@ -50,11 +56,19 @@ export function NumberField({
           type="number"
           inputMode="decimal"
           min={min}
+          max={max}
           step={step ?? 'any'}
           value={value}
           onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
-          aria-describedby={hint ? hintId(id) : undefined}
-          className={cx(inputClass, 'tabular-nums', prefix && 'pl-8', suffix && 'pr-12')}
+          onBlur={onBlur}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(id, { error, hint })}
+          className={fieldInputClass(
+            Boolean(error),
+            'tabular-nums',
+            prefix && 'pl-8',
+            suffix && 'pr-12',
+          )}
         />
         {suffix && (
           <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-fg-subtle">
@@ -62,11 +76,8 @@ export function NumberField({
           </span>
         )}
       </div>
-      {hint && (
-        <p id={hintId(id)} className={hintClass}>
-          {hint}
-        </p>
-      )}
+      <FieldError id={id} error={error} />
+      <FieldHint id={id} hint={hint} />
     </div>
   );
 }
@@ -80,7 +91,9 @@ interface TextFieldProps extends Omit<
   value: string;
   onChange: (value: string) => void;
   type?: 'text' | 'search' | 'email' | 'url' | 'password';
-  hint?: string;
+  hint?: ReactNode;
+  error?: string;
+  info?: ReactNode;
   /** A decorative icon inside the field, on the left (a search glass). */
   icon?: ReactNode;
   /** Keep the label for screen readers only, when the icon and placeholder make it obvious. */
@@ -94,6 +107,8 @@ export function TextField({
   onChange,
   type = 'text',
   hint,
+  error,
+  info,
   icon,
   hideLabel,
   className, // sizes the wrapper (label + input), not the input
@@ -102,9 +117,7 @@ export function TextField({
   const hasIcon = Boolean(icon);
   return (
     <div className={className}>
-      <label htmlFor={id} className={hideLabel ? 'sr-only' : labelClass}>
-        {label}
-      </label>
+      <FieldLabel id={id} label={label} info={info} hideLabel={hideLabel} />
       <div className="relative">
         {hasIcon && (
           <span
@@ -119,9 +132,10 @@ export function TextField({
           type={type}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          aria-describedby={hint ? hintId(id) : undefined}
-          className={cx(
-            inputClass,
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(id, { error, hint })}
+          className={fieldInputClass(
+            Boolean(error),
             hasIcon && 'pl-10',
             // The browser's own clear button clashes with the design; Esc still clears.
             type === 'search' && '[&::-webkit-search-cancel-button]:appearance-none',
@@ -129,11 +143,8 @@ export function TextField({
           {...props}
         />
       </div>
-      {hint && (
-        <p id={hintId(id)} className={hintClass}>
-          {hint}
-        </p>
-      )}
+      <FieldError id={id} error={error} />
+      <FieldHint id={id} hint={hint} />
     </div>
   );
 }
@@ -144,6 +155,9 @@ interface SelectFieldProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   options: { value: T; label: string }[];
+  hint?: ReactNode;
+  error?: string;
+  info?: ReactNode;
 }
 
 export function SelectField<T extends string>({
@@ -152,18 +166,21 @@ export function SelectField<T extends string>({
   value,
   onChange,
   options,
+  hint,
+  error,
+  info,
 }: SelectFieldProps<T>) {
   return (
     <div>
-      <label htmlFor={id} className={labelClass}>
-        {label}
-      </label>
+      <FieldLabel id={id} label={label} info={info} />
       <div className="relative">
         <select
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value as T)}
-          className={cx(inputClass, 'appearance-none pr-10')}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(id, { error, hint })}
+          className={fieldInputClass(Boolean(error), 'appearance-none pr-10')}
         >
           {options.map((o) => (
             <option key={o.value} value={o.value}>
@@ -176,6 +193,8 @@ export function SelectField<T extends string>({
           className="pointer-events-none absolute top-1/2 right-3 size-5 -translate-y-1/2 text-fg-subtle"
         />
       </div>
+      <FieldError id={id} error={error} />
+      <FieldHint id={id} hint={hint} />
     </div>
   );
 }
@@ -189,18 +208,22 @@ export function Segmented<T extends string>({
   onChange,
   options,
   label,
+  labelledBy,
 }: {
   value: T;
   onChange: (v: T) => void;
   options: { value: T; label: string }[];
   label: string;
+  /** The id of a visible label, used in place of `label` when there is one. */
+  labelledBy?: string;
 }) {
   const selected = options.findIndex((o) => o.value === value);
   const tabStop = selected === -1 ? 0 : selected;
   return (
     <div
       role="radiogroup"
-      aria-label={label}
+      aria-label={labelledBy ? undefined : label}
+      aria-labelledby={labelledBy}
       className="inline-flex max-w-full flex-wrap gap-1 rounded-control bg-surface-2 p-1"
     >
       {options.map((o, i) => (
@@ -234,6 +257,86 @@ export function Segmented<T extends string>({
           {o.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/**
+ * A choice among several values as a row of chips (GST rates, presets): a radio group with one
+ * tab stop, like `Segmented`, for longer lists that wrap. The chosen chip shows a tick as well as
+ * its colour.
+ */
+export function ChoiceChips<T extends string>({
+  id,
+  label,
+  value,
+  onChange,
+  options,
+  info,
+  hint,
+  hideLabel,
+}: {
+  id: string;
+  label: string;
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: ReactNode; ariaLabel?: string }[];
+  info?: ReactNode;
+  hint?: ReactNode;
+  hideLabel?: boolean;
+}) {
+  const selected = options.findIndex((o) => o.value === value);
+  const tabStop = selected === -1 ? 0 : selected;
+  const labelId = `${id}-label`;
+  return (
+    <div>
+      <FieldLabel
+        id={id}
+        label={label}
+        info={info}
+        as="span"
+        labelId={labelId}
+        hideLabel={hideLabel}
+      />
+      <div
+        id={id}
+        role="radiogroup"
+        aria-labelledby={labelId}
+        aria-describedby={describedBy(id, { hint })}
+        className="flex flex-wrap gap-2"
+      >
+        {options.map((o, i) => (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={i === selected}
+            aria-label={o.ariaLabel}
+            tabIndex={i === tabStop ? 0 : -1}
+            onClick={() => onChange(o.value)}
+            onKeyDown={(e) => {
+              const next = rovingTarget(e.key, i, options.length);
+              const target = next === null ? undefined : options[next];
+              if (next === null || !target) return;
+              e.preventDefault();
+              onChange(target.value);
+              e.currentTarget.parentElement
+                ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
+                [next]?.focus();
+            }}
+            className={cx(
+              'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold tabular-nums transition-colors duration-150 motion-reduce:transition-none pointer-coarse:min-h-11',
+              i === selected
+                ? 'border-accent bg-accent-soft text-on-accent-soft'
+                : 'border-line-strong bg-surface text-fg hover:bg-surface-2',
+            )}
+          >
+            {i === selected && <Check aria-hidden="true" className="-ml-1 size-4 stroke-[2.5]" />}
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <FieldHint id={id} hint={hint} />
     </div>
   );
 }
