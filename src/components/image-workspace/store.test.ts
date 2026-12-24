@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ImageError } from '@/lib/image/errors';
 
 const { engine, pngBytes } = vi.hoisted(() => {
   /** Just enough of a PNG for the sniffer: the signature and the IHDR chunk. */
@@ -46,6 +47,7 @@ const {
   getSession,
   readyItem,
   resetItemSettings,
+  retryLoads,
   run,
   sendResults,
   setItemSettings,
@@ -82,6 +84,25 @@ describe('a file’s own settings', () => {
     shareItemSettings('share', b!);
     expect(getSession('share')!.settings).toEqual({ width: 3 });
     expect(items('share').map((i) => i.custom)).toEqual([null, null]);
+  });
+});
+
+describe('retryLoads', () => {
+  it('reads again the files whose code didn’t load, and leaves other failures as they are', async () => {
+    const offline = async (): Promise<never> => {
+      throw new ImageError('codec-unavailable');
+    };
+    engine.probe.mockImplementationOnce(offline).mockImplementationOnce(offline);
+    const text = { file: new File(['hello'], 'notes.txt'), fromFolder: false };
+    addFiles('stalled', {}, [png('a.png'), png('b.png'), text]);
+    const states = () =>
+      items('stalled').map((i) => (i.load.status === 'error' ? i.load.code : i.load.status));
+    await vi.waitFor(() =>
+      expect(states()).toEqual(['codec-unavailable', 'codec-unavailable', 'unsupported-format']),
+    );
+
+    retryLoads('stalled');
+    await vi.waitFor(() => expect(states()).toEqual(['ready', 'ready', 'unsupported-format']));
   });
 });
 

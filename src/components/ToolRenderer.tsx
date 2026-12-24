@@ -1,9 +1,13 @@
+'use client';
+
 import dynamic from 'next/dynamic';
 import type { ComponentType } from 'react';
 
 /**
- * Maps a tool slug to its client component. Each tool is code-split into its own chunk,
- * so a page only downloads the JavaScript for its own tool. Register new tools here.
+ * Maps a tool slug to its client component. Each tool is code-split into its own chunk, so a
+ * page only downloads the JavaScript for its own tool, and it is still prerendered. This has to
+ * be a Client Component: Next.js doesn't split Client Components that a Server Component loads
+ * with next/dynamic, so every tool page would download every tool. Register new tools here.
  */
 const registry: Record<string, ComponentType> = {
   'no-tax-on-tips-overtime-calculator': dynamic(
@@ -22,8 +26,6 @@ const registry: Record<string, ComponentType> = {
   'heic-to-jpg': dynamic(() => import('@/tools/heic-to-jpg/HeicToJpg')),
   'webp-to-jpg': dynamic(() => import('@/tools/webp-to-jpg/WebpToJpg')),
 };
-
-export const hasRenderer = (slug: string) => slug in registry;
 
 export default function ToolRenderer({ slug }: { slug: string }) {
   const Tool = registry[slug];

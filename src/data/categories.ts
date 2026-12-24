@@ -16,7 +16,8 @@ export const categories: Category[] = [
     slug: 'image',
     name: 'Image Tools',
     shortName: 'Image',
-    description: 'Resize, convert and compress images right in your browser. Nothing is uploaded.',
+    description:
+      'Resize, compress, convert, crop, rotate, watermark and edit images in your browser. Nothing is uploaded.',
     icon: 'image',
   },
   {

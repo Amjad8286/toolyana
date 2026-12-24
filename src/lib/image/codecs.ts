@@ -2,14 +2,15 @@ import { ImageError } from './errors';
 
 /**
  * Codecs (WASM encoders, the HEIC decoder) load on first use, inside the worker that needs them.
- * They come from our own domain, as separate chunks, never from a CDN.
+ * So do the parts of the engine the page runs itself (watermark drawing, and all of it when there
+ * are no workers). They come from our own domain, as separate chunks, never from a CDN.
  */
 
 const loaded = new Map<string, Promise<unknown>>();
 
 /**
- * Loads a codec once per worker. `load` should resolve only when the codec is ready to use, WASM
- * compiled, so that any failure (offline, or the site updated meanwhile) happens here. It is
+ * Loads a codec once per worker (or page). `load` should resolve only when it is ready to use,
+ * WASM compiled, so that any failure (offline, or the site updated meanwhile) happens here. It is
  * reported as codec-unavailable rather than as a problem with the image, and forgotten, so the
  * next image, or "Try again", loads it again.
  */

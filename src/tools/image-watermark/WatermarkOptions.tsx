@@ -80,14 +80,17 @@ function PositionGrid({
               }}
               className={cx(
                 'grid size-11 place-items-center rounded-lg transition-colors duration-150 motion-reduce:transition-none',
-                checked ? 'bg-surface shadow-card dark:bg-surface-3' : 'hover:bg-surface',
+                checked
+                  ? 'bg-surface shadow-card ring-1 ring-line-strong dark:bg-surface-3'
+                  : 'hover:bg-surface',
               )}
             >
               <span
                 aria-hidden="true"
                 className={cx(
                   'rounded-full',
-                  checked ? 'size-3.5 bg-primary' : 'size-2 bg-fg-subtle opacity-60',
+                  // Accent and line-strong both show 3:1 against the cells, in light and dark.
+                  checked ? 'size-3.5 bg-accent' : 'size-2 bg-line-strong',
                 )}
               />
             </button>

@@ -22,7 +22,7 @@ import { encodePngRows } from './png';
 export const FIXTURES_DIR = fileURLToPath(new URL('./.fixtures/', import.meta.url));
 const ASSETS_DIR = fileURLToPath(new URL('./assets/', import.meta.url));
 /** Bump when the fixtures change, so old copies are rebuilt. */
-const VERSION = '5';
+const VERSION = '6';
 
 export type OutFormat = OutputFormat;
 export type Expected =
@@ -206,6 +206,8 @@ export const EXTRA: { file: string; source: Source }[] = [
     file: 'grey.png',
     source: { kind: 'canvas', type: 'image/png', width: 800, height: 600, fill: '#808080' },
   },
+  // 72 million pixels: more than the 67 million an iPhone allows in one canvas.
+  { file: 'huge.png', source: { kind: 'large-png', width: 9000, height: 8000 } },
   // A logo: a green 200 × 100 rectangle.
   {
     file: 'logo.svg',

@@ -12,7 +12,11 @@ test('turns iPhone HEIC photos into upright JPGs, skipping a damaged one', async
   // Chromium has no HEIC decoder, so these open through the WASM one; Safari opens them itself.
   const run = page.getByRole('button', { name: 'Convert 2 images to JPG' });
   await expect(run).toBeEnabled({ timeout: 90_000 });
-  await expect(page.getByText(/couldn’t be opened/)).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Images' }).getByText(/couldn’t be opened/),
+  ).toBeVisible();
+  // And the live region says so too.
+  await expect(page.getByText('2 images ready. 1 couldn’t be opened.')).toBeAttached();
   await run.click();
   await expect(page.getByRole('heading', { name: '2 images converted' })).toBeVisible({
     timeout: 120_000,

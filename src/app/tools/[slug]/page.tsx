@@ -14,6 +14,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SITE } from '@/config/site';
 import { getCategory } from '@/data/categories';
 import { getTool, relatedTools, tools } from '@/data/tools';
+import { adBelowTool } from '@/lib/ads';
 import { pageMetadata } from '@/lib/seo';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -98,7 +99,7 @@ export default async function ToolPage({ params }: Props) {
         </Alert>
       )}
 
-      <AdSlot slot="tool-below-fold" />
+      {adBelowTool(tool.category) && <AdSlot slot="tool-below-fold" />}
 
       {/* Its own margin: with ads off the slot renders nothing (with ads on, the margins collapse). */}
       <div className="mt-12 grid grid-cols-1 gap-10 lg:grid-cols-3">

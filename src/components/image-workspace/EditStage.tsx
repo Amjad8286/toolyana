@@ -1,4 +1,4 @@
-import { LayoutGrid, List, Plus, Trash2 } from 'lucide-react';
+import { LayoutGrid, List, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
@@ -9,13 +9,21 @@ import { FileInput } from './DropZone';
 import { EditCard } from './FileCard';
 import { PreviewPane } from './PreviewPane';
 import { ScopeBar } from './ScopeBar';
-import { formatBytes, settingsFor, settingsProblem, summarize, type Incoming } from './session';
+import {
+  codeDidNotLoad,
+  formatBytes,
+  settingsFor,
+  settingsProblem,
+  summarize,
+  type Incoming,
+} from './session';
 import {
   clearAll,
   dismissSkipped,
   readyItem,
   removeItem,
   resetItemSettings,
+  retryLoads,
   select,
   setItemSettings,
   setSettings,
@@ -61,8 +69,9 @@ export function ViewToggle({ tool, view }: { tool: string; view: ViewMode }) {
           onClick={() => setView(tool, o.value)}
           className={cx(
             'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11 [&_svg]:size-4',
+            // As in Segmented: the ring is the chosen pill's edge.
             view === o.value
-              ? 'bg-surface text-fg shadow-card dark:bg-surface-3'
+              ? 'bg-surface text-fg shadow-card ring-1 ring-line-strong dark:bg-surface-3'
               : 'text-fg-muted hover:text-fg',
           )}
         >
@@ -131,6 +140,7 @@ export function EditStage<S>({
   const { items, view } = session;
   const summary = summarize(items);
   const batch = checkBatch(items.map((i) => i.file));
+  const stalled = items.filter(codeDidNotLoad).length;
 
   const selectedItem = items.find((i) => i.id === session.selectedId) ?? items[0];
   const selected = readyItem(selectedItem);
@@ -208,6 +218,20 @@ export function EditStage<S>({
               </span>
               <Button size="sm" variant="ghost" onClick={() => dismissSkipped(tool.id)}>
                 OK
+              </Button>
+            </span>
+          </Alert>
+        )}
+        {stalled > 0 && (
+          <Alert tone="warning" className="mb-4">
+            <span className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {count(stalled, 'image', 'images')} couldn’t be opened because part of this tool
+                didn’t load. Check your connection, then try again.
+              </span>
+              <Button size="sm" variant="outline" onClick={() => retryLoads(tool.id)}>
+                <RotateCcw aria-hidden="true" />
+                Try again
               </Button>
             </span>
           </Alert>

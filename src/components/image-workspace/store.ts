@@ -8,6 +8,7 @@ import { SNIFF_BYTES, readImageInfo } from '@/lib/image/sniff';
 import type { ImageInfo, Notice, Operation, OutputSettings } from '@/lib/image/types';
 import {
   claimName,
+  codeDidNotLoad,
   neighbourId,
   resultFiles,
   summarize,
@@ -215,6 +216,15 @@ export function addFiles(tool: string, defaults: unknown, incoming: readonly Inc
     skipped: 0,
   }));
   for (const item of items) void loadItem(tool, item.id, item.file);
+}
+
+/** Reads again the files that failed only because the tool's code didn't load. */
+export function retryLoads(tool: string) {
+  const stalled = sessions.get(tool)?.items.filter(codeDidNotLoad) ?? [];
+  for (const item of stalled) {
+    updateItem(tool, item.id, (i) => ({ ...i, load: { status: 'reading' } }));
+    void loadItem(tool, item.id, item.file);
+  }
 }
 
 export function removeItem(tool: string, id: string) {

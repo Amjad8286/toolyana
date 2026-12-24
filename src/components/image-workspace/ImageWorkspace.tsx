@@ -1,48 +1,16 @@
 import { ImagePlus } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
-import { imageCount } from '@/lib/image/words';
 import { DropZone } from './DropZone';
 import { EditStage } from './EditStage';
 import { ResultsStage } from './ResultsStage';
-import { settingsFor, summarize, type Incoming } from './session';
-import { addFiles, retry, run, undoClear, type ReadyItem, type Session } from './store';
+import { liveMessage } from './live';
+import { settingsFor, type Incoming } from './session';
+import { addFiles, retry, run, undoClear, type ReadyItem } from './store';
 import type { ToolDefinition } from './tool';
 import { useSession } from './useSession';
 import { useWindowFiles } from './useWindowFiles';
 
 type Stage = 'empty' | 'edit' | 'results';
-
-/**
- * What the polite live region says. It changes only at milestones (files added, a run started,
- * halfway, finished), so screen readers hear progress without every percent.
- */
-function liveMessage<S>(
-  stage: Stage,
-  session: Session | null,
-  tool: ToolDefinition<S>,
-  settings: S,
-): string {
-  if (!session) return '';
-  if (stage === 'empty')
-    return session.undo
-      ? `${imageCount(session.undo.items.length)} removed. Undo is available.`
-      : '';
-  const s = summarize(session.items);
-  if (stage === 'edit')
-    return s.reading > 0 ? `Adding ${imageCount(s.total)}…` : `${imageCount(s.total)} ready.`;
-  const inRun = session.items.filter((i) => i.job.status !== 'ready').length;
-  if (s.active)
-    return s.progress >= 0.5
-      ? `Halfway: ${s.done} of ${inRun} done.`
-      : tool.busyLabel(inRun, settings);
-  return [
-    `${imageCount(s.done)} ${tool.doneVerb}.`,
-    s.failed > 0 && `${s.failed} failed.`,
-    s.cancelled > 0 && `${s.cancelled} cancelled.`,
-  ]
-    .filter(Boolean)
-    .join(' ');
-}
 
 function DropOverlay() {
   return (

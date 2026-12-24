@@ -72,7 +72,7 @@ function OverallProgress({ summary }: { summary: Summary }) {
       className="h-2 overflow-hidden rounded-full bg-surface-2"
     >
       <div
-        className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+        className="h-full rounded-full bg-accent transition-[width] duration-300 motion-reduce:transition-none"
         style={{ width: `${percent}%` }}
       />
     </div>
@@ -198,6 +198,8 @@ export function ResultsStage<S>({
   const selectedItem = items.find((i) => i.id === session.selectedId) ?? finished[0] ?? items[0];
   const picked = finished.filter((i) => checked.includes(i.id));
   const several = finished.length > 1;
+  // Shown from the start of a run of several, so the list doesn't move down when two are done.
+  const picking = inRun.length > 1;
   const allDone = !summary.active && finished.length === inRun.length;
 
   // Checked on one file: the share sheet takes images or it doesn't.
@@ -331,7 +333,9 @@ export function ResultsStage<S>({
                   ` · ${summary.cancelled.toLocaleString('en-US')} cancelled`}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            {/* On a phone the buttons always get their own row: if they wrapped only while
+                Cancel shows, the list would jump up when the batch ends. */}
+            <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
               <ViewToggle tool={tool.id} view={view} />
               {summary.active ? (
                 <Button size="sm" variant="outline" onClick={() => cancelRun(tool.id)}>
@@ -352,19 +356,22 @@ export function ResultsStage<S>({
               )}
             </div>
           </div>
-          {(summary.active || summary.progress < 1) && <OverallProgress summary={summary} />}
+          {/* Kept when the batch is done, full, so nothing below moves up. */}
+          <OverallProgress summary={summary} />
         </div>
 
-        {several && (
+        {picking && (
           <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span className="text-fg-muted tabular-nums">
               {picked.length > 0
                 ? `${picked.length} selected`
                 : 'Select images to download only some'}
             </span>
+            {/* Until two are done there is nothing to choose between. */}
             <button
               type="button"
-              className="min-h-9 rounded-control px-1 font-medium text-on-accent-soft hover:underline pointer-coarse:min-h-11"
+              disabled={!several}
+              className="min-h-9 rounded-control px-1 font-medium text-on-accent-soft hover:underline disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:no-underline pointer-coarse:min-h-11"
               onClick={() =>
                 setChecked(
                   tool.id,
@@ -372,7 +379,7 @@ export function ResultsStage<S>({
                 )
               }
             >
-              {picked.length === finished.length ? 'Select none' : 'Select all'}
+              {several && picked.length === finished.length ? 'Select none' : 'Select all'}
             </button>
           </div>
         )}

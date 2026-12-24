@@ -6,11 +6,21 @@ Free, fast and private online tools: tax and salary calculators, image tools and
 
 ## Tools included
 
-| Tool                                     | Path                                          | Market |
-| ---------------------------------------- | --------------------------------------------- | ------ |
-| No Tax on Tips & Overtime Calculator     | `/tools/no-tax-on-tips-overtime-calculator`   | US     |
-| 8th Pay Commission Salary Calculator     | `/tools/8th-pay-commission-salary-calculator` | India  |
-| Image Resizer (JPG/PNG/WebP, in-browser) | `/tools/image-resizer`                        | Global |
+| Tool                                 | Path                                          | Market |
+| ------------------------------------ | --------------------------------------------- | ------ |
+| No Tax on Tips & Overtime Calculator | `/tools/no-tax-on-tips-overtime-calculator`   | US     |
+| 8th Pay Commission Salary Calculator | `/tools/8th-pay-commission-salary-calculator` | India  |
+| Image Resizer                        | `/tools/image-resizer`                        | Global |
+| Image Compressor                     | `/tools/image-compressor`                     | Global |
+| Image Converter                      | `/tools/image-converter`                      | Global |
+| HEIC to JPG                          | `/tools/heic-to-jpg`                          | Global |
+| WebP to JPG                          | `/tools/webp-to-jpg`                          | Global |
+| Image Cropper                        | `/tools/image-cropper`                        | Global |
+| Image Rotator                        | `/tools/image-rotator`                        | Global |
+| Watermark                            | `/tools/image-watermark`                      | Global |
+| Photo Editor                         | `/tools/photo-editor`                         | Global |
+
+The image tools work on many images at once, entirely in the browser: see [Image tools](#image-tools).
 
 ## Getting started
 
@@ -18,6 +28,7 @@ Free, fast and private online tools: tax and salary calculators, image tools and
 npm install
 npm run dev        # http://localhost:3000
 npm test           # unit tests (Vitest)
+npm run test:e2e   # end-to-end tests (Playwright), after a build: see Testing
 npm run lint       # ESLint (next/core-web-vitals)
 npm run build      # static export into out/
 npm run typecheck  # TypeScript (run after a build, which refreshes .next/types)
@@ -53,20 +64,61 @@ src/
     blog/                 PostCard
     icons/                icon registry (lucide-react) and ToolIcon
     ads/AdSlot.tsx        the only place AdSense code lives
+    image-workspace/      the shared batch workspace of the image tools (see Image tools)
     seo/JsonLd.tsx        structured data
     ToolRenderer.tsx      maps tool slugs to code-split client components
   tools/<tool>/           meta.ts (page copy), Component.tsx ('use client'), logic.ts, logic.test.ts
   data/                   tools.ts (registry), categories.ts, posts.ts, regions.ts, search-index.ts, types.ts
-  lib/                    seo.ts, theme.ts, reading-time.ts, search/, directory/, personal/, account/
+  lib/                    seo.ts, theme.ts, ads.ts, reading-time.ts, search/, directory/, personal/, account/
+    image/                the image engine: workers, decoding, operations, encoders, limits
   config/site.ts          site name and URL, the AdSense and accounts switches
   content/blog/           MDX post bodies
-public/                   ads.txt, _headers, favicons, og image, brand/ logo files
+public/                   ads.txt, _headers, favicons, og image, brand/ logo files, licenses/ texts
+e2e/                      Playwright tests, run against the static export
 scripts/brand/            logo generator: geometry.mjs (shapes), build.mjs (writes the SVGs)
 ```
 
 ## Adding a tool
 
 See [CLAUDE.md](CLAUDE.md#adding-a-tool): one folder in `src/tools` (with its `meta.ts`), one import in `src/data/tools.ts`, one line in `ToolRenderer.tsx`. Pages, the sitemap, listings, the Tools menu, search and structured data pick it up automatically.
+
+## Image tools
+
+**The rule: all processing happens on the visitor's device.** No image, file name, thumbnail or detail is uploaded, logged or sent to analytics, and there is no server fallback. Every codec is served from this site, never from a CDN. `e2e/privacy.spec.ts` checks every request the pages and their workers make.
+
+**How it fits together**
+
+- `src/components/image-workspace/` is the workspace every image tool shares: drop zone, then the edit stage (file grid or list, options, live preview), then results (progress, downloads, ZIP, Continue with). `store.ts` keeps the files and settings outside React, so they stay while the visitor moves between image tools. Clear all and Start over can be undone for 10 seconds.
+- `src/lib/image/engine.ts` is the page's door to the engine. It runs module workers when the browser has them, with OffscreenCanvas inside, and otherwise works on the main thread, one file at a time. `pool.ts` queues the jobs: `min(4, cores − 1)` workers, or one on phones and on devices with 4 GB of memory or less.
+- In each worker, `pipeline.ts` decodes the file (`decode.ts`, upright from its EXIF orientation), applies the operations (resize, crop, rotate, watermark, adjust) and encodes the result (`encode.ts`). Results are saved fresh, so EXIF and GPS data are dropped.
+- The first page load has no codec, ZIP or crop code (`e2e/first-load.spec.ts`). The worker loads with the first image, each codec when a file needs it, client-zip when someone downloads a ZIP, and the crop editor with the cropper's first image. If the engine or a codec can't load (offline, or a new deploy while the page was open), the visitor is told to check their connection and try again.
+- `limits.ts` holds every limit: 50 MB per file; a warning above 100 files or 500 MB; 320 px thumbnails and a 1,200 px preview; canvases up to 16,384 px a side and 67 million pixels on phones (268 million on computers). Every canvas is checked first, because iOS gives a blank image instead of an error, and an image that doesn't fit gets a message with a size that would.
+- Memory: files stay `File` objects, bitmaps are closed and canvases are shrunk to 0 × 0 when done. Every object URL is revoked once it isn't needed: a download link after a minute, and the previews of removed files when Undo runs out.
+- Image and PDF tool pages leave out the ad slot right below the tool (`src/lib/ads.ts`), so no ad sits near an upload, process or download button. The other slots stay further down, in the article and its sidebar.
+
+**Codecs and licences.** JPG, PNG and WebP use the browser's own encoders where it has them. The jSquash builds of MozJPEG, libwebp, libavif with libaom, and oxipng (BSD, MIT and Apache-2.0 licences) do the rest: AVIF, smaller JPGs and PNGs in the compressor, and WebP in Safari. Browsers other than Safari open HEIC with heic-to (libheif and libde265), which is LGPL-3.0, so it stays in a chunk of its own that loads only for HEIC files. `gifenc` writes GIFs and `client-zip` makes ZIPs (both MIT). The [licences page](src/app/licenses/page.tsx) lists them all, with their texts in `public/licenses/`. Update both when you add or upgrade a codec.
+
+**Adding an image tool.** Write a `ToolDefinition` (`src/components/image-workspace/tool.ts`): its defaults, button labels, `validate`, a `buildJob` that turns settings into engine operations and output settings, an `Options` panel and, if it needs one, an `Editor` for the selected image. Then render `<ImageWorkspace tool={...} />` from the tool's component and register it like any other tool. A new kind of edit goes into `Operation` in `src/lib/image/types.ts` and the pipeline.
+
+## Testing
+
+- `npm test` runs the unit tests (Vitest). Logic lives in pure modules with tests next to them.
+- `npm run test:e2e` runs Playwright against the static export, so run `npm run build` first. It serves `out/` on its own port, 4174, so a dev server can stay open. It runs Chromium and WebKit. Firefox is opt-in (`E2E_FIREFOX=1`, after `npx playwright install firefox`) because Playwright's Firefox doesn't start on macOS 27. It does run on Linux.
+- The first run writes test images into `e2e/.fixtures/` (git-ignored). Change `VERSION` in `e2e/fixtures.ts` to make them again. The HEIC fixtures are synthetic, so test a real iPhone photo by hand.
+- Besides each tool's own flows, the specs check that nothing leaves the browser (`privacy`), what the first load fetches (`first-load`), accessibility with axe plus the contrast of sliders and chosen options (`accessibility`), keyboard use (`keyboard`), layout shift while a batch runs (`layout-shift`, Chromium only), memory and the iPhone canvas limit (`memory`), and a connection lost before the first image (`offline`).
+
+**Check by hand on a real iPhone.** Playwright's WebKit is not Safari on iOS. Before a release that touches the image tools, check these in Safari on an iPhone:
+
+1. Pick HEIC photos from the Photos library. Note whether they arrive as `.HEIC` or as JPG copies that iOS made. Either way, the results should be upright, including portrait photos, and carry no location.
+2. A panorama or a 48-megapixel photo: it is processed, or it gets the "too large for your browser" message with a size to try. It is never a blank image.
+3. 50 or more photos in one batch, on an older iPhone if you have one. The tab should not reload ("A problem repeatedly occurred"), and the page should keep responding.
+4. Download one image, then Download all (ZIP). Both should land in Files › Downloads, and the ZIP should open there. Share should offer Save Images, which puts them in Photos.
+5. Converting to WebP and to AVIF. Both use the WebAssembly encoders on iOS. They should finish, and AVIF should take seconds, not minutes, for a 12-megapixel photo.
+6. Drag the crop box, its handles and the before/after slider with a finger. The page shouldn't scroll at the same time, and pinch-zoom should still work.
+7. VoiceOver. Adding, halfway and done are each read once. The sliders and the crop box can be adjusted by swiping up and down.
+8. Switch to another app in the middle of a batch, then come back. The batch should carry on, or say plainly which files failed.
+9. After one batch, turn on Airplane mode and run another of the same kind. It should work.
+10. Dark mode, and a larger text size (Settings › Display › Text Size). Nothing should overlap or be cut off.
 
 ## Design system
 

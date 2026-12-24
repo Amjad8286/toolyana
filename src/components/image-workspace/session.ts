@@ -66,6 +66,14 @@ export interface Summary {
   undownloaded: number;
 }
 
+/**
+ * A file that couldn't be read because the tool's own code didn't load (offline, or the site was
+ * updated since the page loaded): nothing is wrong with the file, so trying again may work.
+ */
+export function codeDidNotLoad(item: WorkspaceItem): boolean {
+  return item.load.status === 'error' && item.load.code === 'codec-unavailable';
+}
+
 export function summarize(items: readonly WorkspaceItem[]): Summary {
   const s: Summary = {
     total: items.length,

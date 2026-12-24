@@ -45,7 +45,7 @@ const meta = {
   faqs: [
     {
       q: 'Are my images uploaded to a server?',
-      a: 'No. Resizing happens in your browser, on your device. Your images, their names and their details are never sent anywhere, and the tool keeps working if you go offline once the page has loaded.',
+      a: 'No. Resizing happens in your browser, on your device. Your images, their names and their details are never sent anywhere.',
     },
     {
       q: 'How many images can I resize at once?',

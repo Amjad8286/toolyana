@@ -46,9 +46,9 @@ export function SearchTrigger({
 
   const hero = variant === 'hero';
   return (
+    // Named by its visible words (WCAG 2.5.3); aria-keyshortcuts announces the shortcut.
     <button
       type="button"
-      aria-label="Search tools"
       aria-haspopup="dialog"
       aria-keyshortcuts={KEYS}
       onClick={open}
@@ -68,7 +68,7 @@ export function SearchTrigger({
         {hero ? 'Search tools, e.g. “resize image”' : 'Search tools…'}
       </span>
       {shortcut && (
-        <span className="hidden sm:contents pointer-coarse:hidden">
+        <span aria-hidden="true" className="hidden sm:inline-flex pointer-coarse:hidden">
           <Kbd>{shortcut}</Kbd>
         </span>
       )}

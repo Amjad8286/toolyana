@@ -36,7 +36,11 @@ test('resizes 20 mixed images and downloads them in one ZIP', async ({ page }) =
   // 21 files: the broken one says why, the other 20 are ready.
   const run = page.getByRole('button', { name: 'Resize 20 images' });
   await expect(run).toBeEnabled({ timeout: 90_000 });
-  await expect(page.getByText(/couldn’t be opened/)).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Images' }).getByText(/couldn’t be opened/),
+  ).toBeVisible();
+  // And the live region says so too.
+  await expect(page.getByText('20 images ready. 1 couldn’t be opened.')).toBeAttached();
   await expect(page.getByText('Animated: only the first frame is used.')).toBeVisible();
 
   await page.getByLabel('Width', { exact: true }).fill('800');

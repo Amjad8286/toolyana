@@ -1,3 +1,4 @@
+import { loadCodec } from './codecs';
 import { ImageError } from './errors';
 import { fitWithin, isIdentityStep, outputSize, roundSize, stepSize } from './geometry';
 import { LIMITS, canvasLimitFor, concurrencyFor, deviceEnvFrom, type CanvasLimit } from './limits';
@@ -35,6 +36,9 @@ function supportsModuleWorkers(): boolean {
   return supported;
 }
 
+/** The engine's own code, for the page to run when it can't use workers. */
+const loadHandler = () => loadCodec('handler', () => import('./handler'));
+
 /** SVG is drawn here on the page and travels to the worker as a bitmap. */
 async function prepareSource(request: WorkerRequest): Promise<WorkerRequest> {
   if (request.type === 'caps' || request.info.format !== 'svg' || request.source) return request;
@@ -71,7 +75,7 @@ type JobRequest = Extract<WorkerRequest, { type: 'process' | 'preview' }>;
  */
 async function drawMarks(request: JobRequest): Promise<JobRequest> {
   if (!request.operations.some((op) => op.kind === 'watermark')) return request;
-  const { drawMark } = await import('./mark');
+  const { drawMark } = await loadCodec('mark', () => import('./mark'));
   const final = outputSize(request.size, request.operations);
   const k =
     request.type === 'preview'
@@ -161,13 +165,37 @@ function createWorkerRunner(): ImageRunner {
   };
 }
 
+/**
+ * Asks a worker what it can do. A worker that dies before answering may only have failed to
+ * download (offline, or the site was updated since the page loaded). If the page's own copy of
+ * the code can't load either, that is what the visitor is told, rather than the page carrying
+ * on without workers from then on.
+ */
+async function checkWorkers(): Promise<boolean> {
+  if (!supportsModuleWorkers()) return false;
+  let runner: ImageRunner | undefined;
+  try {
+    runner = createWorkerRunner();
+    const answer = await Promise.race([
+      runner.run({ type: 'caps' }, () => {}),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 10_000)),
+    ]);
+    return answer.type === 'caps' && answer.ok;
+  } catch (error) {
+    if (error instanceof WorkerCrashed) await loadHandler();
+    return false;
+  } finally {
+    runner?.terminate();
+  }
+}
+
 function createMainThreadRunner(): ImageRunner {
   return {
     async run(request, onProgress) {
       // Yield so the page can paint and respond between files.
       await new Promise((resolve) => setTimeout(resolve, 0));
       const prepared = await prepare(request);
-      const { handleRequest } = await import('./handler');
+      const { handleRequest } = await loadHandler();
       return handleRequest(prepared, onProgress);
     },
     terminate() {
@@ -223,33 +251,30 @@ class Engine {
     reject: (e: unknown) => void;
   } | null = null;
 
-  /** Whether workers can do the work: module workers with OffscreenCanvas 2D inside. */
+  /**
+   * Whether workers can do the work: module workers with OffscreenCanvas 2D inside. Asked once;
+   * if the answer couldn't be had because the code didn't load, it is asked again next time.
+   */
   private useWorkers(): Promise<boolean> {
-    this.workers ??= (async () => {
-      if (!supportsModuleWorkers()) return false;
-      const runner = createWorkerRunner();
-      try {
-        const answer = await Promise.race([
-          runner.run({ type: 'caps' }, () => {}),
-          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 10_000)),
-        ]);
-        return answer.type === 'caps' && answer.ok;
-      } catch {
-        return false;
-      } finally {
-        runner.terminate();
-      }
-    })();
+    this.workers ??= checkWorkers().catch((error: unknown) => {
+      this.workers = undefined;
+      throw error;
+    });
     return this.workers;
   }
 
   private getPool(): Promise<Pool<WorkerRequest, WorkerResult>> {
-    this.pool ??= this.useWorkers().then((workers) =>
-      createPool({
-        size: workers ? concurrencyFor(this.env) : 1,
-        createRunner: workers ? createWorkerRunner : createMainThreadRunner,
-        isFatal: (error) => error instanceof WorkerCrashed,
-      }),
+    this.pool ??= this.useWorkers().then(
+      (workers) =>
+        createPool({
+          size: workers ? concurrencyFor(this.env) : 1,
+          createRunner: workers ? createWorkerRunner : createMainThreadRunner,
+          isFatal: (error) => error instanceof WorkerCrashed,
+        }),
+      (error: unknown) => {
+        this.pool = undefined;
+        throw error;
+      },
     );
     return this.pool;
   }
@@ -330,15 +355,17 @@ class Engine {
       while (this.previewNext) {
         const { request, resolve, reject } = this.previewNext;
         this.previewNext = null;
+        let runner: ImageRunner | undefined;
         try {
           this.previewRunner ??= this.useWorkers().then((w) =>
             w ? createWorkerRunner() : createMainThreadRunner(),
           );
-          const runner = await this.previewRunner;
+          runner = await this.previewRunner;
           resolve(unwrap(await runner.run(request, () => {}), 'preview'));
         } catch (error) {
-          if (error instanceof WorkerCrashed) {
-            (await this.previewRunner)?.terminate();
+          // A runner that never started, or whose worker died, is made again for the next one.
+          if (!runner || error instanceof WorkerCrashed) {
+            runner?.terminate();
             this.previewRunner = undefined;
           }
           reject(error instanceof WorkerCrashed ? new ImageError('out-of-memory') : error);

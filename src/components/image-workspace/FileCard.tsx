@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { cx } from '@/components/ui/cx';
 import { errorMessage, missedTarget } from '@/lib/image/errors';
-import { FORMATS } from '@/lib/image/formats';
+import { FORMATS, INPUT_LABELS } from '@/lib/image/formats';
 import { kilobytes } from '@/lib/image/words';
 import { formatBytes, savedPercent, type WorkspaceItem } from './session';
 import type { ViewMode } from './store';
@@ -221,7 +221,7 @@ function ResultStatus({ item }: { item: WorkspaceItem }) {
             className="h-1.5 min-w-8 flex-1 overflow-hidden rounded-full bg-surface-2"
           >
             <div
-              className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+              className="h-full rounded-full bg-accent transition-[width] duration-300 motion-reduce:transition-none"
               style={{ width: `${Math.round(job.progress * 100)}%` }}
             />
           </div>
@@ -295,9 +295,10 @@ export function ResultCard({
   const done = job.status === 'done' ? job : null;
   const src = result?.thumbUrl ?? (load.status === 'ready' ? load.thumbUrl : undefined);
   const name = result?.name ?? item.file.name;
+  // The same three parts before and after, so the line wraps alike and the card keeps its height.
   const meta = done
     ? `${dims(done.width, done.height)} · ${formatBytes(done.blob.size)} · ${FORMATS[done.format].label}`
-    : fileMeta(item);
+    : `${fileMeta(item)}${item.info ? ` · ${INPUT_LABELS[item.info.format]}` : ''}`;
   const canRetry = job.status === 'error' || job.status === 'cancelled';
   return (
     <Shell
@@ -348,6 +349,17 @@ export function ResultCard({
           >
             <RotateCcw aria-hidden="true" />
             <span className={cx(view === 'list' && 'max-sm:sr-only')}>Try again</span>
+          </Button>
+        ) : job.status === 'queued' || job.status === 'working' ? (
+          // Holds the Download button's place, so the card doesn't grow when it's done. Hidden
+          // (visibility), it can't be seen, reached or read out.
+          <Button
+            size="sm"
+            variant="outline"
+            className={cx('invisible', view === 'grid' && 'w-full')}
+          >
+            <Download aria-hidden="true" />
+            <span className={cx(view === 'list' && 'max-sm:sr-only')}>Download</span>
           </Button>
         ) : undefined
       }

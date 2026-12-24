@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { cx } from './cx';
 import { rovingTarget } from './roving';
 
@@ -223,8 +223,9 @@ export function Segmented<T extends string>({
           }}
           className={cx(
             'min-h-9 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+            // The ring is the chosen pill's edge: the fill alone barely differs from the group.
             i === selected
-              ? 'bg-surface text-fg shadow-card dark:bg-surface-3'
+              ? 'bg-surface text-fg shadow-card ring-1 ring-line-strong dark:bg-surface-3'
               : 'text-fg-muted hover:text-fg',
           )}
         >
@@ -286,6 +287,17 @@ export function Range({
   valueLabel?: string;
   hint?: string;
 }) {
+  // Where the fill starts and ends, as fractions of the range (the .range styles draw it). A
+  // slider that runs through 0, such as −100 to 100, fills out from 0, so 0 shows as no fill.
+  const fraction = (v: number) =>
+    max > min ? Math.min(1, Math.max(0, (v - min) / (max - min))) : 0;
+  const origin = fraction(Math.min(max, Math.max(min, 0)));
+  const at = fraction(value);
+  const fill = {
+    '--from': String(Math.min(origin, at)),
+    '--to': String(Math.max(origin, at)),
+  } as CSSProperties;
+
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
@@ -306,7 +318,8 @@ export function Range({
         onChange={(e) => onChange(Number(e.target.value))}
         aria-describedby={hint ? hintId(id) : undefined}
         aria-valuetext={valueLabel}
-        className="h-11 w-full accent-primary"
+        className="range h-11 w-full"
+        style={fill}
       />
       {hint && (
         <p id={hintId(id)} className={hintClass}>
