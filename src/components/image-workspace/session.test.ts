@@ -4,7 +4,10 @@ import {
   claimName,
   formatBytes,
   neighbourId,
+  resultFiles,
   savedPercent,
+  settingsFor,
+  settingsProblem,
   summarize,
   type WorkspaceItem,
 } from './session';
@@ -23,6 +26,7 @@ function item(
     job,
     result: null,
     quiet: false,
+    custom: null,
     ...extra,
   };
 }
@@ -107,5 +111,50 @@ describe('neighbourId', () => {
     expect(neighbourId(items, 'a')).toBe('b');
     expect(neighbourId(items, 'c')).toBe('b');
     expect(neighbourId([items[0]!], 'a')).toBeNull();
+  });
+});
+
+describe('settingsFor', () => {
+  it('uses a file’s own settings, or the shared ones', () => {
+    const shared = { width: 800 };
+    expect(settingsFor(item('a', 1, { status: 'ready' }), shared)).toBe(shared);
+    const own = { width: 400 };
+    expect(settingsFor(item('b', 1, { status: 'ready' }, { custom: own }), shared)).toBe(own);
+  });
+});
+
+describe('settingsProblem', () => {
+  const validate = (s: { width: number }) => (s.width > 0 ? null : 'Enter a width.');
+  const ready = (id: string, custom: { width: number } | null = null) =>
+    item(id, 1, { status: 'ready' }, { custom });
+
+  it('checks the shared settings while any file uses them', () => {
+    expect(settingsProblem([ready('a')], { width: 0 }, validate)).toBe('Enter a width.');
+    expect(settingsProblem([], { width: 0 }, validate)).toBe('Enter a width.');
+    expect(settingsProblem([ready('a')], { width: 10 }, validate)).toBeNull();
+  });
+
+  it('checks each file’s own settings, naming the file', () => {
+    expect(settingsProblem([ready('a'), ready('b', { width: 0 })], { width: 10 }, validate)).toBe(
+      'b.jpg: Enter a width.',
+    );
+  });
+
+  it('ignores shared settings that no file uses', () => {
+    expect(settingsProblem([ready('a', { width: 5 })], { width: 0 }, validate)).toBeNull();
+  });
+});
+
+describe('resultFiles', () => {
+  it('turns finished results into files named as they download, and skips the rest', async () => {
+    const files = resultFiles([
+      item('a', 10, done(400), { result: { url: '', name: 'a-cropped.jpg', downloaded: false } }),
+      item('b', 10, { status: 'error', code: 'decode-failed' }),
+      item('c', 10, { status: 'ready' }),
+    ]);
+    expect(files.map((f) => [f.file.name, f.file.size, f.fromFolder])).toEqual([
+      ['a-cropped.jpg', 400, false],
+    ]);
+    expect(new Uint8Array(await files[0]!.file.arrayBuffer())).toHaveLength(400);
   });
 });

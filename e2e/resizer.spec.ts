@@ -118,3 +118,27 @@ test('crops to an exact social media size', async ({ page }) => {
   for (const bytes of Object.values(zip))
     expect(readImageInfo(bytes)).toMatchObject({ width: 1080, height: 1920 });
 });
+
+test('one image can have a width of its own', async ({ page }) => {
+  await page.goto('/tools/image-resizer/');
+  await chooseFiles(page, [fixturePath('photo-01.jpg'), fixturePath('photo-03.jpg')]);
+  await page.getByLabel('Width', { exact: true }).fill('800');
+  await page.getByRole('button', { name: /^Show photo-03\.jpg/ }).click();
+  await page.getByRole('button', { name: /^Customise this image/ }).click();
+  await page.getByLabel('Width', { exact: true }).fill('400');
+  await expect(page.getByText('These settings are only for')).toBeVisible();
+
+  // The other image still shows, and gets, the shared width.
+  await page.getByRole('button', { name: /^Show photo-01\.jpg/ }).click();
+  await expect(page.getByLabel('Width', { exact: true })).toHaveValue('800');
+  await expect(
+    page.getByText('These settings apply to 1 of 2 images; 1 has its own.'),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Resize 2 images' }).click();
+  await expect(page.getByRole('heading', { name: '2 images resized' })).toBeVisible();
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download all (ZIP)' }).click();
+  const zip = unzipSync(new Uint8Array(await readFile(await (await downloading).path())));
+  expect(Object.keys(zip).sort()).toEqual(['photo-01-800x600.jpg', 'photo-03-400x300.jpg']);
+});

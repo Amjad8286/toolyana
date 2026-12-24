@@ -1,11 +1,10 @@
 import { createSurface, drawStepped, releaseSurface } from './canvas';
 import { decodeBitmap, decodeImage } from './decode';
 import { ImageError, toErrorCode } from './errors';
-import { fitWithin, outputSize } from './geometry';
+import { fitWithin, previewOperations } from './geometry';
 import type { CanvasLimit } from './limits';
 import { makeThumbnail, runPipeline } from './pipeline';
 import type { WorkerRequest, WorkerResult } from './protocol';
-import type { Operation } from './types';
 
 /**
  * Does one request. Shared by the module worker and the main-thread fallback, so both run the
@@ -14,15 +13,6 @@ import type { Operation } from './types';
 
 /** A smaller copy of the file being previewed, reused while its settings change. */
 let previewCache: { key: string; bitmap: ImageBitmap } | null = null;
-
-/** The same operations, for a source and output `k` times smaller. */
-function scaleOperations(operations: readonly Operation[], k: number): Operation[] {
-  return operations.map((op) => ({
-    ...op,
-    width: Math.max(1, Math.round(op.width * k)),
-    height: Math.max(1, Math.round(op.height * k)),
-  }));
-}
 
 /** A copy of `full` shrunk to fit `box`, drawn in halving steps; closes `full` if it made one. */
 async function shrink(full: ImageBitmap, box: number, limit: CanvasLimit): Promise<ImageBitmap> {
@@ -46,10 +36,6 @@ async function shrink(full: ImageBitmap, box: number, limit: CanvasLimit): Promi
 async function preview(
   request: Extract<WorkerRequest, { type: 'preview' }>,
 ): Promise<WorkerResult> {
-  const finalSize = outputSize(request.size, request.operations);
-  const shown = fitWithin(finalSize, { width: request.box, height: request.box });
-  const k = shown.width / finalSize.width;
-
   let source = request.source;
   if (!source) {
     if (previewCache?.key !== request.key) {
@@ -70,7 +56,12 @@ async function preview(
     const result = await runPipeline({
       source,
       info: request.info,
-      operations: scaleOperations(request.operations, k),
+      operations: previewOperations(
+        request.size,
+        { width: source.width, height: source.height },
+        request.operations,
+        request.box,
+      ),
       output: request.output,
       limit: request.limit,
       thumbnailSize: 0,

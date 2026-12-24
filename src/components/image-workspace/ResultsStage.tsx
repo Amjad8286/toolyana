@@ -28,6 +28,7 @@ import type { JobDone } from '@/lib/image/types';
 import { kilobytes } from '@/lib/image/words';
 import { zipFiles } from '@/lib/image/zip';
 import { BeforeAfter } from './BeforeAfter';
+import { ContinueWith } from './ContinueWith';
 import { ViewToggle, gridClass } from './EditStage';
 import { ResultCard, dims } from './FileCard';
 import { formatBytes, savedPercent, summarize, type Summary, type WorkspaceItem } from './session';
@@ -478,6 +479,9 @@ export function ResultsStage<S>({
             <Alert tone={message.tone} className="py-2.5">
               {message.text}
             </Alert>
+          )}
+          {!summary.active && finished.length > 0 && (
+            <ContinueWith from={tool.id} count={finished.length} />
           )}
           <div
             className={cx(

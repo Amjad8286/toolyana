@@ -9,6 +9,7 @@ import type { ImageInfo, Notice, Operation, OutputSettings } from '@/lib/image/t
 import {
   claimName,
   neighbourId,
+  resultFiles,
   summarize,
   type Incoming,
   type LoadState,
@@ -40,6 +41,10 @@ export interface ReadyItem {
   info: ImageInfo;
   width: number;
   height: number;
+  /** The file itself, for an <img>; null when the browser can't show it (HEIC, mostly). */
+  fileUrl: string | null;
+  /** Its own settings, or null for the shared ones. */
+  custom: object | null;
 }
 
 export interface BuiltJob {
@@ -200,6 +205,7 @@ export function addFiles(tool: string, defaults: unknown, incoming: readonly Inc
     job: { status: 'ready' },
     result: null,
     quiet: fromFolder,
+    custom: null,
   }));
   update(tool, (s) => ({
     ...s,
@@ -294,6 +300,54 @@ export function dismissSkipped(tool: string) {
   update(tool, (s) => ({ ...s, skipped: 0 }));
 }
 
+/** Gives one file settings of its own ("Custom"), or changes them. */
+export function setItemSettings(tool: string, id: string, settings: object) {
+  updateItem(tool, id, (i) => ({ ...i, custom: settings }));
+}
+
+/** Puts one file back on the shared settings. */
+export function resetItemSettings(tool: string, id: string) {
+  updateItem(tool, id, (i) => (i.custom ? { ...i, custom: null } : i));
+}
+
+/** One file's own settings become the shared ones, and no file keeps settings of its own. */
+export function shareItemSettings(tool: string, id: string) {
+  const settings = findItem(tool, id)?.custom;
+  if (!settings) return;
+  update(tool, (s) => ({
+    ...s,
+    settings,
+    items: s.items.map((i) => (i.custom ? { ...i, custom: null } : i)),
+  }));
+}
+
+/**
+ * "Continue with": the finished results of `from` become the files of `to`, in place of any it
+ * had, named as they would download. They count as handed on, so closing the tab doesn't warn
+ * about them. A tool that had no session gets one without settings, so its page uses its own
+ * defaults. Returns how many were sent.
+ */
+export function sendResults(from: string, to: string): number {
+  const source = sessions.get(from);
+  const incoming = source ? resultFiles(source.items) : [];
+  if (!source || incoming.length === 0) return 0;
+  markDownloaded(
+    from,
+    source.items.filter((i) => i.job.status === 'done').map((i) => i.id),
+  );
+  const target = sessions.get(to);
+  if (target) {
+    if (target.undo) finishUndo(to);
+    for (const item of target.items) {
+      getEngine().cancel(item.id);
+      revoke(item);
+    }
+    update(to, (s) => ({ ...s, items: [], selectedId: null, checked: [], skipped: 0 }));
+  }
+  addFiles(to, undefined, incoming);
+  return incoming.length;
+}
+
 /** The file as a tool sees it, once it has been read; null before that or if it can't be. */
 export function readyItem(item: WorkspaceItem | undefined): ReadyItem | null {
   if (!item || item.load.status !== 'ready' || !item.info) return null;
@@ -303,6 +357,8 @@ export function readyItem(item: WorkspaceItem | undefined): ReadyItem | null {
     info: item.info,
     width: item.load.width,
     height: item.load.height,
+    fileUrl: item.load.fileUrl,
+    custom: item.custom,
   };
 }
 

@@ -1,16 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
   aspectTarget,
+  cropRect,
   dimensionsTarget,
   downscaleSteps,
   fitWithin,
   isIdentityPlan,
+  isIdentityStep,
+  isRightAngle,
+  largestCrop,
   outputSize,
   percentTarget,
   planResize,
+  previewOperations,
+  rotatedSize,
+  scaleOperations,
   toPixels,
 } from './geometry';
 import { ASPECT_RATIOS, DEVICE_WIDTHS, SOCIAL_PRESETS } from './presets';
+import type { CornerFill, Operation, Rect, RotateOperation, Size } from './types';
 
 const photo = { width: 4000, height: 3000 };
 
@@ -215,5 +223,215 @@ describe('outputSize', () => {
     });
     expect(outputSize(photo, [])).toEqual(photo);
     expect(outputSize(photo, [op(1080, 1080), op(540, 540)])).toEqual({ width: 540, height: 540 });
+  });
+
+  it('follows crops and rotations', () => {
+    const half = { kind: 'crop' as const, x: 0.25, y: 0, width: 0.5, height: 1 };
+    expect(outputSize(photo, [half])).toEqual({ width: 2000, height: 3000 });
+    expect(outputSize(photo, [half, turn(90)])).toEqual({ width: 3000, height: 2000 });
+    expect(outputSize(photo, [turn(180, 'color', true)])).toEqual(photo);
+  });
+});
+
+const turn = (
+  degrees: number,
+  corners: CornerFill = 'color',
+  flipX = false,
+  flipY = false,
+): RotateOperation => ({ kind: 'rotate', degrees, flipX, flipY, corners, cornerColor: '#ffffff' });
+
+describe('cropRect', () => {
+  it('turns fractions into whole pixels, exactly for values typed in pixels', () => {
+    const size = { width: 4032, height: 3024 };
+    const crop = { x: 1000 / 4032, y: 517 / 3024, width: 2001 / 4032, height: 1499 / 3024 };
+    expect(cropRect(size, crop)).toEqual({ x: 1000, y: 517, width: 2001, height: 1499 });
+  });
+
+  it('keeps the crop inside the image and at least one pixel', () => {
+    const size = { width: 100, height: 100 };
+    expect(cropRect(size, { x: 0.95, y: -0.1, width: 0.2, height: 2 })).toEqual({
+      x: 95,
+      y: 0,
+      width: 5,
+      height: 100,
+    });
+    expect(cropRect(size, { x: 1, y: 0.5, width: 0, height: 0.001 })).toEqual({
+      x: 99,
+      y: 50,
+      width: 1,
+      height: 1,
+    });
+  });
+});
+
+describe('largestCrop', () => {
+  it('is the whole image without a ratio', () => {
+    expect(largestCrop(photo, null)).toEqual({ x: 0, y: 0, width: 4000, height: 3000 });
+  });
+
+  it('is the largest centred area of the ratio', () => {
+    expect(largestCrop(photo, 1)).toEqual({ x: 500, y: 0, width: 3000, height: 3000 });
+    expect(largestCrop(photo, 9 / 16)).toEqual({ x: 1156, y: 0, width: 1688, height: 3000 });
+    expect(largestCrop({ width: 1000, height: 1000 }, 16 / 9)).toEqual({
+      x: 0,
+      y: 219,
+      width: 1000,
+      height: 563,
+    });
+  });
+});
+
+describe('isRightAngle', () => {
+  it('is true for whole quarter turns, either way', () => {
+    for (const d of [0, 90, -90, 180, 270, -270, 360, 450]) expect(isRightAngle(d)).toBe(true);
+    for (const d of [0.5, 45, -30, 89.5]) expect(isRightAngle(d)).toBe(false);
+  });
+});
+
+/** Whether `rect`, centred on the turned image's bounding box, lies inside the turned image. */
+function insideTurned(size: Size, degrees: number, rect: Size): boolean {
+  const a = (degrees * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(a), Math.sin(a)];
+  return [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].every(([sx, sy]) => {
+    // A corner of the result, in the turned image's own (unturned) coordinates.
+    const x = (sx! * rect.width) / 2;
+    const y = (sy! * rect.height) / 2;
+    const u = x * cos + y * sin;
+    const v = -x * sin + y * cos;
+    return Math.abs(u) <= size.width / 2 && Math.abs(v) <= size.height / 2;
+  });
+}
+
+describe('rotatedSize', () => {
+  it('swaps the sides for quarter turns, exactly', () => {
+    for (const d of [90, -90, 270, 450])
+      expect(rotatedSize(photo, d, 'crop')).toEqual({ width: 3000, height: 4000 });
+    for (const d of [0, 180, -180, 360])
+      expect(rotatedSize(photo, d, 'color')).toEqual({ width: 4000, height: 3000 });
+  });
+
+  it('holds the whole turned image when the corners are kept', () => {
+    expect(rotatedSize({ width: 100, height: 100 }, 45, 'color')).toEqual({
+      width: 141,
+      height: 141,
+    });
+    expect(rotatedSize({ width: 400, height: 300 }, -30, 'transparent')).toEqual({
+      width: 496,
+      height: 460,
+    });
+  });
+
+  it('is the largest rectangle inside the turned image when the corners are cut off', () => {
+    expect(rotatedSize({ width: 100, height: 100 }, 45, 'crop')).toEqual({
+      width: 68,
+      height: 68,
+    });
+    for (const [size, degrees] of [
+      [photo, 2],
+      [photo, -2],
+      [{ width: 400, height: 300 }, 30],
+      [{ width: 300, height: 1200 }, 12.5],
+      [{ width: 1200, height: 300 }, -44.5],
+    ] as const) {
+      const cut = rotatedSize(size, degrees, 'crop');
+      expect(insideTurned(size, degrees, cut), `${degrees}°`).toBe(true);
+      // Nearly as large as it can be: 4 px more each way no longer fits.
+      expect(insideTurned(size, degrees, { width: cut.width + 4, height: cut.height + 4 })).toBe(
+        false,
+      );
+    }
+  });
+
+  it('never goes below one pixel', () => {
+    expect(rotatedSize({ width: 2, height: 2 }, 45, 'crop')).toEqual({ width: 1, height: 1 });
+  });
+});
+
+describe('isIdentityStep', () => {
+  it('knows the steps that change nothing', () => {
+    const whole: Rect = { x: 0, y: 0, width: 1, height: 1 };
+    expect(isIdentityStep(photo, { kind: 'crop', ...whole })).toBe(true);
+    expect(isIdentityStep(photo, turn(0))).toBe(true);
+    expect(isIdentityStep(photo, turn(360))).toBe(true);
+    expect(
+      isIdentityStep(photo, {
+        kind: 'resize',
+        width: 4000,
+        height: 3000,
+        fit: 'stretch',
+        barColor: '#fff',
+      }),
+    ).toBe(true);
+  });
+
+  it('knows the ones that do', () => {
+    expect(isIdentityStep(photo, { kind: 'crop', x: 0, y: 0, width: 0.5, height: 1 })).toBe(false);
+    expect(isIdentityStep(photo, turn(0, 'color', true))).toBe(false);
+    expect(isIdentityStep(photo, turn(0, 'color', false, true))).toBe(false);
+    expect(isIdentityStep(photo, turn(90))).toBe(false);
+    expect(isIdentityStep(photo, turn(0.5))).toBe(false);
+  });
+});
+
+describe('scaleOperations', () => {
+  it('scales only resize steps: crops are fractions and rotations have no sizes', () => {
+    const ops: Operation[] = [
+      { kind: 'crop', x: 0.1, y: 0.2, width: 0.5, height: 0.5 },
+      { kind: 'resize', width: 1000, height: 800, fit: 'crop', barColor: '#fff' },
+      turn(30, 'crop', true),
+    ];
+    expect(scaleOperations(ops, 0.25)).toEqual([
+      ops[0],
+      { ...ops[1], width: 250, height: 200 },
+      ops[2],
+    ]);
+  });
+
+  it('keeps every side at least one pixel', () => {
+    const op: Operation = { kind: 'resize', width: 3, height: 1, fit: 'stretch', barColor: '#fff' };
+    expect(scaleOperations([op], 0.1)).toEqual([{ ...op, width: 1, height: 1 }]);
+  });
+});
+
+describe('previewOperations', () => {
+  const copy = { width: 2400, height: 1800 };
+
+  it('scales resize steps to the preview, as before', () => {
+    const resize: Operation = {
+      kind: 'resize',
+      width: 1080,
+      height: 1080,
+      fit: 'crop',
+      barColor: '#fff',
+    };
+    expect(previewOperations(photo, copy, [resize], 1200)).toEqual([resize]);
+    expect(
+      previewOperations(photo, copy, [{ ...resize, width: 3000, height: 3000 }], 1200),
+    ).toEqual([{ ...resize, width: 1200, height: 1200 }]);
+  });
+
+  it('brings crops and rotations down to the preview size, never drawing more than it shows', () => {
+    const half: Operation = { kind: 'crop', x: 0, y: 0, width: 0.5, height: 1 };
+    expect(previewOperations(photo, copy, [half], 1200)).toEqual([
+      half,
+      { kind: 'resize', width: 800, height: 1200, fit: 'stretch', barColor: '#ffffff' },
+    ]);
+    expect(previewOperations(photo, copy, [turn(45)], 1200).at(-1)).toEqual({
+      kind: 'resize',
+      width: 1200,
+      height: 1200,
+      fit: 'stretch',
+      barColor: '#ffffff',
+    });
+  });
+
+  it('adds nothing when the result is already small enough', () => {
+    const small = { width: 800, height: 600 };
+    expect(previewOperations(small, small, [turn(90)], 1200)).toEqual([turn(90)]);
   });
 });

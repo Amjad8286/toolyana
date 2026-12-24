@@ -222,7 +222,7 @@ export function Segmented<T extends string>({
               [next]?.focus();
           }}
           className={cx(
-            'min-h-9 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none pointer-coarse:min-h-11',
+            'min-h-9 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11',
             i === selected
               ? 'bg-surface text-fg shadow-card dark:bg-surface-3'
               : 'text-fg-muted hover:text-fg',

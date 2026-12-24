@@ -1,4 +1,4 @@
-import type { FitMethod, Operation, Rect, Size } from './types';
+import type { CornerFill, FitMethod, Operation, Rect, Size } from './types';
 
 export type Unit = 'px' | 'cm' | 'mm' | 'in';
 
@@ -107,9 +107,149 @@ export function planResize(
   };
 }
 
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/** A crop given in fractions, in whole pixels of `size`: inside the image and at least 1 × 1. */
+export function cropRect(size: Size, crop: Rect): Rect {
+  const x = clamp(Math.round(crop.x * size.width), 0, size.width - 1);
+  const y = clamp(Math.round(crop.y * size.height), 0, size.height - 1);
+  return {
+    x,
+    y,
+    width: clamp(Math.round(crop.width * size.width), 1, size.width - x),
+    height: clamp(Math.round(crop.height * size.height), 1, size.height - y),
+  };
+}
+
+/** The largest centred area of `ratio` (width ÷ height) inside the image; all of it for none. */
+export function largestCrop(size: Size, ratio: number | null): Rect {
+  if (!ratio) return { x: 0, y: 0, width: size.width, height: size.height };
+  const inner = aspectTarget(size, ratio, 'crop');
+  return {
+    x: Math.round((size.width - inner.width) / 2),
+    y: Math.round((size.height - inner.height) / 2),
+    ...inner,
+  };
+}
+
+/** An angle as a clockwise turn in [0, 360). */
+const turnOf = (degrees: number) => ((degrees % 360) + 360) % 360;
+
+/** True for whole quarter turns, which only swap or keep the sides. */
+export function isRightAngle(degrees: number): boolean {
+  return turnOf(degrees) % 90 === 0;
+}
+
+/**
+ * The largest axis-aligned rectangle inside a `w` × `h` rectangle turned by an angle with these
+ * |sin| and |cos|.
+ */
+function largestInside(w: number, h: number, sin: number, cos: number): Size {
+  const wide = w >= h;
+  const long = wide ? w : h;
+  const short = wide ? h : w;
+  if (short <= 2 * sin * cos * long || Math.abs(sin - cos) < 1e-10) {
+    // Two corners touch the long sides; the other two lie on the line halfway between them.
+    const half = short / 2;
+    return wide
+      ? { width: half / sin, height: half / cos }
+      : { width: half / cos, height: half / sin };
+  }
+  // It touches all four sides.
+  const cos2 = cos * cos - sin * sin;
+  return { width: (w * cos - h * sin) / cos2, height: (h * cos - w * sin) / cos2 };
+}
+
+/**
+ * The size a rotation makes. Quarter turns swap or keep the sides exactly. Other angles give the
+ * turned image's bounding box, or, with the corners cut off, the largest rectangle inside it,
+ * 1 px in from each side so that no pixel is only partly covered.
+ */
+export function rotatedSize(size: Size, degrees: number, corners: CornerFill): Size {
+  const turn = turnOf(degrees);
+  if (turn % 90 === 0) {
+    return turn % 180 === 0
+      ? { width: size.width, height: size.height }
+      : { width: size.height, height: size.width };
+  }
+  const a = (turn * Math.PI) / 180;
+  const sin = Math.abs(Math.sin(a));
+  const cos = Math.abs(Math.cos(a));
+  const { width: w, height: h } = size;
+  if (corners !== 'crop') return roundSize(w * cos + h * sin, w * sin + h * cos);
+  const inside = largestInside(w, h, sin, cos);
+  const side = (v: number) => Math.max(1, Math.floor(v + 1e-6) - 2);
+  return { width: side(inside.width), height: side(inside.height) };
+}
+
+/** The size one step makes from `size`. */
+export function stepSize(size: Size, op: Operation): Size {
+  switch (op.kind) {
+    case 'resize':
+      return planResize(size, op).canvas;
+    case 'crop': {
+      const rect = cropRect(size, op);
+      return { width: rect.width, height: rect.height };
+    }
+    case 'rotate':
+      return rotatedSize(size, op.degrees, op.corners);
+  }
+}
+
 /** The size a list of operations makes from `size`. */
 export function outputSize(size: Size, operations: readonly Operation[]): Size {
-  return operations.reduce<Size>((s, op) => planResize(s, op).canvas, size);
+  return operations.reduce<Size>(stepSize, size);
+}
+
+/**
+ * The same steps for an image and result `k` times the size, as previews draw them. Only resize
+ * steps have sizes to scale: crops are fractions, and rotations have none.
+ */
+export function scaleOperations(operations: readonly Operation[], k: number): Operation[] {
+  return operations.map((op) =>
+    op.kind === 'resize'
+      ? {
+          ...op,
+          width: Math.max(1, Math.round(op.width * k)),
+          height: Math.max(1, Math.round(op.height * k)),
+        }
+      : op,
+  );
+}
+
+/**
+ * The steps that draw a preview of a `size` image from a smaller `copy` of it, at most `box` on
+ * its longest side. Resize steps are scaled to the preview, and a last step brings crops and
+ * rotations (which follow the copy's size) down to it, so a preview never draws more than it shows.
+ */
+export function previewOperations(
+  size: Size,
+  copy: Size,
+  operations: readonly Operation[],
+  box: number,
+): Operation[] {
+  const final = outputSize(size, operations);
+  const shown = fitWithin(final, { width: box, height: box });
+  const steps = scaleOperations(operations, shown.width / final.width);
+  const drawn = outputSize(copy, steps);
+  if (drawn.width > shown.width || drawn.height > shown.height) {
+    steps.push({ kind: 'resize', ...shown, fit: 'stretch', barColor: '#ffffff' });
+  }
+  return steps;
+}
+
+/** True when a step would leave the image as it is. */
+export function isIdentityStep(size: Size, op: Operation): boolean {
+  switch (op.kind) {
+    case 'resize':
+      return isIdentityPlan(size, planResize(size, op));
+    case 'crop': {
+      const r = cropRect(size, op);
+      return r.x === 0 && r.y === 0 && r.width === size.width && r.height === size.height;
+    }
+    case 'rotate':
+      return turnOf(op.degrees) === 0 && !op.flipX && !op.flipY;
+  }
 }
 
 /** True when a plan would draw the whole image at its own size: nothing to do. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ICONS } from '@/components/icons/registry';
+import { CONTINUE_TOOLS } from '@/components/image-workspace/continue-tools';
 import { categories } from './categories';
 import { isNew, liveCategories, popularTools, toolIndex, tools } from './tools';
 
@@ -36,7 +37,7 @@ describe('tool registry', () => {
   it('lists only categories that have tools, with counts', () => {
     expect(liveCategories().map((c) => [c.slug, c.count])).toEqual([
       ['finance', 2],
-      ['image', 5],
+      ['image', 7],
     ]);
   });
 
@@ -49,6 +50,14 @@ describe('tool registry', () => {
       'heic-to-jpg',
       'webp-to-jpg',
     ]);
+  });
+
+  it('sends "Continue with" results only to image tools that exist', () => {
+    for (const target of CONTINUE_TOOLS) {
+      const tool = tools.find((t) => t.slug === target.id);
+      expect(tool?.category, target.id).toBe('image');
+      expect(target.icon).toBe(tool?.icon);
+    }
   });
 
   it('marks tools as new for 30 days after launch', () => {

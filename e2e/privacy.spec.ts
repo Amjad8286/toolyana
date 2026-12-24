@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { fixturePath } from './fixtures';
-import { chooseFiles, download } from './helpers';
+import { chooseFiles, download, watchRequests } from './helpers';
 
 /**
  * The hard rule: image bytes, file names and details never leave the browser. Every request
@@ -12,21 +12,6 @@ import { chooseFiles, download } from './helpers';
 const FILES = ['photo-01.jpg', 'photo.webp', 'transparent.png', 'animated.gif', 'तस्वीर.jpg'];
 const stemOf = (file: string) => file.replace(/\.\w+$/, '');
 const stems = FILES.map(stemOf);
-
-/** Records every request that goes elsewhere, sends a body, or mentions a file's name. */
-function watchRequests(context: BrowserContext, origin: string, names: readonly string[]) {
-  const problems: string[] = [];
-  context.on('request', (request) => {
-    const url = request.url();
-    if (/^(blob|data):/.test(url)) return;
-    if (new URL(url).origin !== origin) problems.push(`another origin: ${url}`);
-    if (!['GET', 'HEAD'].includes(request.method())) problems.push(`${request.method()}: ${url}`);
-    if (request.postDataBuffer()) problems.push(`a request body: ${url}`);
-    const plain = decodeURIComponent(url);
-    for (const name of names) if (plain.includes(name)) problems.push(`a file name: ${url}`);
-  });
-  return problems;
-}
 
 async function resizeAndZip(page: Page): Promise<string[]> {
   await chooseFiles(
@@ -56,6 +41,39 @@ test('no request carries image data or a file name, and it works offline', async
   await context.setOffline(true);
   await page.getByRole('button', { name: 'Start over' }).click();
   expect(await resizeAndZip(page)).toHaveLength(5);
+
+  expect(problems).toEqual([]);
+});
+
+test('the cropper and the rotator send nothing, and work offline after Continue with', async ({
+  page,
+  context,
+  baseURL,
+  browserName,
+}) => {
+  const problems = watchRequests(context, new URL(baseURL!).origin, stems);
+  await oneWorkerInWebKit(page, browserName);
+  await page.goto('/tools/image-cropper/');
+  await chooseFiles(
+    page,
+    FILES.map((f) => fixturePath(f)),
+  );
+  await page.getByRole('radio', { name: '1:1' }).click();
+  await page.getByRole('button', { name: 'Crop 5 images' }).click();
+  await expect(page.getByRole('heading', { name: '5 images cropped' })).toBeVisible();
+  expect(Object.keys(unzipSync((await download(page, 'Download all (ZIP)')).bytes))).toHaveLength(
+    5,
+  );
+
+  await page.getByRole('link', { name: 'Rotate these 5 images' }).click();
+  const rotate = page.getByRole('button', { name: 'Rotate 5 images' });
+  await expect(rotate).toBeEnabled();
+  await context.setOffline(true);
+  await rotate.click();
+  await expect(page.getByRole('heading', { name: '5 images rotated' })).toBeVisible();
+  expect(Object.keys(unzipSync((await download(page, 'Download all (ZIP)')).bytes))).toHaveLength(
+    5,
+  );
 
   expect(problems).toEqual([]);
 });

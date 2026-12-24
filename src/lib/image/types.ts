@@ -36,8 +36,34 @@ export interface ResizeOperation {
   barColor: string;
 }
 
-/** One step of a job. Phase 1 has resize; crop, rotate, adjust and watermark join it later. */
-export type Operation = ResizeOperation;
+/**
+ * Keeps part of the image. Fractions (0–1) of the image the step gets, so a preview or a
+ * rasterised SVG keeps the same part; the pipeline rounds them to whole pixels.
+ */
+export interface CropOperation {
+  kind: 'crop';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** What a free angle does with the corners it leaves: fills them, leaves them clear, or cuts them off. */
+export type CornerFill = 'color' | 'transparent' | 'crop';
+
+/** Turns the image clockwise by `degrees`, then mirrors it as seen. */
+export interface RotateOperation {
+  kind: 'rotate';
+  degrees: number;
+  flipX: boolean;
+  flipY: boolean;
+  corners: CornerFill;
+  /** CSS hex colour for `color` corners. */
+  cornerColor: string;
+}
+
+/** One step of a job. Adjust and watermark join these later. */
+export type Operation = ResizeOperation | CropOperation | RotateOperation;
 
 export interface OutputSettings {
   format: FormatChoice;

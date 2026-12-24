@@ -11,17 +11,28 @@ import {
 } from './canvas';
 import { encodeCanvas } from './encode';
 import { FORMATS, keepOriginal, resolveOutputFormat, samePicture } from './formats';
-import { fitWithin, isIdentityPlan, planResize, roundSize } from './geometry';
+import {
+  cropRect,
+  fitWithin,
+  isIdentityStep,
+  isRightAngle,
+  planResize,
+  rotatedSize,
+  roundSize,
+} from './geometry';
 import { ICO_MAX } from './ico';
 import type { CanvasLimit } from './limits';
 import { QUALITY_TRIES, SCALE_TRIES, searchTargetSize } from './target';
 import type {
+  CropOperation,
   ImageInfo,
   JobDone,
   Notice,
   Operation,
   OutputFormat,
   OutputSettings,
+  ResizeOperation,
+  RotateOperation,
   Size,
 } from './types';
 
@@ -53,10 +64,8 @@ interface Current {
   surface: Surface | null;
 }
 
-/** Draws one operation onto a new canvas; null when it would change nothing. */
-function applyOperation(current: Current, op: Operation, limit: CanvasLimit): Current | null {
+function resize(current: Current, op: ResizeOperation, limit: CanvasLimit): Current {
   const plan = planResize(current.size, op);
-  if (isIdentityPlan(current.size, plan)) return null;
   const out = newSurface(plan.canvas, limit);
   if (plan.background === 'color') {
     out.ctx.fillStyle = op.barColor;
@@ -67,6 +76,65 @@ function applyOperation(current: Current, op: Operation, limit: CanvasLimit): Cu
   drawStepped(out.ctx, current.image, plan.source, plan.dest, limit.maxArea);
   return { image: out.canvas, size: plan.canvas, surface: out };
 }
+
+/** Copies the kept part pixel for pixel. */
+function crop(current: Current, op: CropOperation, limit: CanvasLimit): Current {
+  const { x, y, width, height } = cropRect(current.size, op);
+  const out = newSurface({ width, height }, limit);
+  out.ctx.drawImage(current.image, x, y, width, height, 0, 0, width, height);
+  return { image: out.canvas, size: { width, height }, surface: out };
+}
+
+/** cos and sin of a quarter turn, exactly: Math.cos(π / 2) is not quite 0. */
+const QUARTERS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+];
+
+/** Turns about the centre, then mirrors as seen. */
+function rotate(current: Current, op: RotateOperation, limit: CanvasLimit): Current {
+  const size = rotatedSize(current.size, op.degrees, op.corners);
+  const out = newSurface(size, limit);
+  const { ctx } = out;
+  const right = isRightAngle(op.degrees);
+  const turn = (((op.degrees % 360) + 360) % 360) * (Math.PI / 180);
+  const [cos, sin] = right
+    ? QUARTERS[Math.round(turn / (Math.PI / 2)) % 4]!
+    : [Math.cos(turn), Math.sin(turn)];
+  if (!right && op.corners === 'color') {
+    ctx.fillStyle = op.cornerColor;
+    ctx.fillRect(0, 0, size.width, size.height);
+  }
+  const fx = op.flipX ? -1 : 1;
+  const fy = op.flipY ? -1 : 1;
+  // Quarter turns and flips move whole pixels, which smoothing would only blur.
+  ctx.imageSmoothingEnabled = !right;
+  ctx.setTransform(fx * cos, fy * sin, -fx * sin, fy * cos, size.width / 2, size.height / 2);
+  ctx.drawImage(current.image, -current.size.width / 2, -current.size.height / 2);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  return { image: out.canvas, size, surface: out };
+}
+
+/** Draws one operation onto a new canvas; null when it would change nothing. */
+function applyOperation(current: Current, op: Operation, limit: CanvasLimit): Current | null {
+  if (isIdentityStep(current.size, op)) return null;
+  switch (op.kind) {
+    case 'resize':
+      return resize(current, op, limit);
+    case 'crop':
+      return crop(current, op, limit);
+    case 'rotate':
+      return rotate(current, op, limit);
+  }
+}
+
+/** Steps that can make an opaque image partly transparent. */
+const addsTransparency = (op: Operation) =>
+  (op.kind === 'resize' && op.fit === 'transparent-bars') ||
+  (op.kind === 'rotate' && op.corners === 'transparent' && !isRightAngle(op.degrees));
 
 /**
  * Decoded image in, encoded file out: applies the operations in order, picks the output format,
@@ -104,11 +172,9 @@ export async function runPipeline(
       current = { image: copy.canvas, size: current.size, surface: copy };
     }
 
-    const transparentBars = operations.some(
-      (op) => op.kind === 'resize' && op.fit === 'transparent-bars',
-    );
     const alpha =
-      (MAY_HAVE_ALPHA.has(info.format) || transparentBars) && hasTransparency(current.surface!);
+      (MAY_HAVE_ALPHA.has(info.format) || operations.some(addsTransparency)) &&
+      hasTransparency(current.surface!);
     const resolved = resolveOutputFormat(output.format, info.format, alpha, output.keepFormats);
     let format: OutputFormat = resolved.format;
     if (resolved.fallback) notices.push({ code: 'format-fallback', from: info.format, format });

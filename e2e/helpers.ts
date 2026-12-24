@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
+import { readImageInfo } from '../src/lib/image/sniff';
 
 /**
  * Waits until React has hydrated the workspace and run its effects, so its click handlers and
@@ -68,4 +69,25 @@ export async function download(page: Page, button: string) {
     name: file.suggestedFilename(),
     bytes: new Uint8Array(await readFile(await file.path())),
   };
+}
+
+/** Records every request that goes elsewhere, sends a body, or mentions a file's name. */
+export function watchRequests(context: BrowserContext, origin: string, names: readonly string[]) {
+  const problems: string[] = [];
+  context.on('request', (request) => {
+    const url = request.url();
+    if (/^(blob|data):/.test(url)) return;
+    if (new URL(url).origin !== origin) problems.push(`another origin: ${url}`);
+    if (!['GET', 'HEAD'].includes(request.method())) problems.push(`${request.method()}: ${url}`);
+    if (request.postDataBuffer()) problems.push(`a request body: ${url}`);
+    const plain = decodeURIComponent(url);
+    for (const name of names) if (plain.includes(name)) problems.push(`a file name: ${url}`);
+  });
+  return problems;
+}
+
+/** The size stored in an image file's header. */
+export function sizeOf(bytes: Uint8Array) {
+  const info = readImageInfo(bytes);
+  return { width: info?.width, height: info?.height };
 }

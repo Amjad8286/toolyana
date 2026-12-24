@@ -12,6 +12,17 @@ export interface OptionsProps<S> {
   selected: Size | null;
 }
 
+/** What a tool's editor of the selected image gets (the cropper's crop area). */
+export interface EditorProps<S> {
+  item: ReadyItem;
+  /** The settings this image uses: its own, or the shared ones. */
+  settings: S;
+  /** Changes this image only: it gets settings of its own if it had none. */
+  onChange: (settings: S) => void;
+  /** Makes this image's settings everyone's; null while it has none of its own or is alone. */
+  onShare: (() => void) | null;
+}
+
 /** Everything the shared workspace needs to know about one image tool. */
 export interface ToolDefinition<S> {
   /** Names the tool's session, so its files stay while the visitor moves between pages. */
@@ -30,4 +41,6 @@ export interface ToolDefinition<S> {
   buildJob: (item: ReadyItem, settings: S) => BuiltJob;
   /** The tool's options panel. A module-level component, never one made during render. */
   Options: ComponentType<OptionsProps<S>>;
+  /** Shown in place of the preview, to edit the selected image directly. Load it lazily. */
+  Editor?: ComponentType<EditorProps<S>>;
 }

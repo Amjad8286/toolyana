@@ -8,15 +8,19 @@ import type { InputFormat } from '@/lib/image/types';
 import { FileInput } from './DropZone';
 import { EditCard } from './FileCard';
 import { PreviewPane } from './PreviewPane';
-import { formatBytes, summarize, type Incoming } from './session';
+import { ScopeBar } from './ScopeBar';
+import { formatBytes, settingsFor, settingsProblem, summarize, type Incoming } from './session';
 import {
   clearAll,
   dismissSkipped,
   readyItem,
   removeItem,
+  resetItemSettings,
   select,
+  setItemSettings,
   setSettings,
   setView,
+  shareItemSettings,
   type BuiltJob,
   type ReadyItem,
   type Session,
@@ -56,7 +60,7 @@ export function ViewToggle({ tool, view }: { tool: string; view: ViewMode }) {
           aria-pressed={view === o.value}
           onClick={() => setView(tool, o.value)}
           className={cx(
-            'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none pointer-coarse:min-h-11 [&_svg]:size-4',
+            'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:min-w-11 [&_svg]:size-4',
             view === o.value
               ? 'bg-surface text-fg shadow-card dark:bg-surface-3'
               : 'text-fg-muted hover:text-fg',
@@ -97,6 +101,7 @@ function MainAction({
 export function EditStage<S>({
   tool,
   session,
+  settings,
   dragging,
   onFiles,
   onRun,
@@ -104,13 +109,14 @@ export function EditStage<S>({
 }: {
   tool: ToolDefinition<S>;
   session: Session;
+  /** The shared settings. */
+  settings: S;
   dragging: boolean;
   onFiles: (incoming: Incoming[]) => void;
   onRun: () => void;
   /** False on the page's first render, so a restored session doesn't pull focus. */
   canFocus: () => boolean;
 }) {
-  const settings = session.settings as S;
   const input = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
@@ -131,8 +137,16 @@ export function EditStage<S>({
   const inputs = [
     ...new Set(items.flatMap((i) => (i.load.status === 'ready' && i.info ? [i.info.format] : []))),
   ] as InputFormat[];
-  const invalid = tool.validate(settings);
-  const job = tryBuild(tool, selected, settings);
+  // The panel, the preview and the editor show what the selected image will get.
+  const own = selected?.custom ?? null;
+  const shown = selectedItem ? settingsFor(selectedItem, settings) : settings;
+  const customCount = items.filter((i) => i.custom).length;
+  const invalid = settingsProblem(items, settings, tool.validate);
+  const job = tryBuild(tool, selected, shown);
+  const change = (next: S) =>
+    own && selected
+      ? setItemSettings(tool.id, selected.id, next as object)
+      : setSettings(tool.id, next);
 
   const reason = invalid
     ? invalid
@@ -144,10 +158,18 @@ export function EditStage<S>({
   const label = tool.actionLabel(summary.readable || summary.total, settings);
   const disabled = reason !== null;
 
-  const Options = tool.Options;
+  const { Options, Editor } = tool;
 
   return (
-    <div className="grid grid-cols-1 gap-6 pb-8 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+    <div
+      className={cx(
+        'grid grid-cols-1 gap-6 pb-8',
+        // An editor needs room to work in.
+        Editor
+          ? 'lg:grid-cols-[minmax(0,1fr)_26rem] xl:grid-cols-[minmax(0,1fr)_30rem]'
+          : 'lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]',
+      )}
+    >
       <section aria-labelledby={headingId} className="min-w-0">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
@@ -215,13 +237,38 @@ export function EditStage<S>({
       <aside aria-label="Options" className="min-w-0 lg:sticky lg:top-24 lg:self-start">
         <div className="rounded-card border border-line bg-surface shadow-card lg:flex lg:max-h-[calc(100dvh-7rem)] lg:flex-col">
           <div className="space-y-5 p-5 lg:overflow-y-auto">
-            <PreviewPane item={selected} job={job} />
+            {/* A preview shows what the options below make. An editor works on one image, so the
+                options for all of them come first, and the editor's own controls after it. */}
+            {!(Editor && selected) && <PreviewPane item={selected} job={job} />}
+            {selected && (own || summary.readable > 1) && (
+              <ScopeBar
+                name={selected.file.name}
+                custom={own !== null}
+                readable={summary.readable}
+                customCount={customCount}
+                onCustomise={() => setItemSettings(tool.id, selected.id, shown as object)}
+                onReset={() => resetItemSettings(tool.id, selected.id)}
+              />
+            )}
             <Options
-              settings={settings}
-              onChange={(next) => setSettings(tool.id, next)}
+              // Controls that keep state of their own start again when the scope changes.
+              key={own && selected ? selected.id : 'shared'}
+              settings={shown}
+              onChange={change}
               inputs={inputs}
               selected={selected && { width: selected.width, height: selected.height }}
             />
+            {Editor && selected && (
+              <Editor
+                key={selected.id}
+                item={selected}
+                settings={shown}
+                onChange={(next) => setItemSettings(tool.id, selected.id, next as object)}
+                onShare={
+                  own && summary.readable > 1 ? () => shareItemSettings(tool.id, selected.id) : null
+                }
+              />
+            )}
           </div>
           <div className="hidden space-y-2 border-t border-line p-5 lg:block">
             {reason && (

@@ -2,7 +2,9 @@ import eighthPayCommission from '@/tools/eighth-pay-commission/meta';
 import heicToJpg from '@/tools/heic-to-jpg/meta';
 import imageCompressor from '@/tools/image-compressor/meta';
 import imageConverter from '@/tools/image-converter/meta';
+import imageCropper from '@/tools/image-cropper/meta';
 import imageResizer from '@/tools/image-resizer/meta';
+import imageRotator from '@/tools/image-rotator/meta';
 import tipsOvertimeDeduction from '@/tools/tips-overtime-deduction/meta';
 import webpToJpg from '@/tools/webp-to-jpg/meta';
 import { categories, getCategory } from './categories';
@@ -22,6 +24,8 @@ export const tools: Tool[] = [
   imageResizer,
   imageCompressor,
   imageConverter,
+  imageCropper,
+  imageRotator,
   heicToJpg,
   webpToJpg,
 ];

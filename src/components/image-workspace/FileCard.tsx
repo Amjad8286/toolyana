@@ -160,6 +160,15 @@ export function EditCard({
     status = <p className="text-on-danger-soft">{errorMessage(load.code)}</p>;
   else if (item.info?.animated)
     status = <p className="text-fg-muted">Animated: only the first frame is used.</p>;
+  if (item.custom)
+    status = (
+      <>
+        <Badge tone="accent">
+          Custom<span className="sr-only"> settings</span>
+        </Badge>
+        {status}
+      </>
+    );
   return (
     <Shell
       view={view}

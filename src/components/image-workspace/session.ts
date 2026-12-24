@@ -40,6 +40,8 @@ export interface WorkspaceItem {
   result: ItemResult | null;
   /** Came from a dropped folder: drop it silently if it turns out not to be an image. */
   quiet: boolean;
+  /** The file's own settings ("Custom"), in the tool's settings type; null for the shared ones. */
+  custom: object | null;
 }
 
 export interface Summary {
@@ -119,6 +121,49 @@ export function summarize(items: readonly WorkspaceItem[]): Summary {
   s.active = s.queued + s.working > 0;
   s.progress = inRun === 0 ? 0 : finished / inRun;
   return s;
+}
+
+/** The settings a file uses: its own, or the shared ones. */
+export function settingsFor<S>(item: Pick<WorkspaceItem, 'custom'>, shared: S): S {
+  return (item.custom ?? shared) as S;
+}
+
+/**
+ * What stops the run, in words: the first problem with settings a file uses. The shared ones are
+ * checked while any file uses them; a file's own are named after it.
+ */
+export function settingsProblem<S>(
+  items: readonly WorkspaceItem[],
+  shared: S,
+  validate: (settings: S) => string | null,
+): string | null {
+  if (items.length === 0 || items.some((i) => !i.custom)) {
+    const problem = validate(shared);
+    if (problem) return problem;
+  }
+  for (const item of items) {
+    if (!item.custom || item.load.status !== 'ready') continue;
+    const problem = validate(item.custom as S);
+    if (problem) return `${item.file.name}: ${problem}`;
+  }
+  return null;
+}
+
+/** Finished results as files for another tool ("Continue with"), named as they download. */
+export function resultFiles(items: readonly WorkspaceItem[]): Incoming[] {
+  return items.flatMap((i) =>
+    i.job.status === 'done' && i.result
+      ? [
+          {
+            file: new File([i.job.blob], i.result.name, {
+              type: i.job.blob.type,
+              lastModified: Date.now(),
+            }),
+            fromFolder: false,
+          },
+        ]
+      : [],
+  );
 }
 
 /** How much smaller the result is, in whole percent; negative when it grew. */

@@ -15,6 +15,8 @@ const registry: Record<string, ComponentType> = {
   'image-resizer': dynamic(() => import('@/tools/image-resizer/ImageResizer')),
   'image-compressor': dynamic(() => import('@/tools/image-compressor/ImageCompressor')),
   'image-converter': dynamic(() => import('@/tools/image-converter/ImageConverter')),
+  'image-cropper': dynamic(() => import('@/tools/image-cropper/ImageCropper')),
+  'image-rotator': dynamic(() => import('@/tools/image-rotator/ImageRotator')),
   'heic-to-jpg': dynamic(() => import('@/tools/heic-to-jpg/HeicToJpg')),
   'webp-to-jpg': dynamic(() => import('@/tools/webp-to-jpg/WebpToJpg')),
 };

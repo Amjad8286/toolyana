@@ -4,7 +4,7 @@ import { imageCount } from '@/lib/image/words';
 import { DropZone } from './DropZone';
 import { EditStage } from './EditStage';
 import { ResultsStage } from './ResultsStage';
-import { summarize, type Incoming } from './session';
+import { settingsFor, summarize, type Incoming } from './session';
 import { addFiles, retry, run, undoClear, type ReadyItem, type Session } from './store';
 import type { ToolDefinition } from './tool';
 import { useSession } from './useSession';
@@ -66,6 +66,7 @@ export function ImageWorkspace<S>({ tool }: { tool: ToolDefinition<S> }) {
   const session = useSession(tool.id);
   const items = session?.items ?? [];
   const stage: Stage = !session || items.length === 0 ? 'empty' : session.stage;
+  // A session made by "Continue with" has no settings until the visitor changes them.
   const settings = (session?.settings ?? tool.defaults) as S;
 
   const onFiles = (incoming: Incoming[]) => addFiles(tool.id, tool.defaults, incoming);
@@ -78,7 +79,7 @@ export function ImageWorkspace<S>({ tool }: { tool: ToolDefinition<S> }) {
   }, []);
   const canFocus = useCallback(() => mounted.current, []);
 
-  const build = (item: ReadyItem) => tool.buildJob(item, settings);
+  const build = (item: ReadyItem) => tool.buildJob(item, settingsFor(item, settings));
 
   return (
     <div className="relative">
@@ -97,6 +98,7 @@ export function ImageWorkspace<S>({ tool }: { tool: ToolDefinition<S> }) {
         <EditStage
           tool={tool}
           session={session}
+          settings={settings}
           dragging={dragging}
           onFiles={onFiles}
           onRun={() => run(tool.id, build)}
