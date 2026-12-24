@@ -7,8 +7,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 /** A string found only in each tool's own code. The converter's two presets share its panel. */
 const MARKERS: Record<string, string> = {
-  'no-tax-on-tips-overtime-calculator': 'Qualified tips received this year',
-  '8th-pay-commission-salary-calculator': 'Current basic pay (7th CPC)',
+  'no-tax-on-tips-overtime-calculator': 'Check you qualify',
+  '8th-pay-commission-salary-calculator': 'Where things stand on',
   'image-resizer': 'Use 300 for print',
   'image-compressor': 'Largest file size',
   'image-converter': 'At 90%, most photos look the same',

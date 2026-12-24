@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromMinor, mulDivRound, percentOfMinor, rateToMilli, toMinor } from './money';
+import { fromMinor, mulDivCeil, mulDivRound, percentOfMinor, rateToMilli, toMinor } from './money';
 
 describe('toMinor and fromMinor', () => {
   it('turns rupees into whole paise without float error', () => {
@@ -46,5 +46,25 @@ describe('rates', () => {
     expect(percentOfMinor(1_000_000, rateToMilli(9))).toBe(90_000);
     // 2.5% of ₹951.43 is 23.78575: 23.79.
     expect(percentOfMinor(95_143, rateToMilli(2.5))).toBe(2_379);
+  });
+});
+
+describe('mulDivCeil', () => {
+  it('rounds any fraction up', () => {
+    // 10% of ₹57,702 is ₹5,770.20: ₹5,771.
+    expect(mulDivCeil(57_702, 10, 100)).toBe(5_771);
+    expect(mulDivCeil(57_700, 10, 100)).toBe(5_770);
+    expect(mulDivCeil(1, 1, 3)).toBe(1);
+    expect(mulDivCeil(0, 7, 3)).toBe(0);
+  });
+
+  it('stays exact beyond 2^53 in the middle', () => {
+    expect(mulDivCeil(9_007_199_254_740_991, 3, 3)).toBe(9_007_199_254_740_991);
+  });
+
+  it('refuses negatives, fractions and a zero divisor', () => {
+    expect(() => mulDivCeil(-1, 1, 1)).toThrow(RangeError);
+    expect(() => mulDivCeil(1.5, 1, 1)).toThrow(RangeError);
+    expect(() => mulDivCeil(1, 1, 0)).toThrow(RangeError);
   });
 });

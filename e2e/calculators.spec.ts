@@ -16,6 +16,8 @@ const SALARY = 'in-hand-salary-calculator';
 
 const ready = (page: Page) => waitForHydration(page, '#gst-amount');
 const salaryReady = (page: Page) => waitForHydration(page, '#sal-ctc');
+const tipsReady = (page: Page) => waitForHydration(page, '#tips-magi');
+const payReady = (page: Page) => waitForHydration(page, '#pay-factor');
 const panel = (page: Page, slug: string) => page.locator(`section[aria-labelledby="hub-${slug}"]`);
 /** A calculator's link in the hub: the rail on wide screens, a chip on narrow ones. */
 const hubLink = (page: Page, name: RegExp) =>
@@ -40,7 +42,29 @@ async function paste(page: Page, text: string, selector: string) {
   await page.keyboard.press('ControlOrMeta+V');
 }
 
+/** The clipboard as a page sees it, recorded instead of written (no permission prompt). */
+async function recordClipboard(page: Page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => Object.assign(window, { copied: text }),
+      },
+    });
+  });
+}
+
+/** Presses Copy link and returns what it wrote. */
+async function copyLink(page: Page): Promise<string> {
+  await page.getByRole('button', { name: 'Copy link' }).click();
+  await expect(page.getByText('Link copied.')).toBeVisible();
+  return page.evaluate(() => (window as unknown as { copied: string }).copied);
+}
+
 async function problems(page: Page): Promise<string[]> {
+  // Axe measures targets where they sit on screen, so a label scrolled under the sticky header
+  // reads as covered. From the top of the page, the header covers nothing.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   return violations.map(
     (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(' | ')})`,
@@ -61,8 +85,10 @@ test('the hub switches in place and keeps what was typed in each calculator', as
   await expect(page).toHaveURL(new RegExp(`/calculators/\\?tool=${PAY}$`));
   await expect(page.locator(`#hub-${PAY}`)).toBeFocused();
   await expect(panel(page, GST)).toBeHidden();
-  const basic = panel(page, PAY).getByLabel('Current basic pay (7th CPC)');
+  await panel(page, PAY).locator('#pay-cell').selectOption('0');
+  const basic = panel(page, PAY).locator('#pay-basic');
   await basic.fill('56100');
+  await expect(page.locator('#pay-result')).toContainText('₹1,44,177');
 
   await hubLink(page, /GST/).click();
   await expect(page).toHaveURL(new RegExp(`\\?tool=${GST}$`));
@@ -70,7 +96,8 @@ test('the hub switches in place and keeps what was typed in each calculator', as
   await expect(page.locator('#gst-result')).toContainText('₹5,098.78');
 
   await hubLink(page, /8th Pay Commission/).click();
-  await expect(basic).toHaveValue('56100');
+  await expect(basic).toHaveValue('56,100');
+  await expect(page.locator('#pay-result')).toContainText('₹1,44,177');
   // Switched without loading a page.
   expect(await page.evaluate(() => 'samePage' in window)).toBe(true);
 });
@@ -246,9 +273,13 @@ test('typed figures never leave the page or reach its address', async ({
   await page.locator('#gst-amount').fill('');
   await page.locator('#gst-amount').pressSequentially('73914');
   await hubLink(page, /8th Pay Commission/).click();
-  await panel(page, PAY).getByLabel('Current basic pay (7th CPC)').fill('73914');
+  await panel(page, PAY).locator('#pay-cell').selectOption('0');
+  await panel(page, PAY).locator('#pay-basic').fill('73914');
+  await panel(page, PAY).getByRole('radio', { name: 'A pensioner' }).click();
+  await panel(page, PAY).locator('#pay-pension').fill('73914');
   await hubLink(page, /tips and overtime/i).click();
-  await panel(page, TIPS).locator('#magi').fill('73914');
+  await panel(page, TIPS).locator('#tips-magi').fill('73914');
+  await panel(page, TIPS).locator('#tips-tips').fill('73914');
   await hubLink(page, /in-hand salary/i).click();
   await page.locator('#sal-ctc').fill('');
   await page.locator('#sal-ctc').pressSequentially('73914');
@@ -351,6 +382,129 @@ test('the hub keeps the salary figures while switching', async ({ page }) => {
   await expect(page.locator('#sal-result')).toContainText('₹1,02,987');
 });
 
+test('tips: the worked example, then the phase-out above $150,000', async ({ page }) => {
+  await page.goto(`/tools/${TIPS}/`);
+  await tipsReady(page);
+  const result = page.locator('#tips-result');
+  await expect(result).toContainText('$1,224');
+  await expect(result).toContainText('Total deduction $10,200');
+  await expect(result).toContainText('$5,620');
+  await expect(result).toContainText('$4,396');
+  await expect(result).toContainText('$8,000 of $25,000');
+  await expect(result).toContainText('$2,200 of $12,500');
+
+  // $10,000 of tips at $200,000: the limit first, then $100 off for each full $1,000 above.
+  await page.locator('#tips-magi').fill('200000');
+  await page.locator('#tips-tips').fill('10000');
+  await page.locator('#tips-ot-hours').fill('');
+  await expect(result).toContainText('Total deduction $5,000');
+  await expect(result).toContainText('$5,000 lost to the income phase-out');
+  await expect(result).toContainText('$1,200');
+});
+
+test('tips: double time, the car loan, and a deduction that can’t be claimed', async ({ page }) => {
+  await page.goto(`/tools/${TIPS}/`);
+  await tipsReady(page);
+  const result = page.locator('#tips-result');
+
+  // 100 double-time hours at $30 pay $6,000; only the $1,500 federal half-time part counts.
+  await page.locator('#tips-ot-method').selectOption('double');
+  await page.locator('#tips-ot-double').fill('6000');
+  await expect(result).toContainText('$1,500 of $12,500');
+
+  // $4,000 of car loan interest at $110,500: $200 off for each $1,000 or part above $100,000.
+  await page.locator('summary', { hasText: 'Other deductions on the same form' }).click();
+  await page.locator('#tips-car').fill('4000');
+  await page.locator('#tips-magi').fill('110500');
+  await expect(result).toContainText('$1,800 of $10,000');
+
+  await page.getByRole('checkbox', { name: /tipped occupations/ }).uncheck();
+  await expect(result).toContainText('Not claimable');
+  await expect(result).toContainText('Total deduction $3,300');
+
+  await page.locator('#tips-status').selectOption('mfs');
+  await expect(page.getByText('Filing separately, you can’t claim')).toBeVisible();
+  await expect(result).toContainText('Total deduction $1,800');
+});
+
+test('tips: a copied link carries the inputs', async ({ page }) => {
+  await recordClipboard(page);
+  await page.goto(`/tools/${TIPS}/`);
+  await tipsReady(page);
+  await page.getByRole('radio', { name: '2027', exact: true }).click();
+  await page.locator('#tips-status').selectOption('mfj');
+  await page.locator('#tips-magi').fill('320000');
+  expect(page.url()).not.toContain('320000');
+
+  const link = await copyLink(page);
+  expect(link).toMatch(new RegExp(`/tools/${TIPS}/#c=tips&v=1&`));
+  expect(new URL(link).search).toBe('');
+
+  const other = await page.context().newPage();
+  await other.goto(link);
+  await tipsReady(other);
+  await expect(other.locator('#tips-magi')).toHaveValue('320,000');
+  await expect(other.locator('#tips-status')).toHaveValue('mfj');
+  await expect(other.getByRole('radio', { name: '2027', exact: true })).toBeChecked();
+  await expect(other).toHaveURL(new RegExp(`/tools/${TIPS}/$`));
+});
+
+test('8th CPC: the worked examples, a preset, and a factor too low', async ({ page }) => {
+  await page.goto(`/tools/${PAY}/`);
+  await payReady(page);
+  const result = page.locator('#pay-result');
+  await expect(result).toContainText('Projection');
+  await expect(result).toContainText('₹90,978');
+  await expect(result).toContainText('₹4,05,684');
+
+  await rate(page, '1.83, Broker estimate').click();
+  await expect(page.locator('#pay-factor')).toHaveValue('1.83');
+  await expect(result).toContainText('₹64,782');
+  await expect(result).toContainText('₹91,332');
+
+  // Each month uses the DA in force then: 60% from January 2026, 63% from July.
+  await page.locator('summary', { hasText: 'Month by month' }).click();
+  await expect(result.getByRole('row', { name: /Jun 2026/ })).toContainText('60%');
+  await expect(result.getByRole('row', { name: /Jul 2026/ })).toContainText('63%');
+
+  await page.locator('#pay-factor').fill('1.6');
+  await expect(page.getByText('A factor of at least 1.63 keeps it where it is.')).toBeVisible();
+});
+
+test('8th CPC: a pensioner’s new pension and arrears', async ({ page }) => {
+  await page.goto(`/tools/${PAY}/`);
+  await payReady(page);
+  await page.getByRole('radio', { name: 'A pensioner' }).click();
+  await page.locator('#pay-pension').fill('20000');
+  const result = page.locator('#pay-result');
+  await expect(result).toContainText('New basic pension');
+  await expect(result).toContainText('₹51,400');
+  await expect(result).toContainText('₹2,29,200');
+});
+
+test('8th CPC: a copied link carries the inputs', async ({ page }) => {
+  await recordClipboard(page);
+  await page.goto(`/tools/${PAY}/`);
+  await payReady(page);
+  await page.locator('#pay-level').selectOption('10');
+  await rate(page, '2.86, Scenario').click();
+  await page.getByRole('radio', { name: 'Y', exact: true }).click();
+  await expect(page.locator('#pay-result')).toContainText('₹1,60,446');
+
+  const link = await copyLink(page);
+  expect(link).toMatch(new RegExp(`/tools/${PAY}/#c=pay8&v=1&`));
+  expect(new URL(link).search).toBe('');
+
+  const other = await page.context().newPage();
+  await other.goto(link);
+  await payReady(other);
+  await expect(other.locator('#pay-level')).toHaveValue('10');
+  await expect(other.locator('#pay-factor')).toHaveValue('2.86');
+  await expect(other.getByRole('radio', { name: 'Y', exact: true })).toBeChecked();
+  await expect(other.locator('#pay-result')).toContainText('₹1,60,446');
+  await expect(other).toHaveURL(new RegExp(`/tools/${PAY}/$`));
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -381,10 +535,17 @@ test.describe('on a phone', () => {
 test.describe('at 320 px wide', () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
-  for (const path of ['/calculators/', '/tools/gst-calculator/', `/tools/${SALARY}/`]) {
+  const pages: [string, (page: Page) => Promise<void>][] = [
+    ['/calculators/', ready],
+    ['/tools/gst-calculator/', ready],
+    [`/tools/${SALARY}/`, salaryReady],
+    [`/tools/${TIPS}/`, tipsReady],
+    [`/tools/${PAY}/`, payReady],
+  ];
+  for (const [path, isReady] of pages) {
     test(`${path} doesn't scroll sideways`, async ({ page }) => {
       await page.goto(path);
-      await (path.includes(SALARY) ? salaryReady(page) : ready(page));
+      await isReady(page);
       const { scrollWidth, clientWidth } = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
@@ -442,6 +603,56 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.getByLabel('Variable pay in the CTC, a year').fill('');
       await page.getByRole('radio', { name: 'Pay slip' }).click();
       await expect(page.getByLabel('HRA, a month')).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+    });
+
+    test('axe finds no WCAG A or AA problem in the tips calculator, opened up', async ({
+      page,
+    }) => {
+      await page.goto(`/tools/${TIPS}/`);
+      await tipsReady(page);
+      await page.locator('summary', { hasText: 'Other deductions on the same form' }).click();
+      await page.locator('summary', { hasText: 'More options' }).click();
+      await page.locator('summary', { hasText: 'How we worked this out' }).click();
+      await page.locator('#tips-status').selectOption('mfj');
+      await expect(page.getByLabel('My spouse is 65 or over')).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+
+      // An error, a deduction that can't be claimed, a phase-out and the 2028 estimate.
+      await page.locator('#tips-tips').fill('90000');
+      await expect(page.getByText('they can’t be more than your MAGI')).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+      await page.locator('#tips-tips').fill('8000');
+      await page.getByRole('checkbox', { name: /The tips were voluntary/ }).uncheck();
+      await page.locator('#tips-magi').fill('400000');
+      await page.getByRole('radio', { name: '2028', exact: true }).click();
+      await expect(page.locator('#tips-result')).toContainText('Not claimable');
+      expect(await problems(page)).toEqual([]);
+    });
+
+    test('axe finds no WCAG A or AA problem in the 8th CPC calculator, opened up', async ({
+      page,
+    }) => {
+      await page.goto(`/tools/${PAY}/`);
+      await payReady(page);
+      await page.locator('summary', { hasText: 'More options' }).click();
+      await page.locator('summary', { hasText: 'Month by month' }).click();
+      await page.locator('summary', { hasText: 'How we worked this out' }).click();
+      await page.getByRole('checkbox', { name: /Include HRA/ }).check();
+      await page.locator('#pay-to').selectOption('2027-03');
+      expect(await problems(page)).toEqual([]);
+
+      // A factor too low, an error, and a pensioner.
+      await page.locator('#pay-factor').fill('1.5');
+      await expect(page.getByText(/A factor of at least/)).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+      await page.locator('#pay-factor').fill('9');
+      await expect(page.getByText('Enter a fitment factor from 1 to 5.')).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+      await page.locator('#pay-factor').fill('2.57');
+      await page.getByRole('radio', { name: 'A pensioner' }).click();
+      await page.locator('#pay-pension').fill('20000');
+      await expect(page.locator('#pay-result')).toContainText('₹51,400');
       expect(await problems(page)).toEqual([]);
     });
   });

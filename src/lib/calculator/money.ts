@@ -28,6 +28,21 @@ export function mulDivRound(a: number, b: number, c: number): number {
   return n === 0 ? 0 : negative ? -n : n;
 }
 
+/**
+ * ceil(a × b ÷ c) for whole numbers that are not negative, exactly: for rules that pay any
+ * fraction as the next unit, such as NPS and dearness relief.
+ */
+export function mulDivCeil(a: number, b: number, c: number): number {
+  if (![a, b, c].every((n) => Number.isSafeInteger(n) && n >= 0)) {
+    throw new RangeError('mulDivCeil needs whole numbers, not negative');
+  }
+  if (c === 0) throw new RangeError('mulDivCeil needs a positive divisor');
+  const product = BigInt(a) * BigInt(b);
+  const divisor = BigInt(c);
+  const quotient = product / divisor;
+  return Number(product % divisor > 0n ? quotient + 1n : quotient);
+}
+
 /** A percentage rate in thousandths of a percent: 18% is 18,000 and 0.125% is 125. */
 export const rateToMilli = (ratePercent: number): number => Math.round(ratePercent * 1000);
 

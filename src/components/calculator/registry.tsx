@@ -22,10 +22,18 @@ export const CALCULATORS: Record<string, ComponentType> = {
   }),
   'no-tax-on-tips-overtime-calculator': dynamic(
     () => import('@/tools/tips-overtime-deduction/TipsOvertimeCalculator'),
-    { loading: () => <CalculatorSkeleton /> },
+    {
+      loading: () => (
+        <CalculatorSkeleton className="min-h-[149rem] md:min-h-[123.5rem] lg:min-h-[66.5rem]" />
+      ),
+    },
   ),
   '8th-pay-commission-salary-calculator': dynamic(
     () => import('@/tools/eighth-pay-commission/PayCommissionCalculator'),
-    { loading: () => <CalculatorSkeleton /> },
+    {
+      loading: () => (
+        <CalculatorSkeleton className="min-h-[227rem] md:min-h-[177.5rem] lg:min-h-[112rem]" />
+      ),
+    },
   ),
 };
