@@ -47,7 +47,14 @@ export type WorkerRequest =
 
 export type WorkerResult =
   | { type: 'caps'; ok: boolean }
-  | { type: 'probed'; width: number; height: number; thumbnail: Blob }
+  | {
+      type: 'probed';
+      width: number;
+      height: number;
+      thumbnail: Blob;
+      /** The page can show the original in an <img> (not a HEIC outside Safari). */
+      displayable: boolean;
+    }
   | { type: 'done'; result: PipelineResult }
   | { type: 'preview'; blob: Blob; width: number; height: number }
   | { type: 'error'; code: ErrorCode; suggestion?: Size };

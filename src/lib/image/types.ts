@@ -43,9 +43,14 @@ export interface OutputSettings {
   format: FormatChoice;
   /** 0–1, used by lossy formats. */
   quality: number;
+  /** A target size: the result is at most this many bytes when it can be. */
   maxBytes?: number;
   /** CSS hex colour that transparency is flattened onto, for formats without transparency. */
   background: string;
+  /** Smallest files over speed: MozJPEG for JPG, oxipng for PNG (the compressor). */
+  optimize?: boolean;
+  /** For "original": the formats an input may keep; the rest fall back. All writable by default. */
+  keepFormats?: readonly OutputFormat[];
 }
 
 /** What the first bytes of a file say about it. */
@@ -59,6 +64,11 @@ export interface ImageInfo {
   animated: boolean;
   hasExif: boolean;
   hasGps: boolean;
+  /**
+   * AVIF and HEIC: the file ends before the data its header lists, as when a copy was cut off.
+   * Safari still decodes such a file, showing the missing picture as black.
+   */
+  truncated?: boolean;
 }
 
 export type NoticeCode =
@@ -67,7 +77,11 @@ export type NoticeCode =
   | 'transparency-flattened'
   | 'not-enlarged'
   | 'svg-default-size'
-  | 'kept-original';
+  | 'kept-original'
+  | 'resized-for-target'
+  | 'target-missed'
+  | 'target-needs-lossy'
+  | 'ico-limited';
 
 /** Something the user should know about one result. */
 export interface Notice {
@@ -76,6 +90,10 @@ export interface Notice {
   format?: OutputFormat;
   /** The input format that could not be kept (format-fallback). */
   from?: InputFormat;
+  /** The target size in bytes (resized-for-target, target-missed, target-needs-lossy). */
+  bytes?: number;
+  /** The size the result was given (resized-for-target, ico-limited). */
+  size?: Size;
 }
 
 export type ErrorCode =
@@ -86,6 +104,7 @@ export type ErrorCode =
   | 'too-large'
   | 'out-of-memory'
   | 'encode-failed'
+  | 'codec-unavailable'
   | 'unknown';
 
 export interface Job {

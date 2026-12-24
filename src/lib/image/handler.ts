@@ -1,5 +1,5 @@
 import { createSurface, drawStepped, releaseSurface } from './canvas';
-import { decodeBitmap } from './decode';
+import { decodeBitmap, decodeImage } from './decode';
 import { ImageError, toErrorCode } from './errors';
 import { fitWithin, outputSize } from './geometry';
 import type { CanvasLimit } from './limits';
@@ -96,11 +96,14 @@ export async function handleRequest(
         return { type: 'caps', ok };
       }
       case 'probe': {
-        const bitmap = request.source ?? (await decodeBitmap(request.file, request.info));
+        // An SVG arrives drawn by the page, which can always show it.
+        const { bitmap, native } = request.source
+          ? { bitmap: request.source, native: true }
+          : await decodeImage(request.file, request.info);
         try {
           const thumbnail = await makeThumbnail(bitmap, request.thumbnailSize, request.limit);
           const size = request.size ?? { width: bitmap.width, height: bitmap.height };
-          return { type: 'probed', ...size, thumbnail };
+          return { type: 'probed', ...size, thumbnail, displayable: native };
         } finally {
           bitmap.close();
         }

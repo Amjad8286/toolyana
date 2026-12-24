@@ -1,4 +1,5 @@
 import { createSurface, releaseSurface } from './canvas';
+import { loadCodec } from './codecs';
 import { ImageError } from './errors';
 import { orientationTransform, withExifOrientation } from './orientation';
 import type { ImageInfo } from './types';
@@ -52,25 +53,55 @@ export function browserAutoOrients(): Promise<boolean> {
   return autoOrients;
 }
 
-/** A decoded, upright bitmap of a raster image. The caller closes it. */
-export async function decodeBitmap(file: Blob, info: ImageInfo): Promise<ImageBitmap> {
+/**
+ * HEIC through libheif (heic-to), for browsers that can't open it themselves: everything but
+ * Safari. heic-to decodes in a worker of its own and is LGPL, so it stays a separate chunk.
+ */
+async function decodeHeic(file: Blob): Promise<ImageBitmap> {
+  if (typeof Worker === 'undefined') throw new ImageError('heic-unsupported');
+  const { heicTo } = await loadCodec('heic', () => import('heic-to/csp'));
+  try {
+    return await heicTo({ blob: file, type: 'bitmap' });
+  } catch (error) {
+    if (error instanceof RangeError) throw new ImageError('out-of-memory');
+    throw new ImageError('decode-failed');
+  }
+}
+
+export interface Decoded {
+  /** Upright. The caller closes it. */
+  bitmap: ImageBitmap;
+  /** The browser opened the file itself, so the page can also show the original in an <img>. */
+  native: boolean;
+}
+
+/** Decodes a raster image and turns it upright. */
+export async function decodeImage(file: Blob, info: ImageInfo): Promise<Decoded> {
+  if (info.truncated) throw new ImageError('decode-failed');
   let bitmap: ImageBitmap;
   try {
     bitmap = await bitmapFrom(file);
   } catch (error) {
     if (error instanceof RangeError) throw new ImageError('out-of-memory');
-    throw new ImageError(info.format === 'heic' ? 'heic-unsupported' : 'decode-failed');
+    if (info.format !== 'heic') throw new ImageError('decode-failed');
+    // libheif applies the HEIC's own rotation (irot), and HEIC orientation is always 1 here.
+    return { bitmap: await decodeHeic(file), native: false };
   }
-  if (info.orientation === 1 || (await browserAutoOrients())) return bitmap;
+  if (info.orientation === 1 || (await browserAutoOrients())) return { bitmap, native: true };
 
   const t = orientationTransform(info.orientation, bitmap.width, bitmap.height);
   const surface = createSurface(t.width, t.height);
   try {
     surface.ctx.setTransform(...t.matrix);
     surface.ctx.drawImage(bitmap, 0, 0);
-    return await createImageBitmap(surface.canvas);
+    return { bitmap: await createImageBitmap(surface.canvas), native: true };
   } finally {
     bitmap.close();
     releaseSurface(surface);
   }
+}
+
+/** A decoded, upright bitmap of a raster image. The caller closes it. */
+export async function decodeBitmap(file: Blob, info: ImageInfo): Promise<ImageBitmap> {
+  return (await decodeImage(file, info)).bitmap;
 }

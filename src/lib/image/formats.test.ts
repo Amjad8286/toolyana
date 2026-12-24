@@ -4,6 +4,8 @@ import {
   canHoldTransparency,
   keepOriginal,
   parseHexColor,
+  samePicture,
+  WRITABLE,
   resolveOutputFormat,
 } from './formats';
 
@@ -51,11 +53,18 @@ describe('resolveOutputFormat', () => {
     });
   });
 
-  it('falls back to PNG for GIF and SVG, and to JPG or PNG for photos it cannot write', () => {
-    expect(resolveOutputFormat('original', 'gif', false)).toEqual({
-      format: 'png',
-      fallback: true,
+  it('keeps AVIF and GIF too, now that they can be written', () => {
+    expect(resolveOutputFormat('original', 'avif', false)).toEqual({
+      format: 'avif',
+      fallback: false,
     });
+    expect(resolveOutputFormat('original', 'gif', true)).toEqual({
+      format: 'gif',
+      fallback: false,
+    });
+  });
+
+  it('falls back to PNG for SVG, and to JPG or PNG for HEIC', () => {
     expect(resolveOutputFormat('original', 'svg', false)).toEqual({
       format: 'png',
       fallback: true,
@@ -64,14 +73,32 @@ describe('resolveOutputFormat', () => {
       format: 'jpeg',
       fallback: true,
     });
-    expect(resolveOutputFormat('original', 'avif', false)).toEqual({
-      format: 'jpeg',
-      fallback: true,
-    });
-    expect(resolveOutputFormat('original', 'avif', true)).toEqual({
+    expect(resolveOutputFormat('original', 'heic', true)).toEqual({
       format: 'png',
       fallback: true,
     });
+  });
+
+  it('keeps only the formats a tool allows', () => {
+    const keep = ['jpeg', 'png', 'webp', 'avif'] as const;
+    expect(resolveOutputFormat('original', 'avif', false, keep)).toEqual({
+      format: 'avif',
+      fallback: false,
+    });
+    expect(resolveOutputFormat('original', 'bmp', false, keep)).toEqual({
+      format: 'jpeg',
+      fallback: true,
+    });
+    expect(resolveOutputFormat('original', 'gif', true, keep)).toEqual({
+      format: 'png',
+      fallback: true,
+    });
+  });
+});
+
+describe('WRITABLE', () => {
+  it('lists every output format', () => {
+    expect([...WRITABLE].sort()).toEqual(['avif', 'bmp', 'gif', 'ico', 'jpeg', 'png', 'webp']);
   });
 });
 
@@ -120,5 +147,28 @@ describe('keepOriginal', () => {
 
   it('never keeps an animated original, since only its first frame was used', () => {
     expect(keepOriginal({ ...same, animated: true, input: 'webp', output: 'webp' })).toBe(false);
+  });
+});
+
+describe('samePicture', () => {
+  const same = {
+    pixelsChanged: false,
+    flattened: false,
+    animated: false,
+    input: 'png',
+    output: 'png',
+  } as const;
+
+  it('is true when the result would show the original picture in its own format', () => {
+    expect(samePicture(same)).toBe(true);
+    expect(samePicture({ ...same, input: 'avif', output: 'avif' })).toBe(true);
+  });
+
+  it('is false when the pixels, the format or the frames differ', () => {
+    expect(samePicture({ ...same, pixelsChanged: true })).toBe(false);
+    expect(samePicture({ ...same, flattened: true })).toBe(false);
+    expect(samePicture({ ...same, output: 'webp' })).toBe(false);
+    expect(samePicture({ ...same, input: 'svg' })).toBe(false);
+    expect(samePicture({ ...same, animated: true, input: 'gif', output: 'gif' })).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { ImagePlus } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
+import { imageCount } from '@/lib/image/words';
 import { DropZone } from './DropZone';
 import { EditStage } from './EditStage';
 import { ResultsStage } from './ResultsStage';
@@ -11,24 +12,31 @@ import { useWindowFiles } from './useWindowFiles';
 
 type Stage = 'empty' | 'edit' | 'results';
 
-const count = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'image' : 'images'}`;
-
 /**
  * What the polite live region says. It changes only at milestones (files added, a run started,
  * halfway, finished), so screen readers hear progress without every percent.
  */
-function liveMessage<S>(stage: Stage, session: Session | null, tool: ToolDefinition<S>): string {
+function liveMessage<S>(
+  stage: Stage,
+  session: Session | null,
+  tool: ToolDefinition<S>,
+  settings: S,
+): string {
   if (!session) return '';
   if (stage === 'empty')
-    return session.undo ? `${count(session.undo.items.length)} removed. Undo is available.` : '';
+    return session.undo
+      ? `${imageCount(session.undo.items.length)} removed. Undo is available.`
+      : '';
   const s = summarize(session.items);
   if (stage === 'edit')
-    return s.reading > 0 ? `Adding ${count(s.total)}…` : `${count(s.total)} ready.`;
+    return s.reading > 0 ? `Adding ${imageCount(s.total)}…` : `${imageCount(s.total)} ready.`;
   const inRun = session.items.filter((i) => i.job.status !== 'ready').length;
   if (s.active)
-    return s.progress >= 0.5 ? `Halfway: ${s.done} of ${inRun} done.` : tool.busyLabel(inRun);
+    return s.progress >= 0.5
+      ? `Halfway: ${s.done} of ${inRun} done.`
+      : tool.busyLabel(inRun, settings);
   return [
-    `${count(s.done)} ${tool.doneVerb}.`,
+    `${imageCount(s.done)} ${tool.doneVerb}.`,
     s.failed > 0 && `${s.failed} failed.`,
     s.cancelled > 0 && `${s.cancelled} cancelled.`,
   ]
@@ -105,7 +113,7 @@ export function ImageWorkspace<S>({ tool }: { tool: ToolDefinition<S> }) {
       )}
       {dragging && stage === 'edit' && <DropOverlay />}
       <div role="status" className="sr-only">
-        {liveMessage(stage, session, tool)}
+        {liveMessage(stage, session, tool, settings)}
       </div>
     </div>
   );

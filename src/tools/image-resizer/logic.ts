@@ -21,6 +21,7 @@ import type {
   ResizeOperation,
   Size,
 } from '@/lib/image/types';
+import { imageCount } from '@/lib/image/words';
 
 export type ResizeMode = 'dimensions' | 'percent' | 'aspect' | 'device' | 'social';
 
@@ -185,14 +186,12 @@ export function validateResize(s: ResizeSettings): string | null {
   }
 }
 
-const images = (count: number) => `${n(count)} ${count === 1 ? 'image' : 'images'}`;
-
 /** The main button: "Resize 12 images". */
 export function actionLabel(count: number): string {
-  return `Resize ${images(count)}`;
+  return `Resize ${imageCount(count)}`;
 }
 
 /** While working: "Resizing 12 images…". */
 export function busyLabel(count: number): string {
-  return `Resizing ${images(count)}…`;
+  return `Resizing ${imageCount(count)}…`;
 }

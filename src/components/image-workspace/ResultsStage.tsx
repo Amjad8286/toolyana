@@ -1,6 +1,15 @@
 /* eslint-disable @next/next/no-img-element -- results are local blob: URLs, which next/image cannot optimise */
 
-import { ArrowLeft, Download, FolderDown, RotateCcw, Share2, ShieldCheck, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  CircleAlert,
+  Download,
+  FolderDown,
+  RotateCcw,
+  Share2,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
@@ -13,9 +22,10 @@ import {
   shareFiles,
   toFiles,
 } from '@/lib/image/download';
-import { errorMessage, noticeMessage } from '@/lib/image/errors';
+import { errorMessage, missedTarget, noticeMessage } from '@/lib/image/errors';
 import { FORMATS, INPUT_LABELS } from '@/lib/image/formats';
 import type { JobDone } from '@/lib/image/types';
+import { kilobytes } from '@/lib/image/words';
 import { zipFiles } from '@/lib/image/zip';
 import { BeforeAfter } from './BeforeAfter';
 import { ViewToggle, gridClass } from './EditStage';
@@ -75,12 +85,13 @@ function Details({ item, onRetry }: { item: WorkspaceItem; onRetry: () => void }
   if (job.status === 'done' && item.result && before) {
     // The slider only compares like with like: the same picture, in the same proportions.
     const sameShape = Math.abs(job.width / job.height - before.width / before.height) < 0.01;
+    const original = sameShape ? before.fileUrl : null;
     const label = item.result.name;
     return (
       <div className="space-y-4">
-        {sameShape ? (
+        {original ? (
           <BeforeAfter
-            before={before.fileUrl}
+            before={original}
             after={item.result.url}
             width={job.width}
             height={job.height}
@@ -203,6 +214,8 @@ export function ResultsStage<S>({
 
   const exif = finished.filter((i) => i.info?.hasExif && !i.job.keptOriginal);
   const gps = exif.filter((i) => i.info?.hasGps).length;
+  // One run shares its settings, so every image missed the same size.
+  const misses = finished.map((i) => missedTarget(i.job.notices)).filter((b) => b !== undefined);
 
   async function zip(list: readonly Finished[], kind: 'zip' | 'zip-selected') {
     setBusy(kind);
@@ -292,7 +305,7 @@ export function ResultsStage<S>({
     );
 
   const title = summary.active
-    ? tool.busyLabel(inRun.length)
+    ? tool.busyLabel(inRun.length, (session.settings ?? tool.defaults) as S)
     : `${count(finished.length, 'image', 'images')} ${tool.doneVerb}`;
 
   return (
@@ -386,6 +399,18 @@ export function ResultsStage<S>({
             <p className="text-sm text-fg tabular-nums">
               <span className="font-semibold">Total: </span>
               {sizeChange(summary.doneInputBytes, summary.outputBytes)}
+            </p>
+          )}
+          {misses.length > 0 && (
+            <p className="flex gap-2 text-sm text-fg-muted">
+              <CircleAlert
+                aria-hidden="true"
+                className="mt-0.5 size-4.5 shrink-0 text-on-warning-soft"
+              />
+              <span>
+                {count(misses.length, 'image', 'images')} couldn’t get under {kilobytes(misses[0]!)}
+                . Select {misses.length === 1 ? 'it' : 'one'} to see why.
+              </span>
             </p>
           )}
           {exif.length > 0 && (

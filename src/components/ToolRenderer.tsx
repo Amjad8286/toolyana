@@ -13,6 +13,10 @@ const registry: Record<string, ComponentType> = {
     () => import('@/tools/eighth-pay-commission/PayCommissionCalculator'),
   ),
   'image-resizer': dynamic(() => import('@/tools/image-resizer/ImageResizer')),
+  'image-compressor': dynamic(() => import('@/tools/image-compressor/ImageCompressor')),
+  'image-converter': dynamic(() => import('@/tools/image-converter/ImageConverter')),
+  'heic-to-jpg': dynamic(() => import('@/tools/heic-to-jpg/HeicToJpg')),
+  'webp-to-jpg': dynamic(() => import('@/tools/webp-to-jpg/WebpToJpg')),
 };
 
 export const hasRenderer = (slug: string) => slug in registry;

@@ -119,7 +119,7 @@ function findItem(tool: string, id: string): WorkspaceItem | undefined {
 function revoke(item: WorkspaceItem) {
   if (item.load.status === 'ready') {
     URL.revokeObjectURL(item.load.thumbUrl);
-    URL.revokeObjectURL(item.load.fileUrl);
+    if (item.load.fileUrl) URL.revokeObjectURL(item.load.fileUrl);
   }
   dropResult(item);
 }
@@ -145,7 +145,7 @@ function finishUndo(tool: string) {
 
 async function readInfo(file: File): Promise<ImageInfo | null> {
   const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer());
-  const info = readImageInfo(head);
+  const info = readImageInfo(head, file.size);
   // A long GIF may only show its second frame further in.
   if (info?.format === 'gif' && !info.animated && file.size > SNIFF_BYTES) {
     return readImageInfo(new Uint8Array(await file.arrayBuffer())) ?? info;
@@ -179,7 +179,7 @@ async function loadItem(tool: string, id: string, file: File) {
     const probe = await getEngine().probe(id, file, info);
     if (!findItem(tool, id)) return;
     const thumbUrl = URL.createObjectURL(probe.thumbnail);
-    const fileUrl = URL.createObjectURL(file);
+    const fileUrl = probe.displayable ? URL.createObjectURL(file) : null;
     setLoad({ status: 'ready', width: probe.width, height: probe.height, thumbUrl, fileUrl });
   } catch (error) {
     if (error instanceof CancelledError) return;

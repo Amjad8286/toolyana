@@ -6,7 +6,7 @@ const meta = {
   h1: 'Free Online Image Resizer',
   description:
     'Resize many photos at once by pixels, percentage, aspect ratio or social media size, and download them in one ZIP. Your images never leave your device.',
-  summary: 'Resize many JPG, PNG and WebP images at once, in your browser.',
+  summary: 'Resize many JPG, PNG, WebP and HEIC images at once, in your browser.',
   category: 'image',
   icon: 'scaling',
   region: 'Global',
@@ -24,6 +24,7 @@ const meta = {
     'jpeg',
     'png',
     'webp',
+    'heic',
     'instagram',
     'social media',
     'aspect ratio',
@@ -48,7 +49,7 @@ const meta = {
     },
     {
       q: 'How many images can I resize at once?',
-      a: 'As many as you like, up to 50 MB each. They are resized a few at a time, so the page stays responsive. Above about 100 images or 500 MB, smaller batches are quicker, especially on phones.',
+      a: 'As many as you like, up to 50 MB each. They are resized a few at a time (one at a time on phones), so the page stays responsive. Above about 100 images or 500 MB, smaller batches are quicker, especially on phones.',
     },
     {
       q: 'How do I download all the resized images?',
@@ -60,7 +61,7 @@ const meta = {
     },
     {
       q: 'Which format should I choose?',
-      a: 'Same as original keeps JPG as JPG and PNG as PNG. Use JPG for photos, PNG for screenshots, logos and transparency, and WebP for the smallest files on websites. GIF, SVG, AVIF and HEIC files are saved as PNG or JPG.',
+      a: 'Same as original keeps each image in its own format, so a JPG stays a JPG. Use JPG for photos, PNG for screenshots, logos and transparency, and WebP for the smallest files on websites. SVG and HEIC files are saved as PNG or JPG.',
     },
     {
       q: 'Does it remove the location from my photos?',

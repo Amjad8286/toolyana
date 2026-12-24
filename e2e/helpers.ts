@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 
 /**
@@ -23,4 +24,48 @@ export async function chooseFiles(page: Page, files: readonly string[]) {
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose images' }).click();
   await (await chooser).setFiles([...files]);
+}
+
+/** RGBA, 0–255. */
+export type Rgba = [number, number, number, number];
+
+/**
+ * The colours near an image's top corners, decoded by the page's own browser: 8 px in from the
+ * top-left and the top-right. The test pictures have a red marker in their stored top-left.
+ */
+export async function corners(
+  page: Page,
+  bytes: Uint8Array,
+  type: string,
+): Promise<{ topLeft: Rgba; topRight: Rgba }> {
+  return page.evaluate(
+    async ({ base64, type }) => {
+      const data = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([data], { type }));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(bitmap, 0, 0);
+      const px = (x: number, y: number) =>
+        Array.from(ctx.getImageData(x, y, 1, 1).data) as [number, number, number, number];
+      return { topLeft: px(8, 8), topRight: px(bitmap.width - 8, 8) };
+    },
+    { base64: Buffer.from(bytes).toString('base64'), type },
+  );
+}
+
+export const isRed = ([r, g, b]: readonly number[]) => r! > 200 && g! < 70 && b! < 70;
+export const isWhite = ([r, g, b, a]: readonly number[]) =>
+  r! > 245 && g! > 245 && b! > 245 && a === 255;
+/** See-through: lossy formats may leave a trace of alpha, never more. */
+export const isClear = ([, , , a]: readonly number[]) => a! <= 8;
+
+/** Clicks a download button and returns the file's name and bytes. */
+export async function download(page: Page, button: string) {
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: button, exact: true }).click();
+  const file = await downloading;
+  return {
+    name: file.suggestedFilename(),
+    bytes: new Uint8Array(await readFile(await file.path())),
+  };
 }

@@ -1,30 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
+import { FORMATS } from '../src/lib/image/formats';
 import { detectFormat, readImageInfo } from '../src/lib/image/sniff';
-import { BATCH, fixturePath, type Fixture, type OutFormat } from './fixtures';
-import { chooseFiles } from './helpers';
-
-const EXT: Record<OutFormat, string> = { jpeg: 'jpg', png: 'png', webp: 'webp', bmp: 'bmp' };
-
-/** The red corner marker's position in a decoded image, read in the page's own decoder. */
-async function cornerColours(page: Page, bytes: Uint8Array, type: string) {
-  return page.evaluate(
-    async ({ base64, type }) => {
-      const data = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-      const bitmap = await createImageBitmap(new Blob([data], { type }));
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const ctx = canvas.getContext('2d')!;
-      ctx.drawImage(bitmap, 0, 0);
-      const px = (x: number, y: number) =>
-        Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3));
-      return { topLeft: px(8, 8), topRight: px(bitmap.width - 8, 8) };
-    },
-    { base64: Buffer.from(bytes).toString('base64'), type },
-  );
-}
-
-const isRed = ([r, g, b]: number[]) => r! > 200 && g! < 70 && b! < 70;
+import { BATCH, fixturePath, type Fixture } from './fixtures';
+import { chooseFiles, corners, isRed } from './helpers';
 
 /** Each entry's compression method, from the ZIP's central directory: 0 means stored as is. */
 function zipMethods(zip: Uint8Array): number[] {
@@ -89,7 +69,7 @@ test('resizes 20 mixed images and downloads them in one ZIP', async ({ page }) =
   for (const { expect: want } of working) {
     const bytes = zip[want.name]!;
     // The extension matches what the bytes really are, in every browser.
-    expect(want.name.endsWith(`.${EXT[want.format]}`)).toBe(true);
+    expect(want.name.endsWith(`.${FORMATS[want.format].ext}`)).toBe(true);
     expect(detectFormat(bytes), want.name).toBe(want.format);
     const info = readImageInfo(bytes);
     expect({ name: want.name, width: info?.width, height: info?.height }).toEqual({
@@ -102,7 +82,7 @@ test('resizes 20 mixed images and downloads them in one ZIP', async ({ page }) =
   }
 
   // The rotated photo was stored landscape with its marker top-left; upright, the marker is top-right.
-  const rotated = await cornerColours(page, zip['rotated-800x1067.jpg']!, 'image/jpeg');
+  const rotated = await corners(page, zip['rotated-800x1067.jpg']!, 'image/jpeg');
   expect(isRed(rotated.topRight)).toBe(true);
   expect(isRed(rotated.topLeft)).toBe(false);
 });

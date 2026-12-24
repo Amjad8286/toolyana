@@ -6,8 +6,9 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { cx } from '@/components/ui/cx';
-import { errorMessage } from '@/lib/image/errors';
+import { errorMessage, missedTarget } from '@/lib/image/errors';
 import { FORMATS } from '@/lib/image/formats';
+import { kilobytes } from '@/lib/image/words';
 import { formatBytes, savedPercent, type WorkspaceItem } from './session';
 import type { ViewMode } from './store';
 
@@ -218,6 +219,15 @@ function ResultStatus({ item }: { item: WorkspaceItem }) {
         </div>
       );
     case 'done': {
+      // The size asked for comes first: this is the smallest it could make, but still over it.
+      const over = missedTarget(job.notices);
+      if (over !== undefined) {
+        return (
+          <Badge tone="warning" icon={<CircleAlert aria-hidden="true" />}>
+            Done · over {kilobytes(over)}
+          </Badge>
+        );
+      }
       const saved = savedPercent(item.file.size, job.blob.size);
       return (
         <Badge tone="success" icon={<Check aria-hidden="true" />}>

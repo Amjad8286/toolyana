@@ -10,8 +10,9 @@ export type LoadState =
       width: number;
       height: number;
       thumbUrl: string;
-      /** Object URL of the file itself, for the before/after comparison. */
-      fileUrl: string;
+      /** Object URL of the file itself, for the before/after slider; null when the browser can't
+       *  show it (a HEIC outside Safari). */
+      fileUrl: string | null;
     }
   | { status: 'error'; code: ErrorCode };
 

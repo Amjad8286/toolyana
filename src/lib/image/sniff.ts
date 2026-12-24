@@ -113,7 +113,12 @@ function readExifPayload(b: Uint8Array, start: number, end: number): Exif | null
 }
 
 type Header = Partial<Pick<ImageInfo, 'width' | 'height'>> &
-  Partial<Exif> & { animated?: boolean; hasExif?: boolean };
+  Partial<Exif> & {
+    animated?: boolean;
+    hasExif?: boolean;
+    /** How long the file must be to hold the data its header lists. */
+    dataEnd?: number;
+  };
 
 function readJpeg(b: Uint8Array): Header {
   const v = view(b);
@@ -249,12 +254,73 @@ function readBmp(b: Uint8Array): Header {
   return { width: Math.abs(v.getInt32(18, true)), height: Math.abs(v.getInt32(22, true)) };
 }
 
-/** AVIF and HEIC: the largest `ispe` (the full image, not a tile or thumbnail), turned by `irot`. */
+/** Where an item's bytes are, from the `iloc` box: the first extent of a file-offset item. */
+interface Location {
+  offset: number;
+  length: number;
+}
+
+/** Reads an unsigned integer of 0, 4 or 8 bytes, as `iloc` sizes its fields. */
+function sized(v: DataView, at: number, bytes: number): number {
+  if (bytes === 4) return v.getUint32(at);
+  if (bytes === 8) return Number(v.getBigUint64(at));
+  return 0;
+}
+
+/**
+ * Item locations from an `iloc` box body (after the full-box header), and where the last item
+ * stored in the file ends.
+ */
+function readIloc(b: Uint8Array, start: number, end: number, version: number) {
+  const v = view(b);
+  const found = new Map<number, Location>();
+  let dataEnd = 0;
+  const offsetSize = b[start]! >> 4;
+  const lengthSize = b[start]! & 15;
+  const baseSize = b[start + 1]! >> 4;
+  const indexSize = version >= 1 ? b[start + 1]! & 15 : 0;
+  let i = start + 2;
+  const count = version < 2 ? v.getUint16(i) : v.getUint32(i);
+  i += version < 2 ? 2 : 4;
+  for (let n = 0; n < count && i < end; n++) {
+    const id = version < 2 ? v.getUint16(i) : v.getUint32(i);
+    i += version < 2 ? 2 : 4;
+    const method = version >= 1 ? v.getUint16(i) & 15 : 0;
+    if (version >= 1) i += 2;
+    const inThisFile = method === 0 && v.getUint16(i) === 0; // data_reference_index 0
+    i += 2;
+    const base = sized(v, i, baseSize);
+    i += baseSize;
+    const extents = v.getUint16(i);
+    i += 2;
+    for (let e = 0; e < extents; e++) {
+      i += indexSize;
+      const offset = sized(v, i, offsetSize);
+      const length = sized(v, i + offsetSize, lengthSize);
+      i += offsetSize + lengthSize;
+      if (i > end) return { locations: found, dataEnd };
+      // Only items stored in the file itself; `idat` ones live in the header, and are rare.
+      if (!inThisFile) continue;
+      if (e === 0) found.set(id, { offset: base + offset, length });
+      dataEnd = Math.max(dataEnd, base + offset + length);
+    }
+  }
+  return { locations: found, dataEnd };
+}
+
+/**
+ * AVIF and HEIC: the largest `ispe` (the full image, not a tile or thumbnail), turned by `irot`,
+ * and the Exif item, found through `iinf` and `iloc`. EXIF orientation is ignored: HEIF decoders
+ * turn the image by `irot` themselves.
+ */
 function readHeif(b: Uint8Array): Header {
   const v = view(b);
   const brands = ftypBrands(b) ?? [];
   let best: { width: number; height: number } | undefined;
   let quarterTurns = 0;
+  let exifItem: number | undefined;
+  let locations = new Map<number, Location>();
+  let dataEnd: number | undefined;
   const walk = (start: number, end: number) => {
     let i = start;
     while (i + 8 <= end) {
@@ -269,24 +335,44 @@ function readHeif(b: Uint8Array): Header {
       }
       if (size < header) return;
       const boxEnd = Math.min(i + size, end);
-      if (type === 'meta') walk(i + header + 4, boxEnd);
-      else if (type === 'iprp' || type === 'ipco') walk(i + header, boxEnd);
-      else if (type === 'ispe' && i + header + 12 <= boxEnd) {
-        const width = v.getUint32(i + header + 4);
-        const height = v.getUint32(i + header + 8);
+      const body = i + header;
+      if (type === 'meta') walk(body + 4, boxEnd);
+      else if (type === 'iprp' || type === 'ipco') walk(body, boxEnd);
+      else if (type === 'ispe' && body + 12 <= boxEnd) {
+        const width = v.getUint32(body + 4);
+        const height = v.getUint32(body + 8);
         if (!best || width * height > best.width * best.height) best = { width, height };
-      } else if (type === 'irot' && i + header < boxEnd) {
-        quarterTurns = b[i + header]! & 3;
+      } else if (type === 'irot' && body < boxEnd) {
+        quarterTurns = b[body]! & 3;
+      } else if (type === 'iinf' && body + 6 <= boxEnd) {
+        walk(body + 4 + (b[body] === 0 ? 2 : 4), boxEnd);
+      } else if (type === 'infe' && body + 12 <= boxEnd && b[body]! >= 2) {
+        const wide = b[body] === 3;
+        const id = wide ? v.getUint32(body + 4) : v.getUint16(body + 4);
+        const typeAt = body + 4 + (wide ? 4 : 2) + 2;
+        if (typeAt + 4 <= boxEnd && ascii(b, typeAt, 4) === 'Exif') exifItem = id;
+      } else if (type === 'iloc' && body + 8 <= boxEnd) {
+        ({ locations, dataEnd } = readIloc(b, body + 4, boxEnd, b[body]!));
       }
       i += size;
     }
   };
   walk(0, b.length);
-  const out: Header = { animated: brands.includes('avis') || brands.includes('msf1') };
+  const out: Header = { animated: brands.includes('avis') || brands.includes('msf1'), dataEnd };
   if (best) {
     const swap = quarterTurns % 2 === 1;
     out.width = swap ? best.height : best.width;
     out.height = swap ? best.width : best.height;
+  }
+  if (exifItem !== undefined) {
+    out.hasExif = true;
+    const at = locations.get(exifItem);
+    if (at && at.offset + 4 <= b.length) {
+      const end = Math.min(at.offset + at.length, b.length);
+      // The payload starts with the offset of the TIFF header after these 4 bytes.
+      const tiff = at.offset + 4 + v.getUint32(at.offset);
+      out.hasGps = readTiff(b, tiff, end)?.hasGps ?? false;
+    }
   }
   return out;
 }
@@ -341,8 +427,11 @@ const READERS: Record<InputFormat, (b: Uint8Array) => Header> = {
   svg: readSvg,
 };
 
-/** Everything the first bytes say about an image, or null when it is not a format we open. */
-export function readImageInfo(b: Uint8Array): ImageInfo | null {
+/**
+ * Everything the first bytes say about an image, or null when it is not a format we open.
+ * `fileSize` is the whole file's, when `b` is only its start.
+ */
+export function readImageInfo(b: Uint8Array, fileSize = b.length): ImageInfo | null {
   const format = detectFormat(b);
   if (!format) return null;
   let header: Header = {};
@@ -362,5 +451,6 @@ export function readImageInfo(b: Uint8Array): ImageInfo | null {
     info.width = header.width;
     info.height = header.height;
   }
+  if (header.dataEnd && fileSize < header.dataEnd) info.truncated = true;
   return info;
 }

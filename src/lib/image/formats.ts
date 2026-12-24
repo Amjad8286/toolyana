@@ -33,30 +33,48 @@ export const INPUT_LABELS: Record<InputFormat, string> = {
   heic: 'HEIC',
 };
 
-/** The formats this build can write. It grows as encoders are added (AVIF, GIF and ICO next). */
+/** The formats this build can write: AVIF through WASM, GIF and ICO through our own encoders. */
 export const WRITABLE: ReadonlySet<OutputFormat> = new Set<OutputFormat>([
   'jpeg',
   'png',
   'webp',
+  'avif',
+  'gif',
   'bmp',
+  'ico',
 ]);
+
+/** The writable formats, in the order people look for them. */
+export const FORMAT_ORDER: readonly OutputFormat[] = [
+  'jpeg',
+  'png',
+  'webp',
+  'avif',
+  'gif',
+  'bmp',
+  'ico',
+];
 
 const asOutput = (input: InputFormat): OutputFormat | null =>
   input === 'svg' || input === 'heic' ? null : input;
 
 /**
- * The format a result is saved in. "Original" keeps the input's format when it can be written;
- * otherwise GIF and SVG become PNG, and photo formats become JPG (PNG when the image has
- * transparency). `fallback` says the user must be told.
+ * The format a result is saved in. "Original" keeps the input's format when it can be written
+ * and the tool allows it (`keep`, all writable formats by default); otherwise GIF and SVG become
+ * PNG, and photo formats become JPG (PNG when the image has transparency). `fallback` says the
+ * user must be told.
  */
 export function resolveOutputFormat(
   choice: FormatChoice,
   input: InputFormat,
   hasAlpha: boolean,
+  keep?: readonly OutputFormat[],
 ): { format: OutputFormat; fallback: boolean } {
   if (choice !== 'original') return { format: choice, fallback: false };
   const same = asOutput(input);
-  if (same && WRITABLE.has(same)) return { format: same, fallback: false };
+  if (same && WRITABLE.has(same) && (!keep || keep.includes(same))) {
+    return { format: same, fallback: false };
+  }
   if (input === 'gif' || input === 'svg') return { format: 'png', fallback: true };
   return { format: hasAlpha ? 'png' : 'jpeg', fallback: true };
 }
@@ -78,24 +96,26 @@ export function parseHexColor(hex: string): [number, number, number] {
   return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
 }
 
+export interface PictureChange {
+  pixelsChanged: boolean;
+  flattened: boolean;
+  /** Only the first frame of an animation is used, so the original shows more. */
+  animated: boolean;
+  input: InputFormat;
+  output: OutputFormat;
+}
+
+/** The result shows the original's picture in the original's format: the original could stand in. */
+export function samePicture(r: PictureChange): boolean {
+  return !r.pixelsChanged && !r.flattened && !r.animated && asOutput(r.input) === r.output;
+}
+
 /**
  * "Already optimised": the result shows the same picture in the same format as the original but
  * is no smaller, so the original file is the better result.
  */
-export function keepOriginal(r: {
-  pixelsChanged: boolean;
-  flattened: boolean;
-  animated: boolean;
-  input: InputFormat;
-  output: OutputFormat;
-  resultBytes: number;
-  originalBytes: number;
-}): boolean {
-  return (
-    !r.pixelsChanged &&
-    !r.flattened &&
-    !r.animated &&
-    asOutput(r.input) === r.output &&
-    r.resultBytes >= r.originalBytes
-  );
+export function keepOriginal(
+  r: PictureChange & { resultBytes: number; originalBytes: number },
+): boolean {
+  return samePicture(r) && r.resultBytes >= r.originalBytes;
 }

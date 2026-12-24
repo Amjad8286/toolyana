@@ -213,7 +213,7 @@ class Engine {
     id: string,
     file: File,
     info: ImageInfo,
-  ): Promise<{ width: number; height: number; thumbnail: Blob }> {
+  ): Promise<{ width: number; height: number; thumbnail: Blob; displayable: boolean }> {
     const pool = await this.getPool();
     const request: WorkerRequest = {
       type: 'probe',

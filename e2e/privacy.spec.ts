@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { fixturePath } from './fixtures';
-import { chooseFiles } from './helpers';
+import { chooseFiles, download } from './helpers';
 
 /**
  * The hard rule: image bytes, file names and details never leave the browser. Every request
@@ -10,7 +10,23 @@ import { chooseFiles } from './helpers';
  */
 
 const FILES = ['photo-01.jpg', 'photo.webp', 'transparent.png', 'animated.gif', 'तस्वीर.jpg'];
-const stems = FILES.map((f) => f.replace(/\.\w+$/, ''));
+const stemOf = (file: string) => file.replace(/\.\w+$/, '');
+const stems = FILES.map(stemOf);
+
+/** Records every request that goes elsewhere, sends a body, or mentions a file's name. */
+function watchRequests(context: BrowserContext, origin: string, names: readonly string[]) {
+  const problems: string[] = [];
+  context.on('request', (request) => {
+    const url = request.url();
+    if (/^(blob|data):/.test(url)) return;
+    if (new URL(url).origin !== origin) problems.push(`another origin: ${url}`);
+    if (!['GET', 'HEAD'].includes(request.method())) problems.push(`${request.method()}: ${url}`);
+    if (request.postDataBuffer()) problems.push(`a request body: ${url}`);
+    const plain = decodeURIComponent(url);
+    for (const name of names) if (plain.includes(name)) problems.push(`a file name: ${url}`);
+  });
+  return problems;
+}
 
 async function resizeAndZip(page: Page): Promise<string[]> {
   await chooseFiles(
@@ -31,17 +47,7 @@ test('no request carries image data or a file name, and it works offline', async
   context,
   baseURL,
 }) => {
-  const origin = new URL(baseURL!).origin;
-  const problems: string[] = [];
-  context.on('request', (request) => {
-    const url = request.url();
-    if (/^(blob|data):/.test(url)) return;
-    if (new URL(url).origin !== origin) problems.push(`another origin: ${url}`);
-    if (!['GET', 'HEAD'].includes(request.method())) problems.push(`${request.method()}: ${url}`);
-    if (request.postDataBuffer()) problems.push(`a request body: ${url}`);
-    const plain = decodeURIComponent(url);
-    for (const stem of stems) if (plain.includes(stem)) problems.push(`a file name: ${url}`);
-  });
+  const problems = watchRequests(context, new URL(baseURL!).origin, stems);
 
   await page.goto('/tools/image-resizer/');
   expect(await resizeAndZip(page)).toHaveLength(5);
@@ -51,5 +57,63 @@ test('no request carries image data or a file name, and it works offline', async
   await page.getByRole('button', { name: 'Start over' }).click();
   expect(await resizeAndZip(page)).toHaveLength(5);
 
+  expect(problems).toEqual([]);
+});
+
+/**
+ * The WebAssembly codecs are fetched from this site too, only when a file needs them: the AVIF
+ * and MozJPEG encoders, oxipng, and in Chromium the HEIC decoder. Once a worker has loaded one,
+ * it works offline. A worker that hasn't needs the HTTP cache, which Chromium's offline mode still
+ * answers but Playwright's WebKit doesn't, so WebKit runs these with a single worker.
+ */
+const CODEC_FILES = ['photo.heic', 'noisy.png', 'noisy.jpg'];
+
+/** The engine runs min(4, cores − 1) workers, so two cores give one. */
+async function oneWorkerInWebKit(page: Page, browserName: string) {
+  if (browserName !== 'webkit') return;
+  await page.addInitScript(() =>
+    Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => 2 }),
+  );
+}
+
+async function runTwice(page: Page, context: BrowserContext, button: string, done: string) {
+  for (const offline of [false, true]) {
+    await context.setOffline(offline);
+    await page.getByRole('button', { name: button }).click();
+    await expect(page.getByRole('heading', { name: done })).toBeVisible({ timeout: 150_000 });
+    const zip = unzipSync((await download(page, 'Download all (ZIP)')).bytes);
+    expect(Object.keys(zip), offline ? 'offline' : 'online').toHaveLength(CODEC_FILES.length);
+    await page.getByRole('button', { name: 'Change settings' }).click();
+  }
+}
+
+test('the converter’s codecs come from this site and keep working offline', async ({
+  page,
+  context,
+  baseURL,
+  browserName,
+}) => {
+  test.setTimeout(300_000);
+  const problems = watchRequests(context, new URL(baseURL!).origin, CODEC_FILES.map(stemOf));
+  await oneWorkerInWebKit(page, browserName);
+  await page.goto('/tools/image-converter/');
+  await chooseFiles(page, CODEC_FILES.map(fixturePath));
+  await page.getByRole('radio', { name: 'AVIF', exact: true }).click();
+  await runTwice(page, context, 'Convert 3 images to AVIF', '3 images converted');
+  expect(problems).toEqual([]);
+});
+
+test('the compressor’s codecs come from this site and keep working offline', async ({
+  page,
+  context,
+  baseURL,
+  browserName,
+}) => {
+  test.setTimeout(300_000);
+  const problems = watchRequests(context, new URL(baseURL!).origin, CODEC_FILES.map(stemOf));
+  await oneWorkerInWebKit(page, browserName);
+  await page.goto('/tools/image-compressor/');
+  await chooseFiles(page, CODEC_FILES.map(fixturePath));
+  await runTwice(page, context, 'Compress 3 images', '3 images compressed');
   expect(problems).toEqual([]);
 });

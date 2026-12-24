@@ -5,19 +5,26 @@ import type { Page } from '@playwright/test';
 import gifenc from 'gifenc';
 import { encodeBmp } from '../src/lib/image/bmp';
 import { withExifOrientation } from '../src/lib/image/orientation';
+import type { OutputFormat } from '../src/lib/image/types';
 import { encodePngRows } from './png';
 
 /**
  * Test images, generated (never checked in): JPEG, PNG and WebP come from a real browser's
  * canvas, the rest from small encoders here. Every picture has a red square in its stored
  * top-left corner, so orientation can be checked after processing.
+ *
+ * The HEIC photos are the exception: no browser or library here can write HEIC, so they are
+ * checked in under e2e/assets. They were made on macOS from the generated photo-01.jpg and
+ * rotated.jpg with `sips -s format heic -s formatOptions 70 <in>.jpg --out <out>.heic`, so
+ * rotated.heic stores 1600 × 1200 with a 90° rotation (irot) and an Exif item.
  */
 
 export const FIXTURES_DIR = fileURLToPath(new URL('./.fixtures/', import.meta.url));
+const ASSETS_DIR = fileURLToPath(new URL('./assets/', import.meta.url));
 /** Bump when the fixtures change, so old copies are rebuilt. */
-const VERSION = '1';
+const VERSION = '4';
 
-export type OutFormat = 'jpeg' | 'png' | 'webp' | 'bmp';
+export type OutFormat = OutputFormat;
 export type Expected =
   { name: string; format: OutFormat; width: number; height: number } | { error: true };
 
@@ -29,8 +36,14 @@ type Source =
       height: number;
       alpha?: boolean;
       orientation?: number;
+      /** Grain over the gradient, so the picture compresses like a photo, not a flat graphic. */
+      noise?: boolean;
     }
   | { kind: 'gif'; width: number; height: number; frames: number }
+  | { kind: 'animated-webp'; width: number; height: number; frames: number }
+  | { kind: 'asset'; name: string }
+  /** A checked-in asset cut short: its header is whole, its picture data isn't. */
+  | { kind: 'truncated-asset'; name: string }
   | { kind: 'bmp'; width: number; height: number }
   | { kind: 'large-png'; width: number; height: number }
   | { kind: 'text'; text: string }
@@ -102,11 +115,11 @@ export const BATCH: Fixture[] = [
     source: { kind: 'canvas', type: 'image/png', width: 1000, height: 800, alpha: true },
     expect: { name: 'transparent-800x640.png', format: 'png', width: 800, height: 640 },
   },
-  // Animated GIF: first frame, saved as PNG (GIF output comes later).
+  // Animated GIF: first frame, saved as a still GIF.
   {
     file: 'animated.gif',
     source: { kind: 'gif', width: 400, height: 300, frames: 3 },
-    expect: { name: 'animated-400x300.png', format: 'png', width: 400, height: 300 },
+    expect: { name: 'animated-400x300.gif', format: 'gif', width: 400, height: 300 },
   },
   // Safari's canvas writes PNG when asked for WebP: this one must still be a real WebP.
   {
@@ -168,6 +181,26 @@ export const BATCH: Fixture[] = [
   { file: 'corrupt.jpg', source: { kind: 'corrupt' }, expect: { error: true } },
 ];
 
+/** More test images for the compressor and converters, beyond the resizer's batch. */
+export const EXTRA: { file: string; source: Source }[] = [
+  {
+    file: 'noisy.jpg',
+    source: { kind: 'canvas', type: 'image/jpeg', width: 1200, height: 900, noise: true },
+  },
+  {
+    file: 'noisy.png',
+    source: { kind: 'canvas', type: 'image/png', width: 600, height: 400, noise: true },
+  },
+  {
+    file: 'transparent.webp',
+    source: { kind: 'canvas', type: 'image/webp', width: 800, height: 600, alpha: true },
+  },
+  { file: 'animated.webp', source: { kind: 'animated-webp', width: 400, height: 300, frames: 2 } },
+  { file: 'photo.heic', source: { kind: 'asset', name: 'photo.heic' } },
+  { file: 'rotated.heic', source: { kind: 'asset', name: 'rotated.heic' } },
+  { file: 'broken.heic', source: { kind: 'truncated-asset', name: 'photo.heic' } },
+];
+
 export const fixturePath = (file: string) => join(FIXTURES_DIR, file);
 
 /** Draws a test picture in the browser and returns the encoded file. */
@@ -175,7 +208,7 @@ async function canvasImage(
   page: Page,
   s: Extract<Source, { kind: 'canvas' }>,
 ): Promise<Uint8Array> {
-  const base64 = await page.evaluate(async ({ type, width, height, alpha }) => {
+  const base64 = await page.evaluate(async ({ type, width, height, alpha, noise }) => {
     const canvas = new OffscreenCanvas(width, height);
     const ctx = canvas.getContext('2d')!;
     if (alpha) {
@@ -190,6 +223,18 @@ async function canvasImage(
       g.addColorStop(1, '#22c55e');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, width, height);
+    }
+    if (noise) {
+      // The same grain every time: a small linear congruential generator, not Math.random.
+      const image = ctx.getImageData(0, 0, width, height);
+      let seed = 42;
+      for (let i = 0; i < image.data.length; i += 4) {
+        for (let c = 0; c < 3; c++) {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          image.data[i + c] = Math.max(0, Math.min(255, image.data[i + c]! + (seed >>> 25) - 64));
+        }
+      }
+      ctx.putImageData(image, 0, 0);
     }
     const marker = Math.round(Math.min(width, height) / 8);
     ctx.fillStyle = '#ff0000';
@@ -223,6 +268,70 @@ function gif(width: number, height: number, frames: number): Uint8Array {
   }
   encoder.finish();
   return encoder.bytes();
+}
+
+const ascii = (b: Uint8Array, at: number, length: number) =>
+  String.fromCharCode(...b.subarray(at, at + length));
+
+/** A RIFF chunk: four-character type, little-endian size, data, and a pad byte to an even size. */
+function riffChunk(type: string, data: Uint8Array): Uint8Array {
+  const out = new Uint8Array(8 + data.length + (data.length % 2));
+  out.set(new TextEncoder().encode(type), 0);
+  new DataView(out.buffer).setUint32(4, data.length, true);
+  out.set(data, 8);
+  return out;
+}
+
+const u24 = (v: number) => [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff];
+
+/** The chunks of a WebP, after its 12-byte RIFF header. */
+function webpChunks(file: Uint8Array): { type: string; data: Uint8Array }[] {
+  const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
+  const chunks = [];
+  for (let at = 12; at + 8 <= file.length;) {
+    const size = view.getUint32(at + 4, true);
+    chunks.push({ type: ascii(file, at, 4), data: file.subarray(at + 8, at + 8 + size) });
+    at += 8 + size + (size % 2);
+  }
+  return chunks;
+}
+
+/**
+ * An animated WebP: each frame is a still WebP from the browser's canvas, its VP8 image chunk
+ * wrapped in an ANMF frame, after a VP8X header with the animation flag and an ANIM chunk. The
+ * still's other chunks are left out: Chromium adds VP8X and an sRGB ICCP profile.
+ */
+async function animatedWebp(page: Page, width: number, height: number, frames: number) {
+  const parts: Uint8Array[] = [];
+  for (let f = 0; f < frames; f++) {
+    const still = await canvasImage(page, {
+      kind: 'canvas',
+      type: 'image/webp',
+      width,
+      height,
+      noise: f % 2 === 1,
+    });
+    const vp8 = webpChunks(still).find((chunk) => chunk.type === 'VP8 ');
+    if (!vp8) throw new Error('expected a lossy WebP frame');
+    const header = [...u24(0), ...u24(0), ...u24(width - 1), ...u24(height - 1), ...u24(200), 0];
+    parts.push(riffChunk('ANMF', new Uint8Array([...header, ...riffChunk('VP8 ', vp8.data)])));
+  }
+  const vp8x = riffChunk(
+    'VP8X',
+    new Uint8Array([0x02, 0, 0, 0, ...u24(width - 1), ...u24(height - 1)]),
+  );
+  const anim = riffChunk('ANIM', new Uint8Array([255, 255, 255, 255, 0, 0]));
+  const body = [new TextEncoder().encode('WEBP'), vp8x, anim, ...parts];
+  const size = body.reduce((sum, p) => sum + p.length, 0);
+  const out = new Uint8Array(8 + size);
+  out.set(new TextEncoder().encode('RIFF'), 0);
+  new DataView(out.buffer).setUint32(4, size, true);
+  let at = 8;
+  for (const p of body) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
 }
 
 function bmp(width: number, height: number): Uint8Array {
@@ -278,6 +387,16 @@ async function make(page: Page, source: Source): Promise<Uint8Array> {
       return canvasImage(page, source);
     case 'gif':
       return gif(source.width, source.height, source.frames);
+    case 'animated-webp':
+      return animatedWebp(page, source.width, source.height, source.frames);
+    case 'asset':
+      return new Uint8Array(await readFile(join(ASSETS_DIR, source.name)));
+    case 'truncated-asset': {
+      // Cut off partway through the picture, as an interrupted copy leaves a file. Decoders show
+      // what they have (Safari fills the rest with black), so the engine checks the header.
+      const bytes = new Uint8Array(await readFile(join(ASSETS_DIR, source.name)));
+      return bytes.subarray(0, Math.round(bytes.length * 0.6));
+    }
     case 'bmp':
       return bmp(source.width, source.height);
     case 'large-png':
@@ -294,7 +413,7 @@ export async function makeFixtures(page: Page): Promise<void> {
   const stamp = join(FIXTURES_DIR, '.version');
   if ((await readFile(stamp, 'utf8').catch(() => '')) === VERSION) return;
   await rm(FIXTURES_DIR, { recursive: true, force: true });
-  for (const fixture of BATCH) {
+  for (const fixture of [...BATCH, ...EXTRA]) {
     const path = fixturePath(fixture.file);
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, await make(page, fixture.source));

@@ -8,7 +8,16 @@ export const dynamic = 'force-static';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const url = (p: string) => `${SITE.url}${p}`;
-  const staticPages = ['/', '/tools/', '/blog/', '/about/', '/contact/', '/privacy/', '/terms/'];
+  const staticPages = [
+    '/',
+    '/tools/',
+    '/blog/',
+    '/about/',
+    '/contact/',
+    '/privacy/',
+    '/terms/',
+    '/licenses/',
+  ];
   return [
     ...staticPages.map((p) => ({ url: url(p) })),
     ...categories

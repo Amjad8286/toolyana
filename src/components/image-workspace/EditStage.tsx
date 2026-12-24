@@ -141,7 +141,7 @@ export function EditStage<S>({
       : summary.readable === 0
         ? 'None of these files can be opened.'
         : null;
-  const label = tool.actionLabel(summary.readable || summary.total);
+  const label = tool.actionLabel(summary.readable || summary.total, settings);
   const disabled = reason !== null;
 
   const Options = tool.Options;
@@ -192,8 +192,8 @@ export function EditStage<S>({
         {(batch.manyFiles || batch.manyBytes) && (
           <Alert tone="warning" className="mb-4" title="That’s a big batch">
             {count(summary.total, 'image', 'images')} ({formatBytes(batch.totalBytes)}) may slow
-            your browser down. It will still work: they’re done a few at a time. Splitting them into
-            smaller batches is quicker on phones.
+            your browser down. It will still work: they’re done a few at a time, or one at a time on
+            phones. Splitting them into smaller batches is quicker on phones.
           </Alert>
         )}
 

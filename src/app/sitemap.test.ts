@@ -5,6 +5,8 @@ describe('sitemap', () => {
   it('lists tools and live categories but never account pages', () => {
     const urls = sitemap().map((e) => e.url);
     expect(urls).toContain('https://toolyana.com/tools/image-resizer/');
+    expect(urls).toContain('https://toolyana.com/tools/heic-to-jpg/');
+    expect(urls).toContain('https://toolyana.com/licenses/');
     expect(urls).toContain('https://toolyana.com/category/finance/');
     expect(urls).not.toContain('https://toolyana.com/category/pdf/');
     expect(urls.some((u) => /\/(account|pricing|signin|signup)\//.test(u))).toBe(false);

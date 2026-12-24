@@ -1,6 +1,10 @@
 import eighthPayCommission from '@/tools/eighth-pay-commission/meta';
+import heicToJpg from '@/tools/heic-to-jpg/meta';
+import imageCompressor from '@/tools/image-compressor/meta';
+import imageConverter from '@/tools/image-converter/meta';
 import imageResizer from '@/tools/image-resizer/meta';
 import tipsOvertimeDeduction from '@/tools/tips-overtime-deduction/meta';
+import webpToJpg from '@/tools/webp-to-jpg/meta';
 import { categories, getCategory } from './categories';
 import type { CategorySummary, Tool, ToolIndexItem } from './types';
 
@@ -12,7 +16,15 @@ export type { Faq, Tool } from './types';
  * (src/tools/<name>/meta.ts); adding a tool = import its meta here and register its component in
  * src/components/ToolRenderer.tsx. Server-only: client components get `ToolIndexItem`s instead.
  */
-export const tools: Tool[] = [tipsOvertimeDeduction, eighthPayCommission, imageResizer];
+export const tools: Tool[] = [
+  tipsOvertimeDeduction,
+  eighthPayCommission,
+  imageResizer,
+  imageCompressor,
+  imageConverter,
+  heicToJpg,
+  webpToJpg,
+];
 
 export const getTool = (slug: string) => tools.find((t) => t.slug === slug);
 

@@ -1,7 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Range, Segmented, SelectField } from '@/components/ui/fields';
-import { FORMATS, WRITABLE } from '@/lib/image/formats';
+import { FORMATS, FORMAT_ORDER, WRITABLE } from '@/lib/image/formats';
 import type { FormatChoice, InputFormat, OutputFormat } from '@/lib/image/types';
 
 /** Option controls shared by the image tools. */
@@ -99,8 +99,25 @@ export interface OutputValue {
 
 const LOSSY_INPUTS: ReadonlySet<InputFormat> = new Set(['jpeg', 'webp', 'avif', 'heic']);
 
-/** The writable formats, in the order people look for them. */
-const FORMAT_ORDER: OutputFormat[] = ['jpeg', 'png', 'webp', 'bmp'];
+/** What to know about a format before choosing it. */
+export function formatHint(format: OutputFormat): string {
+  switch (format) {
+    case 'jpeg':
+      return 'Best for photos. See-through areas are filled with a colour.';
+    case 'png':
+      return 'Keeps every detail and transparency. Best for screenshots and logos.';
+    case 'webp':
+      return 'Smaller than JPG and PNG, with transparency. Works in every current browser.';
+    case 'avif':
+      return 'The smallest files, with transparency, but slower to make. Works in current browsers.';
+    case 'gif':
+      return 'Up to 256 colours, so best for simple graphics. Saves one still frame.';
+    case 'bmp':
+      return 'Uncompressed, so files are large. For older programs that need it.';
+    case 'ico':
+      return 'For website and Windows icons: 16 to 256 px in one file. Larger images are shrunk.';
+  }
+}
 
 export function formatLabel(format: FormatChoice): string {
   return format === 'original' ? 'Same as original' : FORMATS[format].label;
@@ -146,8 +163,8 @@ export function OutputOptions({
         />
         <p className="mt-1.5 text-xs leading-5 text-fg-subtle">
           {value.format === 'original'
-            ? 'GIF, SVG, AVIF and HEIC files are saved as PNG or JPG.'
-            : `Every image is saved as ${FORMATS[value.format].label}.`}
+            ? 'SVG and HEIC files are saved as PNG or JPG.'
+            : formatHint(value.format)}
         </p>
       </div>
       {lossy && (
@@ -159,7 +176,7 @@ export function OutputOptions({
           value={value.quality}
           onChange={(quality) => onChange({ ...value, quality })}
           valueLabel={`${value.quality}%`}
-          hint="Lower makes smaller files. Most photos look the same at 85%. PNG and BMP ignore this."
+          hint="Lower makes smaller files. Most photos look the same at 85%. PNG, GIF, BMP and ICO ignore this."
         />
       )}
       {flattens && (

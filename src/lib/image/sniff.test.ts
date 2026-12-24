@@ -173,6 +173,35 @@ function heif(major: string, compatible: string[], sizes: [number, number][], ir
   );
 }
 
+/**
+ * A HEIC laid out the way iPhones write it: an `iinf` naming an image and an Exif item, an `iloc`
+ * pointing at the Exif payload in `mdat`, and that payload: a 4-byte offset, "Exif\0\0", TIFF.
+ */
+function heicWithExif({
+  gps = false,
+  orientation,
+}: Partial<{ gps: boolean; orientation: number }> = {}) {
+  const infe = (id: number, type: string) =>
+    box('infe', [2, 0, 0, 0, ...u16be(id), ...u16be(0), ...ascii(type), 0]);
+  const payload = [...u32be(6), ...ascii('Exif'), 0, 0, ...tiff({ gps, orientation })];
+  const meta = (exifAt: number) =>
+    fullBox('meta', [
+      ...fullBox('hdlr', [0, 0, 0, 0, ...ascii('pict'), ...new Array<number>(13).fill(0)]),
+      ...fullBox('iinf', [...u16be(2), ...infe(1, 'hvc1'), ...infe(2, 'Exif')]),
+      ...fullBox('iloc', [
+        0x44,
+        0x00,
+        ...u16be(2),
+        ...[...u16be(1), ...u16be(0), ...u16be(1), ...u32be(0), ...u32be(0)],
+        ...[...u16be(2), ...u16be(0), ...u16be(1), ...u32be(exifAt), ...u32be(payload.length)],
+      ]),
+      ...box('iprp', box('ipco', fullBox('ispe', [...u32be(4032), ...u32be(3024)]))),
+    ]);
+  const ftyp = box('ftyp', [...ascii('heic'), 0, 0, 0, 0, ...ascii('mif1')]);
+  const exifAt = ftyp.length + meta(0).length + 8;
+  return bytes(ftyp, meta(exifAt), box('mdat', payload));
+}
+
 describe('detectFormat', () => {
   it('recognises each raster format by its first bytes', () => {
     expect(detectFormat(jpeg({ width: 1, height: 1 }))).toBe('jpeg');
@@ -336,6 +365,43 @@ describe('readImageInfo', () => {
       height: 4000,
     });
     expect(readImageInfo(heif('avis', ['avif'], [[100, 100]]))?.animated).toBe(true);
+  });
+
+  it('finds the EXIF item of a HEIC, and whether it holds a location', () => {
+    expect(readImageInfo(heicWithExif({ gps: true }))).toMatchObject({
+      format: 'heic',
+      hasExif: true,
+      hasGps: true,
+    });
+    expect(readImageInfo(heicWithExif())).toMatchObject({ hasExif: true, hasGps: false });
+    expect(readImageInfo(heif('heic', ['mif1'], [[10, 10]]))).toMatchObject({
+      hasExif: false,
+      hasGps: false,
+    });
+  });
+
+  it('knows a HEIC has EXIF even when the EXIF lies past the bytes that were read', () => {
+    const file = heicWithExif({ gps: true });
+    expect(readImageInfo(file.subarray(0, file.length - 20), file.length)).toMatchObject({
+      hasExif: true,
+      hasGps: false,
+    });
+  });
+
+  it('tells when a HEIC ends before the data its header lists, as when a copy was cut off', () => {
+    const file = heicWithExif();
+    expect(readImageInfo(file)?.truncated).toBeUndefined();
+    expect(readImageInfo(file.subarray(0, file.length - 1))?.truncated).toBe(true);
+    // Only the first bytes were read, from a file that is long enough.
+    expect(
+      readImageInfo(file.subarray(0, file.length - 20), file.length)?.truncated,
+    ).toBeUndefined();
+    // A header with no item locations can't say.
+    expect(readImageInfo(heif('heic', ['mif1'], [[10, 10]]))?.truncated).toBeUndefined();
+  });
+
+  it('leaves a HEIC upright: its decoder already turns it by irot, not by EXIF', () => {
+    expect(readImageInfo(heicWithExif({ orientation: 6 }))?.orientation).toBe(1);
   });
 
   it('reads SVG size from width and height, a viewBox, or neither', () => {

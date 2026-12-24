@@ -1,10 +1,14 @@
 import {
+  ArrowRightLeft,
   Calculator,
+  FileImage,
   FileText,
   HandCoins,
   ImageIcon,
   IndianRupee,
   Scaling,
+  Shrink,
+  Smartphone,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -14,12 +18,16 @@ import {
  * (https://lucide.dev/icons) and give it a kebab-case key.
  */
 export const ICONS = {
+  'arrow-right-left': ArrowRightLeft,
   calculator: Calculator,
+  'file-image': FileImage,
   'file-text': FileText,
   'hand-coins': HandCoins,
   image: ImageIcon,
   'indian-rupee': IndianRupee,
   scaling: Scaling,
+  shrink: Shrink,
+  smartphone: Smartphone,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

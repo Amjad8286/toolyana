@@ -62,6 +62,7 @@ export function SiteFooter() {
           links={[
             { href: '/privacy/', label: 'Privacy policy' },
             { href: '/terms/', label: 'Terms of use' },
+            { href: '/licenses/', label: 'Open-source licences' },
           ]}
         />
         <div className="rounded-card bg-accent-soft p-5 sm:col-span-2 lg:col-span-1">

@@ -17,10 +17,10 @@ export interface ToolDefinition<S> {
   /** Names the tool's session, so its files stay while the visitor moves between pages. */
   id: string;
   defaults: S;
-  /** The main button: "Resize 12 images". */
-  actionLabel: (count: number) => string;
+  /** The main button: "Resize 12 images", "Convert 3 images to WebP". */
+  actionLabel: (count: number, settings: S) => string;
   /** The results heading while working: "Resizing 12 images…". */
-  busyLabel: (count: number) => string;
+  busyLabel: (count: number, settings: S) => string;
   /** The verb for finished files: "resized" in "12 images resized". */
   doneVerb: string;
   /** The ZIP's name, without ".zip". */
