@@ -14,6 +14,7 @@ import {
   InputsPanel,
   MoreOptions,
   ResultPanel,
+  type Step,
 } from '@/components/calculator/Shell';
 import { SourceNote } from '@/components/calculator/SourceNote';
 import { StickyResultBar } from '@/components/calculator/StickyResultBar';
@@ -25,7 +26,6 @@ import {
   TaxNotes,
   TaxYearField,
   taxSteps,
-  type Step,
 } from '@/components/calculator/UsTax';
 import { useCalculatorState } from '@/components/calculator/useCalculatorState';
 import { Alert } from '@/components/ui/Alert';

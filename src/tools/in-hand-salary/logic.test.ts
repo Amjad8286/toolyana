@@ -2,21 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { parseNumberInput } from '@/lib/calculator/format';
 import {
   calculateSalary,
-  incomeTax,
   professionalTax,
-  roundToTen,
-  slabTax,
   type SalaryInput,
   type SalaryOutcome,
   type SalaryResult,
 } from './logic';
-import { TAX_YEARS } from './rates';
 import { EXAMPLE } from './state';
 
 // The worked examples' assumptions: new regime, Maharashtra (₹2,500 a year), employer PF at the
 // ceiling and gratuity inside CTC, basic 50%, no variable pay, the 50% wage rule on.
 const base: SalaryInput = { ...EXAMPLE };
-const rules = TAX_YEARS[0]!.value;
 
 function ok(outcome: SalaryOutcome): SalaryResult {
   if (outcome.status !== 'ok') {
@@ -65,132 +60,6 @@ describe('worked examples', () => {
     const ctc = parseNumberInput('₹13,60,000');
     expect(ctc).toBe(1_360_000);
     expect(run({ ctc: ctc as number }).chosen.inHandMonth).toBe(102_987);
-  });
-});
-
-describe('rounding (section 516)', () => {
-  it('drops the paise, then rounds to the nearest ₹10, five up', () => {
-    expect(roundToTen(121_630_769)).toBe(1_216_310); // ₹12,16,307.69
-    expect(roundToTen(1_696_240)).toBe(16_960); // ₹16,962.40
-    expect(roundToTen(120_000_499)).toBe(1_200_000); // ₹12,00,004.99
-    expect(roundToTen(120_000_500)).toBe(1_200_010); // ₹12,00,005
-    expect(roundToTen(1_696_500)).toBe(16_970);
-    expect(roundToTen(0)).toBe(0);
-  });
-});
-
-describe('new regime slabs, one rupee either side', () => {
-  const slabs = rules.newRegime.slabs;
-  // Tax in paise: one rupee into a band adds its rate in paise.
-  it.each([
-    [400_000, 0],
-    [400_001, 5],
-    [800_000, 2_000_000],
-    [800_001, 2_000_010],
-    [1_200_000, 6_000_000],
-    [1_200_001, 6_000_015],
-    [1_600_000, 12_000_000],
-    [1_600_001, 12_000_020],
-    [2_000_000, 20_000_000],
-    [2_000_001, 20_000_025],
-    [2_400_000, 30_000_000],
-    [2_400_001, 30_000_030],
-  ])('₹%i → %i paise', (income, paise) => {
-    expect(slabTax(income, slabs)).toBe(paise);
-  });
-});
-
-describe('old regime slabs by age', () => {
-  it.each([
-    ['under60', 250_000, 0],
-    ['under60', 250_001, 0], // ₹0.05 of tax, then the rebate
-    ['under60', 600_000, 33_800],
-    ['60to79', 300_000, 0],
-    ['60to79', 600_000, 31_200],
-    ['80plus', 500_000, 0],
-    ['80plus', 600_000, 20_800],
-  ] as const)('%s at ₹%i: ₹%i', (age, income, tax) => {
-    expect(incomeTax(income, 'old', age).total).toBe(tax);
-  });
-
-  it('slab tax at each old-regime boundary', () => {
-    const under60 = rules.oldRegime.slabs.under60;
-    expect(slabTax(500_000, under60)).toBe(1_250_000);
-    expect(slabTax(500_001, under60)).toBe(1_250_020);
-    expect(slabTax(1_000_000, under60)).toBe(11_250_000);
-    expect(slabTax(1_000_001, under60)).toBe(11_250_030);
-  });
-});
-
-describe('rebate (section 156)', () => {
-  it('new regime: nil tax up to ₹12 lakh', () => {
-    expect(incomeTax(1_200_000, 'new', 'under60')).toMatchObject({
-      slabTax: 6_000_000,
-      rebate: 6_000_000,
-      total: 0,
-    });
-  });
-
-  it('new regime, just above: the tax is limited to the income over ₹12 lakh, plus cess', () => {
-    const tax = incomeTax(1_200_010, 'new', 'under60');
-    expect(tax.afterRebate).toBe(1_000); // ₹10
-    expect(tax.rebateRelief).toBe(true);
-    expect(tax.total).toBe(10); // ₹10.40
-  });
-
-  it('new regime: the relief ends where the slab tax drops below the excess', () => {
-    const inside = incomeTax(1_270_580, 'new', 'under60');
-    expect(inside.rebateRelief).toBe(true);
-    expect(inside.total).toBe(73_400); // ₹70,580 + 4%
-    const beyond = incomeTax(1_270_590, 'new', 'under60');
-    expect(beyond.rebateRelief).toBe(false);
-    expect(beyond.rebate).toBe(0);
-    expect(beyond.total).toBe(73_410); // ₹70,588.50 + 4%
-  });
-
-  it('old regime: up to ₹12,500 at ₹5 lakh, none above, no marginal relief', () => {
-    expect(incomeTax(500_000, 'old', 'under60').total).toBe(0);
-    const above = incomeTax(500_010, 'old', 'under60');
-    expect(above.rebate).toBe(0);
-    expect(above.total).toBe(13_000); // ₹12,502 + 4% = ₹13,002.08
-  });
-});
-
-describe('surcharge with marginal relief', () => {
-  it.each([
-    // [regime, income, tax]
-    ['new', 5_000_000, 1_123_200],
-    ['new', 5_000_010, 1_123_210],
-    ['new', 10_000_000, 2_951_520],
-    ['new', 10_000_010, 2_951_530],
-    ['new', 20_000_000, 6_673_680],
-    ['new', 20_000_010, 6_673_690],
-    ['old', 5_000_000, 1_365_000],
-    ['old', 5_000_010, 1_365_010],
-    ['old', 50_000_000, 19_256_250],
-    ['old', 50_000_010, 19_256_260],
-  ] as const)('%s regime at ₹%i: ₹%i', (regime, income, tax) => {
-    expect(incomeTax(income, regime, 'under60').total).toBe(tax);
-  });
-
-  it('relief only near the threshold', () => {
-    const near = incomeTax(5_000_010, 'new', 'under60');
-    expect(near.surchargeRate).toBe(10);
-    expect(near.surchargeRelief).toBeGreaterThan(0);
-    const clear = incomeTax(5_200_000, 'new', 'under60');
-    expect(clear.surchargeRelief).toBe(0);
-    expect(clear.surcharge).toBe(11_400_000); // 10% of ₹11,40,000
-    expect(clear.total).toBe(1_304_160);
-  });
-
-  it('no 37% rate in the new regime', () => {
-    expect(incomeTax(50_000_010, 'new', 'under60').surchargeRate).toBe(25);
-    expect(incomeTax(50_000_010, 'old', 'under60').surchargeRate).toBe(37);
-  });
-
-  it('cess is 4% of tax plus surcharge', () => {
-    const tax = incomeTax(10_000_000, 'new', 'under60');
-    expect(tax.cess).toBe(11_352_000); // 4% of ₹28,38,000
   });
 });
 

@@ -186,6 +186,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
           })
           .click();
         await expect(page.getByRole('heading', { name: /^3 images [a-z]+$/ })).toBeVisible();
+        // Playwright scrolls to reach the button, and where it stops varies. Axe measures only the
+        // part of a link that isn't under the sticky header, so start from the top.
+        await page.evaluate(() => window.scrollTo(0, 0));
         expect(await problems(page), 'done').toEqual([]);
       });
     }

@@ -70,7 +70,7 @@ const meta = {
     },
   ],
   disclaimer:
-    'An estimate, not tax or payroll advice. Your employer’s salary structure, its PF and gratuity rules and the tax it deducts each month can differ. This does not cover other income, capital gains, perquisites such as a company car or housing, or non-residents. Check your pay slip and Form 16, or ask a tax professional. Toolyana is not connected with the Income Tax Department, EPFO, ESIC or any government.',
+    'An estimate, not tax or payroll advice. Your employer’s salary structure, its PF and gratuity rules and the tax it deducts each month can differ. This does not cover other income, capital gains, perquisites such as a company car or housing, or non-residents. Check your pay slip and Form 130 (earlier Form 16), or ask a tax professional. Toolyana is not connected with the Income Tax Department, EPFO, ESIC or any government.',
 } satisfies Tool;
 
 export default meta;

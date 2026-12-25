@@ -10,6 +10,8 @@ Free, fast and private online tools: calculators for tax, pay, roofing and AI co
 | ----------------------------------------- | ----------------------------------------------- | ------ |
 | GST Calculator                            | `/tools/gst-calculator`                         | India  |
 | In-Hand Salary Calculator                 | `/tools/in-hand-salary-calculator`              | India  |
+| Income Tax Calculator for India           | `/tools/income-tax-calculator-india`            | India  |
+| Gratuity Calculator for India             | `/tools/gratuity-calculator`                    | India  |
 | No Tax on Tips & Overtime Calculator      | `/tools/no-tax-on-tips-overtime-calculator`     | US     |
 | Car Loan Interest Deduction Calculator    | `/tools/car-loan-interest-deduction-calculator` | US     |
 | $6,000 Senior Deduction Calculator        | `/tools/senior-deduction-calculator`            | US     |
@@ -27,7 +29,7 @@ Free, fast and private online tools: calculators for tax, pay, roofing and AI co
 | Watermark                                 | `/tools/image-watermark`                        | Global |
 | Photo Editor                              | `/tools/photo-editor`                           | Global |
 
-The nine calculators are also together at `/calculators/`: see [Calculators](#calculators). The image tools work on many images at once, entirely in the browser: see [Image tools](#image-tools).
+The eleven calculators are also together at `/calculators/`: see [Calculators](#calculators). The image tools work on many images at once, entirely in the browser: see [Image tools](#image-tools).
 
 ## Getting started
 
@@ -109,7 +111,7 @@ See [CLAUDE.md](CLAUDE.md#adding-a-tool): one folder in `src/tools` (with its `m
 
 ## Calculators
 
-The nine calculators share one shell, `src/components/calculator/`, and each appears twice. Its own page, `/tools/<slug>/`, is the one search engines list. The hub at `/calculators/` shows them all, picks one with `?tool=<slug>`, and keeps what was typed in each while the visitor switches. The hub's order, short names and groups are in `src/data/calculators.ts`, and `src/components/calculator/registry.tsx` loads a calculator's code only when it is shown.
+The eleven calculators share one shell, `src/components/calculator/`, and each appears twice. Its own page, `/tools/<slug>/`, is the one search engines list. The hub at `/calculators/` shows them all, picks one with `?tool=<slug>`, and keeps what was typed in each while the visitor switches. The hub's order, short names and groups are in `src/data/calculators.ts`, and `src/components/calculator/registry.tsx` loads a calculator's code only when it is shown.
 
 - Each tool's `logic.ts` is pure. It takes the inputs and a date and returns every line that the breakdown and "How we worked this out" show, so the page never works anything out again. Money is worked out in whole numbers: paise, cents, or millionths of a dollar for LLM prices.
 - **No entered value leaves the device.** No calculator calls a server. "Copy link" puts numbers and choices in the address's hash (never typed text, such as an LLM prompt), only when pressed, and a page that opens such a link clears the hash once it has read it. Analytics loads only on toolyana.com, and never while such a link is in the address. The privacy tests in `e2e/calculators.spec.ts` and `e2e/analytics.spec.ts` check this.
@@ -119,17 +121,18 @@ The nine calculators share one shell, `src/components/calculator/`, and each app
 
 Every rate, slab, cap and price is in the tool's `rates.ts` (or, when several calculators use it, in `src/lib/`), as a `Dated` entry (`src/lib/calculator/effective.ts`). Each entry has a `value`, an `effectiveFrom` date, an optional `effectiveTo` (the last day, inclusive), a `source` and a `checked` date. The calculator picks the entry in force on the visitor's own date, so a new rate can go in before it starts. The roof calculator's code rule names its IRC edition instead, because each city, county or state adopts the code on its own date.
 
-| Calculator                                                      | What changes                                                  | When to check                                                                                                                                                                 | File                                       |
-| --------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| GST                                                             | Rates                                                         | After each GST Council meeting, and when a rate notification comes out                                                                                                        | `src/tools/gst/rates.ts`                   |
-| In-hand salary                                                  | Income tax slabs, rebate, standard deduction, surcharge, cess | Each tax year starts on 1 April. Read the Finance Bill after the Budget (usually 1 February), then the Finance Act once passed                                                | `src/tools/in-hand-salary/rates.ts`        |
-| In-hand salary                                                  | PF and ESI wage ceilings, professional tax                    | When the labour ministry, ESIC or a state changes them. States often do it in their budgets, in February and March                                                            | `src/tools/in-hand-salary/rates.ts`        |
-| US tax (tips and overtime, car loan interest, senior deduction) | Federal tax brackets, standard deduction, the extra at 65     | Each year, when the IRS publishes the year's Revenue Procedure (usually October or November). The Schedule 1-A limits are fixed in the law for 2025 to 2028                   | `src/lib/us-tax/rates.ts`                  |
-| Trump Account                                                   | The $5,000 and $2,500 yearly limits                           | They rise with inflation from 2028. Look for the IRS figures in late 2027. The rules on investments and employer money are still proposed, so check for final regulations too | `src/tools/trump-account/rates.ts`         |
-| 8th Pay Commission                                              | DA and dearness relief                                        | Twice a year, for January and July. Each order comes out a few months later                                                                                                   | `src/tools/eighth-pay-commission/rates.ts` |
-| 8th Pay Commission                                              | The status box, fitment factor and pay matrix                 | When the Commission reports (due around May 2027)                                                                                                                             | `src/tools/eighth-pay-commission/rates.ts` |
-| LLM cost                                                        | Prices and context windows                                    | Any time. Check the providers' pages at least every 45 days                                                                                                                   | `src/tools/llm-cost/rates.ts`              |
-| Roof pitch                                                      | The IRC rule quoted                                           | With each edition of the IRC (every three years; the next is 2027)                                                                                                            | `src/tools/roof-pitch/rates.ts`            |
+| Calculator                                                      | What changes                                                    | When to check                                                                                                                                                                 | File                                       |
+| --------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| GST                                                             | Rates                                                           | After each GST Council meeting, and when a rate notification comes out                                                                                                        | `src/tools/gst/rates.ts`                   |
+| India income tax (income tax and in-hand salary)                | Slabs, rebate, deductions, tax on gains, surcharge, cess        | Each tax year starts on 1 April. See [India's Budget](#indias-budget) below                                                                                                   | `src/lib/india-tax/rates.ts`               |
+| In-hand salary                                                  | PF and ESI wage ceilings, professional tax                      | When the labour ministry, ESIC or a state changes them. States often do it in their budgets, in February and March                                                            | `src/tools/in-hand-salary/rates.ts`        |
+| Gratuity                                                        | The ₹20 lakh limit, the rules for fixed terms and after a death | When the labour ministry notifies a new limit or answers more questions about the Code on Social Security. The tax limit for other gratuity is notified on its own            | `src/tools/gratuity/rates.ts`              |
+| US tax (tips and overtime, car loan interest, senior deduction) | Federal tax brackets, standard deduction, the extra at 65       | Each year, when the IRS publishes the year's Revenue Procedure (usually October or November). The Schedule 1-A limits are fixed in the law for 2025 to 2028                   | `src/lib/us-tax/rates.ts`                  |
+| Trump Account                                                   | The $5,000 and $2,500 yearly limits                             | They rise with inflation from 2028. Look for the IRS figures in late 2027. The rules on investments and employer money are still proposed, so check for final regulations too | `src/tools/trump-account/rates.ts`         |
+| 8th Pay Commission                                              | DA and dearness relief                                          | Twice a year, for January and July. Each order comes out a few months later                                                                                                   | `src/tools/eighth-pay-commission/rates.ts` |
+| 8th Pay Commission                                              | The status box, fitment factor and pay matrix                   | When the Commission reports (due around May 2027)                                                                                                                             | `src/tools/eighth-pay-commission/rates.ts` |
+| LLM cost                                                        | Prices and context windows                                      | Any time. Check the providers' pages at least every 45 days                                                                                                                   | `src/tools/llm-cost/rates.ts`              |
+| Roof pitch                                                      | The IRC rule quoted                                             | With each edition of the IRC (every three years; the next is 2027)                                                                                                            | `src/tools/roof-pitch/rates.ts`            |
 
 **To make a change:**
 
@@ -137,14 +140,26 @@ Every rate, slab, cap and price is in the tool's `rates.ts` (or, when several ca
 2. In the `logic.test.ts` beside it, write a test from a worked example: one in the official text, or one you work out by hand from it. Watch it fail.
 3. Close the old entry with `effectiveTo`, the day before the new one starts. Then add the new entry with its `effectiveFrom` and `source`.
 4. Set `CHECKED` in that `rates.ts` to the day you checked, and `updated` in the `meta.ts` of every tool that uses it.
-5. Check the figures quoted in the tool's `meta.ts` (intro, steps and FAQs) and in its worked examples in `e2e/calculators.spec.ts` or `e2e/us-calculators.spec.ts`.
+5. Check the figures quoted in the tool's `meta.ts` (intro, steps and FAQs) and in its worked examples in `e2e/calculators.spec.ts`, `e2e/india-calculators.spec.ts` or `e2e/us-calculators.spec.ts`.
 6. Run `npm test`, then `npm run build` and the e2e tests.
 
 **Check again even when nothing has changed,** and move `CHECKED` on. Once a check is more than 45 days old (a year for the roof code), the "checked on" line under each result tells visitors that the figures may have changed since. When the last entry runs out, the calculators keep working and say so:
 
-- the salary calculator uses the last tax year's rules, with a warning;
+- the salary and India income tax calculators use the last tax year's rules, with a warning;
 - the US tax calculators work out a year whose brackets aren't published from the year before's, and call it an estimate;
 - the 8th Pay Commission calculator uses the visitor's assumed DA for the months after the last order.
+
+### India's Budget
+
+The Budget usually comes on 1 February and proposes rates for the tax year that starts on 1 April. They are not law until Parliament passes the Finance Act, usually in late March.
+
+**On Budget day:** read the Finance Bill, copy the current set in `src/lib/india-tax/rates.ts`, change what the Bill changes, and put it in `PROPOSED` with the Bill's link. The income tax calculator then shows the visitor's tax now and as proposed, side by side, marked "Proposed in the Budget, not law yet". Its results don't change.
+
+**When the Finance Act passes:**
+
+1. Check the set against the Act, as amendments can change the Bill.
+2. Give the current entry in `TAX_YEARS` its `effectiveTo` (31 March, if it isn't there), add the new set after it with its `effectiveFrom`, and put `PROPOSED` back to `null`. A switch for the tax year appears on the income tax page by itself.
+3. On or after 1 April, move `CHECKED` on, which makes the new year the one the pages open with. Update the year and the figures in the `meta.ts` of the income tax and salary calculators, and in the examples of their tests.
 
 ## Testing
 

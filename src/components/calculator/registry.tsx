@@ -20,6 +20,19 @@ export const CALCULATORS: Record<string, ComponentType> = {
       <CalculatorSkeleton className="min-h-[151rem] md:min-h-[132rem] lg:min-h-[101rem]" />
     ),
   }),
+  'income-tax-calculator-india': dynamic(
+    () => import('@/tools/income-tax-india/IncomeTaxCalculator'),
+    {
+      loading: () => (
+        <CalculatorSkeleton className="min-h-[156rem] md:min-h-[142.5rem] lg:min-h-[91.5rem]" />
+      ),
+    },
+  ),
+  'gratuity-calculator': dynamic(() => import('@/tools/gratuity/GratuityCalculator'), {
+    loading: () => (
+      <CalculatorSkeleton className="min-h-[137.5rem] md:min-h-[126rem] lg:min-h-[80rem]" />
+    ),
+  }),
   'no-tax-on-tips-overtime-calculator': dynamic(
     () => import('@/tools/tips-overtime-deduction/TipsOvertimeCalculator'),
     {

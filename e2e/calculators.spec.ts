@@ -23,6 +23,8 @@ const CAR = 'car-loan-interest-deduction-calculator';
 const SENIOR = 'senior-deduction-calculator';
 const TRUMP = 'trump-account-calculator';
 const SALARY = 'in-hand-salary-calculator';
+const TAX = 'income-tax-calculator-india';
+const GRATUITY = 'gratuity-calculator';
 const LLM = 'llm-token-cost-calculator';
 const ROOF = 'roof-pitch-calculator';
 
@@ -259,6 +261,12 @@ test('typed figures never leave the page or reach its address', async ({
   await page.locator('#sal-ctc').pressSequentially('73914');
   await page.getByRole('radio', { name: 'Old regime' }).click();
   await page.locator('#sal-rent').fill('73914');
+  await hubLink(page, /income tax/i).click();
+  await panel(page, TAX).locator('#tax-salary').fill('73914');
+  await panel(page, TAX).locator('summary', { hasText: 'Capital gains' }).click();
+  await panel(page, TAX).locator('#tax-listed-long').fill('73914');
+  await hubLink(page, /gratuity/i).click();
+  await panel(page, GRATUITY).locator('#grat-basic').fill('73914');
   await hubLink(page, /Roof pitch/i).click();
   await panel(page, ROOF).locator('#roof-pitch').fill('73914');
   await panel(page, ROOF).getByRole('radio', { name: 'Rise and run', exact: true }).click();
@@ -940,6 +948,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       // Each stays in the page once opened, so this also finds clashes between them.
       const opened: [RegExp, string, string][] = [
         [/in-hand salary/i, SALARY, '#sal-ctc'],
+        [/income tax/i, TAX, '#tax-salary'],
+        [/gratuity/i, GRATUITY, '#grat-basic'],
         [/tips and overtime/i, TIPS, '#tips-magi'],
         [/car loan interest/i, CAR, '#car-magi'],
         [/senior deduction/i, SENIOR, '#senior-magi'],

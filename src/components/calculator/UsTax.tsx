@@ -5,6 +5,7 @@ import type { BaseDeduction, TaxChange } from '@/lib/us-tax/logic';
 import { TAX_YEAR_LIST, yearRules, type FilingStatus, type TaxYear } from '@/lib/us-tax/rates';
 import { bracketWorking, STATUS_NAME, STATUS_OPTIONS, usd } from '@/lib/us-tax/text';
 import { CompareTable } from './CompareTable';
+import type { Step } from './Shell';
 
 /**
  * What the US tax calculators share on screen: the questions every one of them asks (tax year,
@@ -171,12 +172,6 @@ export function TaxComparison({
       ]}
     />
   );
-}
-
-export interface Step {
-  label: ReactNode;
-  working: ReactNode;
-  result: ReactNode;
 }
 
 /** From MAGI to the tax saved, for "How we worked this out". `it` is "it" or "them". */

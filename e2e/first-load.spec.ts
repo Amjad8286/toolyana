@@ -10,6 +10,8 @@ import { expect, test, type Page } from '@playwright/test';
 const MARKERS: Record<string, string> = {
   'gst-calculator': 'Paise left over from rounding each tax',
   'in-hand-salary-calculator': 'Enter your yearly CTC to see your in-hand pay',
+  'income-tax-calculator-india': 'Enter your income to see your tax in both regimes',
+  'gratuity-calculator': 'Enter the basic pay and the years of service',
   'no-tax-on-tips-overtime-calculator': 'Check you qualify',
   'car-loan-interest-deduction-calculator': 'Does your loan qualify?',
   'senior-deduction-calculator': 'My Social Security number is on the return',
@@ -82,6 +84,8 @@ for (const slug of Object.keys(MARKERS)) {
 const SUITE = [
   'gst-calculator',
   'in-hand-salary-calculator',
+  'income-tax-calculator-india',
+  'gratuity-calculator',
   'no-tax-on-tips-overtime-calculator',
   'car-loan-interest-deduction-calculator',
   'senior-deduction-calculator',

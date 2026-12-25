@@ -4,6 +4,7 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 import { BreakdownBar, type BarSegment, type BarTone } from '@/components/calculator/BreakdownBar';
 import { CalculatorLink } from '@/components/calculator/CalculatorLink';
 import { CompareTable } from '@/components/calculator/CompareTable';
+import { AgeField, incomeTaxSteps, OldRegimeDeductions } from '@/components/calculator/IndiaTax';
 import { LiveSummary } from '@/components/calculator/LiveSummary';
 import { ResultActions } from '@/components/calculator/ResultActions';
 import {
@@ -14,6 +15,7 @@ import {
   InputsPanel,
   MoreOptions,
   ResultPanel,
+  type Step,
 } from '@/components/calculator/Shell';
 import { SourceNote } from '@/components/calculator/SourceNote';
 import { StickyResultBar } from '@/components/calculator/StickyResultBar';
@@ -24,7 +26,8 @@ import { FieldLabel } from '@/components/ui/FieldLabel';
 import { Checkbox, MoneyField, NumberField, Segmented, SelectField } from '@/components/ui/fields';
 import { countChanged } from '@/lib/calculator/changed';
 import { localIsoDate } from '@/lib/calculator/effective';
-import { formatMoney, formatPercent } from '@/lib/calculator/format';
+import { formatPercent } from '@/lib/calculator/format';
+import { REGIME_NAME, rupees } from '@/lib/india-tax/text';
 import {
   calculateSalary,
   type RegimeResult,
@@ -43,7 +46,7 @@ import {
   type StateKey,
 } from './rates';
 import { EXAMPLE, SALARY_ID, SCHEMA } from './state';
-import { REGIME_NAME, rupees, salaryText } from './summary';
+import { salaryText } from './summary';
 
 const SLUG = 'in-hand-salary-calculator';
 
@@ -111,8 +114,6 @@ const PT_SOURCE: Partial<Record<StateKey, SourceKey>> = {
 
 const noSubscription = () => () => {};
 
-/** Paise with their paise, for the working: ₹652.40. */
-const exact = (paise: number) => formatMoney(paise / 100, 'INR', { decimals: 'auto' });
 const minus = (paise: number) => (paise > 0 ? `−${rupees(paise)}` : rupees(0));
 
 export default function SalaryCalculator() {
@@ -417,66 +418,16 @@ function OldRegimeFields({
           }
         />
       </div>
-      <MoneyField
-        id="sal-investments"
-        label="80C investments, a year"
-        info="Section 123 of the Income-tax Act, 2025 (earlier 80C): PPF, ELSS funds, life insurance, tuition fees, home-loan principal and the like, up to ₹1,50,000 with your PF."
-        currency="INR"
-        value={state.investments}
-        onChange={(investments) => update({ investments })}
-        error={errors.investments}
-        hint={
+      <OldRegimeDeductions
+        idPrefix="sal"
+        value={state}
+        onChange={update}
+        errors={errors}
+        investmentsHint={
           pf !== null && pf > 0
             ? `Your PF, ${rupees(pf)} a year, already counts. Add the rest.`
             : 'Your PF already counts. Add the rest.'
         }
-      />
-      <MoneyField
-        id="sal-health-self"
-        label="Health insurance for you and family, a year"
-        info="Section 126 (earlier 80D): up to ₹25,000, or ₹50,000 from age 60."
-        currency="INR"
-        words={false}
-        value={state.healthSelf}
-        onChange={(healthSelf) => update({ healthSelf })}
-        error={errors.healthSelf}
-      />
-      <div className="space-y-3">
-        <MoneyField
-          id="sal-health-parents"
-          label="Health insurance for parents, a year"
-          info="Section 126 (earlier 80D): up to ₹25,000 more, or ₹50,000 when they are 60 or older."
-          currency="INR"
-          words={false}
-          value={state.healthParents}
-          onChange={(healthParents) => update({ healthParents })}
-          error={errors.healthParents}
-        />
-        <Checkbox
-          id="sal-parents-senior"
-          checked={state.parentsSenior}
-          onChange={(parentsSenior) => update({ parentsSenior })}
-          label="My parents are 60 or older"
-        />
-      </div>
-      <MoneyField
-        id="sal-own-nps"
-        label="Your own NPS, a year"
-        info="Section 124(3) (earlier 80CCD(1B)): up to ₹50,000, on top of the ₹1,50,000 limit."
-        currency="INR"
-        words={false}
-        value={state.ownNps}
-        onChange={(ownNps) => update({ ownNps })}
-        error={errors.ownNps}
-      />
-      <MoneyField
-        id="sal-home-loan"
-        label="Home-loan interest, a year"
-        info="Section 22(2) (earlier 24(b)): interest on a loan for the home you live in, up to ₹2,00,000."
-        currency="INR"
-        value={state.homeLoan}
-        onChange={(homeLoan) => update({ homeLoan })}
-        error={errors.homeLoan}
       />
     </>
   );
@@ -617,26 +568,7 @@ function MoreFields({
         error={errors.otherDeductions}
         hint="Such as group insurance, a meal card or a loan from your employer."
       />
-      <div>
-        <FieldLabel
-          id="sal-age"
-          as="span"
-          labelId="sal-age-label"
-          label="Your age"
-          info="In the old regime, tax starts at ₹3 lakh from age 60 and ₹5 lakh from 80, and health insurance limits rise. The new regime is the same at every age."
-        />
-        <Segmented
-          label="Your age"
-          labelledBy="sal-age-label"
-          value={state.age}
-          onChange={(age) => update({ age })}
-          options={[
-            { value: 'under60', label: 'Under 60' },
-            { value: '60to79', label: '60 to 79' },
-            { value: '80plus', label: '80 or more' },
-          ]}
-        />
-      </div>
+      <AgeField id="sal-age" value={state.age} onChange={(age) => update({ age })} />
       {state.mode === 'ctc' && (
         <Checkbox
           id="sal-wage-rule"
@@ -963,8 +895,7 @@ function CtcBar({ result }: { result: SalaryResult }) {
 
 function Formula({ result, state }: { result: SalaryResult; state: SalaryInput }) {
   const { chosen, pf, wage, gratuity, nps, esi, pt, mode } = result;
-  const tax = chosen.tax;
-  const steps: { label: ReactNode; working: ReactNode; result: ReactNode }[] = [];
+  const steps: Step[] = [];
 
   if (mode === 'ctc') {
     const fixed = result.fixedCtc;
@@ -1062,43 +993,7 @@ function Formula({ result, state }: { result: SalaryResult; state: SalaryInput }
     working: `${[rupees(result.pay.gross), ...additions].join(' + ')} − ${less.join(' − ')}, rounded to ₹10`,
     result: rupees(chosen.totalIncome * 100),
   });
-  steps.push({
-    label: 'Tax on the slabs',
-    working:
-      tax.lines
-        .filter((l) => l.rate > 0)
-        .map((l) => `${l.rate}% of ${rupees((l.to - l.from) * 100)}`)
-        .join(' + ') || 'nothing in the taxed slabs',
-    result: exact(tax.slabTax),
-  });
-  if (tax.rebate > 0) {
-    steps.push({
-      label: tax.rebateRelief
-        ? 'Rebate, section 156 (earlier 87A): tax limited to the income over ₹12 lakh'
-        : 'Rebate, section 156 (earlier 87A)',
-      working: `${exact(tax.slabTax)} − ${exact(tax.rebate)}`,
-      result: exact(tax.afterRebate),
-    });
-  }
-  if (tax.surcharge > 0) {
-    steps.push({
-      label: `Surcharge at ${tax.surchargeRate}%${tax.surchargeRelief > 0 ? ', after marginal relief' : ''}`,
-      working: `${tax.surchargeRate}% of ${exact(tax.afterRebate)}${tax.surchargeRelief > 0 ? ` − ${exact(tax.surchargeRelief)}` : ''}`,
-      result: exact(tax.surcharge),
-    });
-  }
-  if (tax.cess > 0) {
-    steps.push({
-      label: 'Health and education cess',
-      working: `4% of ${exact(tax.afterRebate + tax.surcharge)}`,
-      result: exact(tax.cess),
-    });
-  }
-  steps.push({
-    label: 'Income tax, a year',
-    working: `${exact(tax.exact)}, rounded to ₹10`,
-    result: rupees(tax.total * 100),
-  });
+  steps.push(...incomeTaxSteps(chosen.tax));
   const deducted = [
     rupees(pf.employee + pf.vpf),
     ...(esi.employee > 0 ? [rupees(esi.employee)] : []),
@@ -1136,9 +1031,12 @@ function Formula({ result, state }: { result: SalaryResult; state: SalaryInput }
         </p>
       )}
       <p>
-        Not covered: other income, capital gains, perquisites such as a company car, and deductions
-        such as 80E and 80G. ESI uses gross pay and the ₹21,000 limit (₹25,000 for a person with a
-        disability).
+        Not covered: perquisites such as a company car. For other income, capital gains and
+        deductions such as 80E and 80G, use the{' '}
+        <CalculatorLink slug="income-tax-calculator-india">income tax calculator</CalculatorLink>,
+        and for what is due when you leave, the{' '}
+        <CalculatorLink slug="gratuity-calculator">gratuity calculator</CalculatorLink>. ESI uses
+        gross pay and the ₹21,000 limit (₹25,000 for a person with a disability).
       </p>
     </FormulaDetails>
   );

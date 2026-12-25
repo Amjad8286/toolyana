@@ -13,6 +13,8 @@ export type CalculatorGroup = (typeof CALCULATOR_GROUPS)[number];
 export const SUITE: readonly { slug: string; short: string; group: CalculatorGroup }[] = [
   { slug: 'gst-calculator', short: 'GST', group: 'India' },
   { slug: 'in-hand-salary-calculator', short: 'In-hand salary', group: 'India' },
+  { slug: 'income-tax-calculator-india', short: 'Income tax', group: 'India' },
+  { slug: 'gratuity-calculator', short: 'Gratuity', group: 'India' },
   { slug: '8th-pay-commission-salary-calculator', short: '8th Pay Commission', group: 'India' },
   {
     slug: 'no-tax-on-tips-overtime-calculator',
@@ -44,7 +46,7 @@ export interface SuiteItem {
 export const HUB_META = {
   title: 'Calculators: GST, Salary, Tax, Roof Pitch & LLM Cost',
   description:
-    'GST, salary and pay calculators for India, US tax deductions and Trump Accounts, roof pitch for builders and LLM costs in one place. Nothing leaves your device.',
+    'GST, salary, income tax and gratuity calculators for India, US tax deductions, Trump Accounts, roof pitch and LLM costs. Nothing leaves your device.',
 };
 
 export const isInSuite = (slug: string) => SUITE.some((c) => c.slug === slug);

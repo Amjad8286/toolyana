@@ -277,23 +277,30 @@ export function BreakdownList({ rows }: { rows: BreakdownRow[] }) {
 }
 
 /**
- * Less common inputs, closed until opened: the summary says how many differ from the example,
- * so a changed setting never hides.
+ * Less common inputs, closed until opened: the summary says how many differ from the example, so a
+ * changed setting never hides, and when one of them needs fixing.
  */
 export function MoreOptions({
   changed,
   title = 'More options',
+  problem = false,
   children,
 }: {
   changed: number;
   title?: string;
+  /** A field inside has an error, which the closed section would hide. */
+  problem?: boolean;
   children: ReactNode;
 }) {
   return (
     <details className="group rounded-control border border-line">
       <summary className="flex min-h-12 list-none items-center gap-2 rounded-control px-4 py-2 font-semibold text-fg transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none [&::-webkit-details-marker]:hidden">
         <span>{title}</span>
-        {changed > 0 && <Badge tone="accent">{changed} changed</Badge>}
+        {problem ? (
+          <Badge tone="warning">Needs fixing</Badge>
+        ) : (
+          changed > 0 && <Badge tone="accent">{changed} changed</Badge>
+        )}
         <ChevronDown
           aria-hidden="true"
           className="ml-auto size-5 shrink-0 text-fg-subtle transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
@@ -304,12 +311,19 @@ export function MoreOptions({
   );
 }
 
+/** One step of the working: what it finds, the sum, and its answer. */
+export interface Step {
+  label: ReactNode;
+  working: ReactNode;
+  result: ReactNode;
+}
+
 /** "How we worked this out": the real formula with the visitor's own numbers, step by step. */
 export function FormulaDetails({
   steps,
   children,
 }: {
-  steps: { label: ReactNode; working: ReactNode; result: ReactNode }[];
+  steps: Step[];
   /** Notes after the steps: rounding, what isn't covered. */
   children?: ReactNode;
 }) {

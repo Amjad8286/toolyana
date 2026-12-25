@@ -51,7 +51,7 @@ describe('tool registry', () => {
 
   it('lists only categories that have tools, with counts', () => {
     expect(liveCategories().map((c) => [c.slug, c.count])).toEqual([
-      ['finance', 7],
+      ['finance', 9],
       ['image', 9],
       ['construction', 1],
       ['developer', 1],
@@ -73,9 +73,9 @@ describe('tool registry', () => {
     const related = (slug: string) => relatedTools(getTool(slug)!).map((t) => t.slug);
     expect(related('gst-calculator')).toEqual([
       'in-hand-salary-calculator',
+      'income-tax-calculator-india',
+      'gratuity-calculator',
       '8th-pay-commission-salary-calculator',
-      'no-tax-on-tips-overtime-calculator',
-      'car-loan-interest-deduction-calculator',
     ]);
     expect(related('no-tax-on-tips-overtime-calculator').slice(0, 3)).toEqual([
       'car-loan-interest-deduction-calculator',
@@ -123,7 +123,7 @@ describe('tool registry', () => {
   });
 
   it('covers every group of the suite in the hub’s description', () => {
-    // Nine calculators don't fit in 160 characters by name, so it names what each group is for.
+    // Eleven calculators don't fit in 160 characters by name, so it names what each group is for.
     const words: Record<CalculatorGroup, RegExp> = {
       India: /for India/,
       'United States': /US tax/,

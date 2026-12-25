@@ -1,5 +1,6 @@
 import carLoanInterest from '@/tools/car-loan-interest/meta';
 import eighthPayCommission from '@/tools/eighth-pay-commission/meta';
+import gratuity from '@/tools/gratuity/meta';
 import gst from '@/tools/gst/meta';
 import heicToJpg from '@/tools/heic-to-jpg/meta';
 import imageCompressor from '@/tools/image-compressor/meta';
@@ -9,6 +10,7 @@ import imageResizer from '@/tools/image-resizer/meta';
 import imageRotator from '@/tools/image-rotator/meta';
 import imageWatermark from '@/tools/image-watermark/meta';
 import inHandSalary from '@/tools/in-hand-salary/meta';
+import incomeTaxIndia from '@/tools/income-tax-india/meta';
 import llmCost from '@/tools/llm-cost/meta';
 import photoEditor from '@/tools/photo-editor/meta';
 import roofPitch from '@/tools/roof-pitch/meta';
@@ -30,6 +32,8 @@ export type { Faq, Tool } from './types';
 export const tools: Tool[] = [
   gst,
   inHandSalary,
+  incomeTaxIndia,
+  gratuity,
   tipsOvertimeDeduction,
   carLoanInterest,
   seniorDeduction,
