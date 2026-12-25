@@ -1,3 +1,4 @@
+import carLoanInterest from '@/tools/car-loan-interest/meta';
 import eighthPayCommission from '@/tools/eighth-pay-commission/meta';
 import gst from '@/tools/gst/meta';
 import heicToJpg from '@/tools/heic-to-jpg/meta';
@@ -11,7 +12,9 @@ import inHandSalary from '@/tools/in-hand-salary/meta';
 import llmCost from '@/tools/llm-cost/meta';
 import photoEditor from '@/tools/photo-editor/meta';
 import roofPitch from '@/tools/roof-pitch/meta';
+import seniorDeduction from '@/tools/senior-deduction/meta';
 import tipsOvertimeDeduction from '@/tools/tips-overtime-deduction/meta';
+import trumpAccount from '@/tools/trump-account/meta';
 import webpToJpg from '@/tools/webp-to-jpg/meta';
 import { categories, getCategory } from './categories';
 import type { CategorySummary, Tool, ToolIndexItem } from './types';
@@ -28,6 +31,9 @@ export const tools: Tool[] = [
   gst,
   inHandSalary,
   tipsOvertimeDeduction,
+  carLoanInterest,
+  seniorDeduction,
+  trumpAccount,
   eighthPayCommission,
   roofPitch,
   llmCost,

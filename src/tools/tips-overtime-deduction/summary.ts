@@ -1,16 +1,5 @@
-import { formatMoney } from '@/lib/calculator/format';
+import { STATUS_NAME, usd } from '@/lib/us-tax/text';
 import type { Blocked, DeductionKey, DeductionLine, TipsResult } from './logic';
-import type { FilingStatus } from './rates';
-
-/** Cents as whole dollars, or dollars and cents when there are cents: $1,224 or $5,999.94. */
-export const usd = (cents: number) => formatMoney(cents / 100, 'USD', { decimals: 'auto' });
-
-export const STATUS_NAME: Record<FilingStatus, string> = {
-  single: 'single',
-  mfj: 'married filing jointly',
-  hoh: 'head of household',
-  mfs: 'married filing separately',
-};
 
 export const DEDUCTION_NAME: Record<DeductionKey, string> = {
   tips: 'Tips',

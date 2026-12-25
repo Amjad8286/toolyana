@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ICONS } from '@/components/icons/registry';
 import { CONTINUE_TOOLS } from '@/components/image-workspace/continue-tools';
-import { HUB_META, SUITE, suiteItems } from './calculators';
+import {
+  CALCULATOR_GROUPS,
+  HUB_META,
+  SUITE,
+  suiteItems,
+  type CalculatorGroup,
+} from './calculators';
 import { categories } from './categories';
 import {
   getTool,
@@ -45,7 +51,7 @@ describe('tool registry', () => {
 
   it('lists only categories that have tools, with counts', () => {
     expect(liveCategories().map((c) => [c.slug, c.count])).toEqual([
-      ['finance', 4],
+      ['finance', 7],
       ['image', 9],
       ['construction', 1],
       ['developer', 1],
@@ -69,7 +75,12 @@ describe('tool registry', () => {
       'in-hand-salary-calculator',
       '8th-pay-commission-salary-calculator',
       'no-tax-on-tips-overtime-calculator',
-      'image-compressor',
+      'car-loan-interest-deduction-calculator',
+    ]);
+    expect(related('no-tax-on-tips-overtime-calculator').slice(0, 3)).toEqual([
+      'car-loan-interest-deduction-calculator',
+      'senior-deduction-calculator',
+      'trump-account-calculator',
     ]);
     // Alone in its category: the most popular tools instead.
     expect(related('roof-pitch-calculator')).toEqual([
@@ -111,18 +122,19 @@ describe('tool registry', () => {
     expect(HUB_META.description.length).toBeLessThanOrEqual(160);
   });
 
-  it('names every calculator of the suite in the hub’s description', () => {
-    const words: Record<string, RegExp> = {
-      'gst-calculator': /GST/,
-      'in-hand-salary-calculator': /in-hand salary/,
-      '8th-pay-commission-salary-calculator': /8th Pay Commission/,
-      'no-tax-on-tips-overtime-calculator': /tips and overtime/,
-      'roof-pitch-calculator': /roof pitch/,
-      'llm-token-cost-calculator': /LLM/,
+  it('covers every group of the suite in the hub’s description', () => {
+    // Nine calculators don't fit in 160 characters by name, so it names what each group is for.
+    const words: Record<CalculatorGroup, RegExp> = {
+      India: /for India/,
+      'United States': /US tax/,
+      Building: /roof pitch/,
+      Developer: /LLM/,
     };
-    expect(Object.keys(words).sort()).toEqual(SUITE.map((c) => c.slug).sort());
-    for (const [slug, word] of Object.entries(words))
-      expect(HUB_META.description, slug).toMatch(word);
+    expect(Object.keys(words)).toEqual([...CALCULATOR_GROUPS]);
+    for (const [group, word] of Object.entries(words))
+      expect(HUB_META.description, group).toMatch(word);
+    // Every group has a calculator, so none of those words is an empty promise.
+    expect(new Set(SUITE.map((c) => c.group))).toEqual(new Set(CALCULATOR_GROUPS));
   });
 
   it('sends "Continue with" results only to image tools that exist', () => {

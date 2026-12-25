@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { CompareTable } from '@/components/calculator/CompareTable';
+import { CalculatorLink } from '@/components/calculator/CalculatorLink';
 import { LimitMeter } from '@/components/calculator/LimitMeter';
 import { LiveSummary } from '@/components/calculator/LiveSummary';
 import { ResultActions } from '@/components/calculator/ResultActions';
@@ -16,34 +16,35 @@ import {
 } from '@/components/calculator/Shell';
 import { SourceNote } from '@/components/calculator/SourceNote';
 import { StickyResultBar } from '@/components/calculator/StickyResultBar';
+import {
+  DeductionFields,
+  FilingStatusField,
+  MagiField,
+  TaxComparison,
+  TaxNotes,
+  TaxYearField,
+  taxSteps,
+  type Step,
+} from '@/components/calculator/UsTax';
 import { useCalculatorState } from '@/components/calculator/useCalculatorState';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
-import { FieldLabel } from '@/components/ui/FieldLabel';
-import { Checkbox, MoneyField, NumberField, Segmented, SelectField } from '@/components/ui/fields';
+import { Checkbox, MoneyField, NumberField, SelectField } from '@/components/ui/fields';
 import { countChanged } from '@/lib/calculator/changed';
 import { formatNumber } from '@/lib/calculator/format';
+import { CHECKED, DEDUCTIONS, yearRules, yearSources } from '@/lib/us-tax/rates';
+import { STATUS_NAME, usd, usDate } from '@/lib/us-tax/text';
 import {
   calculateTips,
-  type BracketLine,
   type DeductionLine,
   type OvertimeMethod,
   type TipsErrors,
   type TipsInput,
   type TipsResult,
 } from './logic';
-import {
-  CHECKED,
-  DEDUCTIONS,
-  SOURCES,
-  TAX_YEAR_LIST,
-  YEAR_SOURCE,
-  yearRules,
-  type FilingStatus,
-  type SourceKey,
-} from './rates';
+import { SOURCES, type SourceKey } from './rates';
 import { EXAMPLE, SCHEMA, TIPS_ID } from './state';
-import { BLOCKED_REASON, DEDUCTION_NAME, STATUS_NAME, entered, tipsText, usd } from './summary';
+import { BLOCKED_REASON, DEDUCTION_NAME, entered, tipsText } from './summary';
 
 const SLUG = 'no-tax-on-tips-overtime-calculator';
 
@@ -69,13 +70,6 @@ const FIELD_NAMES: Partial<Record<keyof TipsInput, string>> = {
 const OTHER_DEDUCTIONS: (keyof TipsInput)[] = ['carInterest', 'senior', 'spouseSenior'];
 const MORE_OPTIONS: (keyof TipsInput)[] = ['itemized', 'otherDeductions'];
 
-const STATUS_OPTIONS: { value: FilingStatus; label: string }[] = [
-  { value: 'single', label: 'Single' },
-  { value: 'mfj', label: 'Married filing jointly' },
-  { value: 'hoh', label: 'Head of household' },
-  { value: 'mfs', label: 'Married filing separately' },
-];
-
 const METHOD_OPTIONS: { value: OvertimeMethod; label: string }[] = [
   { value: 'hours', label: 'Hours and my regular rate' },
   { value: 'premium', label: 'The overtime premium only' },
@@ -83,16 +77,6 @@ const METHOD_OPTIONS: { value: OvertimeMethod; label: string }[] = [
   { value: 'double', label: 'Total double-time pay' },
   { value: 'w2', label: 'Form W-2, box 12, code TT' },
 ];
-
-const US_DATE = new Intl.DateTimeFormat('en-US', {
-  month: 'long',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-/** "Born before January 2, 1962", from the year's Schedule 1-A date. */
-const bornBefore = (iso: string) => `Born before ${US_DATE.format(new Date(`${iso}T00:00:00Z`))}`;
 
 /** Why a deduction can't be claimed, under its meter. */
 const BLOCKED_NOTE: Record<NonNullable<DeductionLine['blocked']>, string> = {
@@ -135,41 +119,24 @@ export default function TipsOvertimeCalculator() {
               )
             }
           >
-            <div>
-              <FieldLabel
-                id="tips-year"
-                as="span"
-                labelId="tips-year-label"
-                label="Tax year"
-                info="The deductions run from 2025 to 2028. Each year has its own tax brackets and standard deduction."
-              />
-              <Segmented
-                label="Tax year"
-                labelledBy="tips-year-label"
-                value={state.year}
-                onChange={(year) => update({ year })}
-                options={TAX_YEAR_LIST.map((year) => ({ value: year, label: year }))}
-              />
-              {rules.estimate && (
-                <p className="mt-1.5 text-xs leading-5 text-fg-subtle">
-                  {state.year} brackets aren’t published yet, so this uses {Number(state.year) - 1}
-                  ’s as an estimate.
-                </p>
-              )}
+            <TaxYearField
+              id="tips-year"
+              value={state.year}
+              onChange={(year) => update({ year })}
+              info="The deductions run from 2025 to 2028. Each year has its own tax brackets and standard deduction."
+            >
               {state.year === '2025' && (
                 <p className="mt-1.5 text-xs leading-5 text-fg-subtle">
                   2025 W-2s don’t show tips or overtime on their own: use your pay slips or a
                   statement from your employer.
                 </p>
               )}
-            </div>
+            </TaxYearField>
 
-            <SelectField
+            <FilingStatusField
               id="tips-status"
-              label="Filing status"
               value={state.status}
               onChange={(status) => update({ status })}
-              options={STATUS_OPTIONS}
               hint={
                 state.status === 'mfs'
                   ? 'Filing separately, you can’t claim the tips, overtime or age 65 deductions.'
@@ -177,16 +144,12 @@ export default function TipsOvertimeCalculator() {
               }
             />
 
-            <MoneyField
+            <MagiField
               id="tips-magi"
-              label="Modified adjusted gross income (MAGI)"
-              info="Your adjusted gross income (Form 1040, line 11b), plus any foreign or Puerto Rico income you excluded. Your tips and overtime pay are part of it."
-              currency="USD"
-              decimals={0}
               value={state.magi}
               onChange={(magi) => update({ magi })}
               error={errors.magi}
-              hint="For most people, the same as adjusted gross income."
+              more="Your tips and overtime pay are part of it."
             />
 
             <MoneyField
@@ -283,7 +246,7 @@ export default function TipsOvertimeCalculator() {
                     <>
                       I’m 65 or over
                       <span className="block text-xs text-fg-subtle">
-                        {bornBefore(rules.seniorBornBefore)}.
+                        Born before {usDate(rules.seniorBornBefore)}.
                       </span>
                     </>
                   }
@@ -297,31 +260,29 @@ export default function TipsOvertimeCalculator() {
                   />
                 )}
               </div>
+              <p className="text-xs leading-5 text-fg-subtle">
+                Don’t know your interest yet? The{' '}
+                <CalculatorLink slug="car-loan-interest-deduction-calculator">
+                  car loan interest calculator
+                </CalculatorLink>{' '}
+                works it out from the loan. The{' '}
+                <CalculatorLink slug="senior-deduction-calculator">
+                  senior deduction calculator
+                </CalculatorLink>{' '}
+                shows where the age 65 deduction runs out.
+              </p>
             </MoreOptions>
 
             <MoreOptions changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}>
-              <MoneyField
-                id="tips-itemized"
-                label="Itemized deductions"
-                info="Mortgage interest, state and local taxes, gifts to charity and the like, from Schedule A."
-                currency="USD"
-                decimals={0}
-                value={state.itemized}
-                onChange={(itemized) => update({ itemized })}
-                error={errors.itemized}
-                hint={`Used only when more than your standard deduction, ${usd(
-                  result ? result.standardDeduction : rules.standardDeduction[state.status] * 100,
-                )}.`}
-              />
-              <MoneyField
-                id="tips-other"
-                label="Other deductions from taxable income"
-                currency="USD"
-                decimals={0}
-                value={state.otherDeductions}
-                onChange={(otherDeductions) => update({ otherDeductions })}
-                error={errors.otherDeductions}
-                hint="Such as the qualified business income deduction."
+              <DeductionFields
+                idPrefix="tips"
+                itemized={state.itemized}
+                otherDeductions={state.otherDeductions}
+                onChange={update}
+                errors={errors}
+                standardDeduction={
+                  result ? result.standardDeduction : rules.standardDeduction[state.status] * 100
+                }
               />
             </MoreOptions>
           </InputsPanel>
@@ -350,7 +311,11 @@ export default function TipsOvertimeCalculator() {
                 : 'Enter your MAGI to see how much federal income tax you’d save.'
             }
             explanation={result && <Explanation result={result} />}
-            breakdown={result && <Breakdown result={result} />}
+            breakdown={
+              result && (
+                <TaxComparison year={result.year} change={result} withLabel="With the deductions" />
+              )
+            }
             visual={
               result && (
                 <div className="space-y-5">
@@ -390,9 +355,7 @@ export default function TipsOvertimeCalculator() {
 }
 
 function sourcesFor(state: TipsInput, result: TipsResult | null) {
-  const keys: SourceKey[] = ['schedule1a', YEAR_SOURCE[state.year]];
-  // 2025's standard deduction is the one Rev. Proc. 2025-32 restated after the OBBBA raised it.
-  if (state.year === '2025') keys.push('rp2026');
+  const keys: SourceKey[] = ['schedule1a', ...yearSources(state.year)];
   const line = (key: DeductionLine['key']) => result?.deductions.find((d) => d.key === key);
   if (line('tips')?.amount) keys.push('occupations');
   if (line('overtime')?.amount) keys.push('notice');
@@ -533,23 +496,6 @@ function Explanation({ result }: { result: TipsResult }) {
   );
 }
 
-function Breakdown({ result }: { result: TipsResult }) {
-  const { before, after } = result;
-  return (
-    <CompareTable
-      caption={`Federal income tax, ${result.year}`}
-      columns={['Without', 'With the deductions']}
-      best={result.saved > 0 ? 1 : undefined}
-      bestLabel="Lower"
-      rows={[
-        { label: 'Taxable income', values: [usd(before.taxable), usd(after.taxable)] },
-        { label: 'Top tax rate', values: [`${before.rate}%`, `${after.rate}%`] },
-        { label: 'Federal income tax', values: [usd(before.tax), usd(after.tax)], strong: true },
-      ]}
-    />
-  );
-}
-
 function Notes({ result }: { result: TipsResult }) {
   return (
     <div className="space-y-4">
@@ -643,11 +589,6 @@ function Meters({ result }: { result: TipsResult }) {
   );
 }
 
-const bracketWorking = (lines: BracketLine[]) =>
-  lines.length === 0
-    ? 'no taxable income'
-    : lines.map((l) => `${l.rate}% of ${usd(l.to - l.from)}`).join(' + ');
-
 function overtimeWorking(state: TipsInput): string {
   switch (state.otMethod) {
     case 'hours':
@@ -680,8 +621,7 @@ function lineWorking(line: DeductionLine): string {
 }
 
 function Formula({ result, state }: { result: TipsResult; state: TipsInput }) {
-  const { before, after } = result;
-  const steps: { label: ReactNode; working: ReactNode; result: ReactNode }[] = [];
+  const steps: Step[] = [];
   const overtime = result.deductions.find((d) => d.key === 'overtime')!;
   if (overtime.amount > 0 && state.otMethod !== 'premium') {
     steps.push({
@@ -706,51 +646,11 @@ function Formula({ result, state }: { result: TipsResult; state: TipsInput }) {
         .join(' + ') || 'nothing entered',
     result: usd(result.total),
   });
-  const deductionName = result.itemizing
-    ? 'itemized deductions'
-    : result.extra65 > 0
-      ? `standard deduction (${usd(result.baseStandard)} + ${usd(result.extra65)} for age 65)`
-      : 'standard deduction';
-  steps.push({
-    label: 'Taxable income without them',
-    working: `${usd(result.magi)} − ${usd(result.deductionUsed)} ${deductionName}${
-      result.otherDeductions > 0 ? ` − ${usd(result.otherDeductions)} other deductions` : ''
-    }`,
-    result: usd(before.taxable),
-  });
-  steps.push({
-    label: 'Tax without them',
-    working: bracketWorking(before.lines),
-    result: usd(before.tax),
-  });
-  steps.push({
-    label: 'Taxable income with them',
-    working: `${usd(before.taxable)} − ${usd(result.total)}`,
-    result: usd(after.taxable),
-  });
-  steps.push({
-    label: 'Tax with them',
-    working: bracketWorking(after.lines),
-    result: usd(after.tax),
-  });
-  steps.push({
-    label: 'Tax saved',
-    working: `${usd(before.tax)} − ${usd(after.tax)}`,
-    result: usd(result.saved),
-  });
+  steps.push(...taxSteps(result, result, result.magi, result.total, 'them'));
 
   return (
     <FormulaDetails steps={steps}>
-      <p>
-        We take your MAGI as your adjusted gross income, and work the tax from the {result.year}{' '}
-        rate schedules for {STATUS_NAME[result.status]} filers, to the cent. Below $100,000 of
-        taxable income, the IRS Tax Table works from the middle of each $50 band, so the tax on your
-        return can differ by a few dollars.
-      </p>
-      <p>
-        Not covered: tax credits such as the Child Tax Credit, the alternative minimum tax, lower
-        rates on capital gains and dividends, and state income tax.
-      </p>
+      <TaxNotes year={result.year} status={result.status} />
     </FormulaDetails>
   );
 }

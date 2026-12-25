@@ -1,5 +1,13 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import {
+  copyLink,
+  headline,
+  hubLink,
+  panel,
+  paste,
+  problems,
+  recordClipboard,
+} from './calculator-helpers';
 import { waitForHydration, watchRequests } from './helpers';
 
 /**
@@ -8,10 +16,12 @@ import { waitForHydration, watchRequests } from './helpers';
  * example, the money field, Reset, the phone's result bar, axe, and the privacy rule: typed
  * figures never leave the page.
  */
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const GST = 'gst-calculator';
 const PAY = '8th-pay-commission-salary-calculator';
 const TIPS = 'no-tax-on-tips-overtime-calculator';
+const CAR = 'car-loan-interest-deduction-calculator';
+const SENIOR = 'senior-deduction-calculator';
+const TRUMP = 'trump-account-calculator';
 const SALARY = 'in-hand-salary-calculator';
 const LLM = 'llm-token-cost-calculator';
 const ROOF = 'roof-pitch-calculator';
@@ -22,63 +32,10 @@ const tipsReady = (page: Page) => waitForHydration(page, '#tips-magi');
 const payReady = (page: Page) => waitForHydration(page, '#pay-factor');
 const llmReady = (page: Page) => waitForHydration(page, '#llm-model');
 const roofReady = (page: Page) => waitForHydration(page, '#roof-pitch');
-/** The big figure at the top of a result card. */
-const headline = (page: Page, id: string) => page.locator(`#${id} > p`).first();
 /** A count in the token counter: the figure under its label. */
 const stat = (page: Page, label: string) =>
   page.locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]');
-const panel = (page: Page, slug: string) => page.locator(`section[aria-labelledby="hub-${slug}"]`);
-/** A calculator's link in the hub: the rail on wide screens, a chip on narrow ones. */
-const hubLink = (page: Page, name: RegExp) =>
-  page.getByRole('navigation', { name: 'Calculators' }).getByRole('link', { name });
 const rate = (page: Page, name: string) => page.getByRole('radio', { name, exact: true });
-
-/**
- * A real paste over a field's text: copied from a text area with the keyboard, pasted the same
- * way. (A made-up paste event carries no text in Firefox.)
- */
-async function paste(page: Page, text: string, selector: string) {
-  await page.evaluate((value) => {
-    const area = document.createElement('textarea');
-    area.id = 'e2e-clipboard';
-    area.value = value;
-    document.body.append(area);
-  }, text);
-  await page.locator('#e2e-clipboard').selectText();
-  await page.keyboard.press('ControlOrMeta+C');
-  await page.evaluate(() => document.getElementById('e2e-clipboard')?.remove());
-  await page.locator(selector).selectText();
-  await page.keyboard.press('ControlOrMeta+V');
-}
-
-/** The clipboard as a page sees it, recorded instead of written (no permission prompt). */
-async function recordClipboard(page: Page) {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: {
-        writeText: async (text: string) => Object.assign(window, { copied: text }),
-      },
-    });
-  });
-}
-
-/** Presses Copy link and returns what it wrote. */
-async function copyLink(page: Page): Promise<string> {
-  await page.getByRole('button', { name: 'Copy link' }).click();
-  await expect(page.getByText('Link copied.')).toBeVisible();
-  return page.evaluate(() => (window as unknown as { copied: string }).copied);
-}
-
-async function problems(page: Page): Promise<string[]> {
-  // Axe measures targets where they sit on screen, so a label scrolled under the sticky header
-  // reads as covered. From the top of the page, the header covers nothing.
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-  return violations.map(
-    (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(' | ')})`,
-  );
-}
 
 test('the hub switches in place and keeps what was typed in each calculator', async ({ page }) => {
   await page.goto('/calculators/');
@@ -289,6 +246,14 @@ test('typed figures never leave the page or reach its address', async ({
   await hubLink(page, /tips and overtime/i).click();
   await panel(page, TIPS).locator('#tips-magi').fill('73914');
   await panel(page, TIPS).locator('#tips-tips').fill('73914');
+  await hubLink(page, /car loan interest/i).click();
+  await panel(page, CAR).locator('#car-magi').fill('73914');
+  await panel(page, CAR).locator('#car-amount').fill('73914');
+  await hubLink(page, /senior deduction/i).click();
+  await panel(page, SENIOR).locator('#senior-magi').fill('73914');
+  await hubLink(page, /trump account/i).click();
+  await panel(page, TRUMP).locator('summary', { hasText: 'More options' }).click();
+  await panel(page, TRUMP).locator('#trump-gift').fill('73914');
   await hubLink(page, /in-hand salary/i).click();
   await page.locator('#sal-ctc').fill('');
   await page.locator('#sal-ctc').pressSequentially('73914');
@@ -976,6 +941,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const opened: [RegExp, string, string][] = [
         [/in-hand salary/i, SALARY, '#sal-ctc'],
         [/tips and overtime/i, TIPS, '#tips-magi'],
+        [/car loan interest/i, CAR, '#car-magi'],
+        [/senior deduction/i, SENIOR, '#senior-magi'],
+        [/trump account/i, TRUMP, '#trump-rate'],
         [/8th Pay Commission/, PAY, '#pay-factor'],
         [/roof pitch/i, ROOF, '#roof-pitch'],
         [/LLM/, LLM, '#llm-model'],

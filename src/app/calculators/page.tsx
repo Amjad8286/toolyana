@@ -67,7 +67,7 @@ export default function CalculatorsPage() {
       <Breadcrumbs items={crumbs} />
       <PageHeader
         title="Calculators"
-        description="Tax, pay, roofing and AI cost calculators that look and work the same way. Pick one, change the example to your own figures, and switch freely: each keeps what you typed."
+        description="Tax, pay, savings, roofing and AI cost calculators that look and work the same way. Pick one, change the example to your own figures, and switch freely: each keeps what you typed."
       />
 
       <div className="mt-8">

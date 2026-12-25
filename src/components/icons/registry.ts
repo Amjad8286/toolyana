@@ -1,7 +1,9 @@
 import {
   ArrowRightLeft,
+  BadgeDollarSign,
   Braces,
   Calculator,
+  Car,
   Coins,
   Crop,
   FileImage,
@@ -11,6 +13,7 @@ import {
   House,
   ImageIcon,
   IndianRupee,
+  PiggyBank,
   ReceiptIndianRupee,
   RotateCw,
   Scaling,
@@ -29,8 +32,10 @@ import {
  */
 export const ICONS = {
   'arrow-right-left': ArrowRightLeft,
+  'badge-dollar-sign': BadgeDollarSign,
   braces: Braces,
   calculator: Calculator,
+  car: Car,
   coins: Coins,
   crop: Crop,
   'file-image': FileImage,
@@ -40,6 +45,7 @@ export const ICONS = {
   house: House,
   image: ImageIcon,
   'indian-rupee': IndianRupee,
+  'piggy-bank': PiggyBank,
   'receipt-indian-rupee': ReceiptIndianRupee,
   'rotate-cw': RotateCw,
   scaling: Scaling,

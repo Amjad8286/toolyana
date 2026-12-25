@@ -9,12 +9,15 @@ import { cx } from '@/components/ui/cx';
  */
 export function CompareTable({
   caption,
+  hideCaption = false,
   columns,
   rows,
   best,
   bestLabel = 'Better',
 }: {
   caption: ReactNode;
+  /** For screen readers only, when a heading right above says the same. */
+  hideCaption?: boolean;
   columns: ReactNode[];
   rows: { label: ReactNode; values: ReactNode[]; strong?: boolean }[];
   /** The column to mark as better, if any. */
@@ -24,7 +27,11 @@ export function CompareTable({
   return (
     <div className="relative -mx-1 overflow-x-auto px-1">
       <table className="w-full border-collapse text-sm">
-        <caption className="mb-2 text-left text-sm font-semibold text-fg">{caption}</caption>
+        <caption
+          className={cx(hideCaption ? 'sr-only' : 'mb-2 text-left text-sm font-semibold text-fg')}
+        >
+          {caption}
+        </caption>
         <thead>
           <tr className="border-b border-line-strong/50">
             <td className="py-2 pr-3" />

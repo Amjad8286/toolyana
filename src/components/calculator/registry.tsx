@@ -28,6 +28,30 @@ export const CALCULATORS: Record<string, ComponentType> = {
       ),
     },
   ),
+  'car-loan-interest-deduction-calculator': dynamic(
+    () => import('@/tools/car-loan-interest/CarLoanCalculator'),
+    {
+      loading: () => (
+        <CalculatorSkeleton className="min-h-[162.5rem] md:min-h-[133rem] lg:min-h-[75.5rem]" />
+      ),
+    },
+  ),
+  'senior-deduction-calculator': dynamic(
+    () => import('@/tools/senior-deduction/SeniorDeductionCalculator'),
+    {
+      loading: () => (
+        <CalculatorSkeleton className="min-h-[137rem] md:min-h-[110rem] lg:min-h-[66.5rem]" />
+      ),
+    },
+  ),
+  'trump-account-calculator': dynamic(
+    () => import('@/tools/trump-account/TrumpAccountCalculator'),
+    {
+      loading: () => (
+        <CalculatorSkeleton className="min-h-[159rem] md:min-h-[124.5rem] lg:min-h-[73rem]" />
+      ),
+    },
+  ),
   '8th-pay-commission-salary-calculator': dynamic(
     () => import('@/tools/eighth-pay-commission/PayCommissionCalculator'),
     {

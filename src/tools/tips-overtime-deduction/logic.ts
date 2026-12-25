@@ -1,23 +1,29 @@
 import { formatMoney, formatNumber } from '@/lib/calculator/format';
 import { mulDivRound, toMinor } from '@/lib/calculator/money';
 import {
+  baseDeduction,
+  isJoint,
+  limitedDeduction,
+  MAX_AMOUNT,
+  seniorDeduction,
+  taxSaved,
+  type BaseDeduction,
+  type Reduced,
+  type TaxChange,
+} from '@/lib/us-tax/logic';
+import {
   DEDUCTIONS,
-  RATES,
   yearRules,
-  type BracketTops,
   type FilingStatus,
-  type PhaseOutRule,
   type TaxYear,
   type YearRules,
-} from './rates';
+} from '@/lib/us-tax/rates';
 
 /**
  * The Schedule 1-A deductions for tips, overtime, car loan interest and people 65 or over, and the
  * federal income tax with and without them. Everything is worked in whole cents and each step is
  * kept, so the page shows the same numbers it calculated with.
  */
-
-export type { FilingStatus, TaxYear };
 
 /** How the pay slip shows overtime. */
 export type OvertimeMethod = 'hours' | 'premium' | 'half' | 'double' | 'w2';
@@ -68,45 +74,15 @@ export type DeductionKey = 'tips' | 'overtime' | 'car' | 'senior';
 /** Why a deduction can't be claimed. */
 export type Blocked = 'separate' | 'ssn' | 'occupation' | 'voluntary' | 'flsa';
 
-export interface DeductionLine {
+/** `amount` is what counts towards it: tips, the overtime premium, interest, $6,000 a person. */
+export interface DeductionLine extends Reduced {
   key: DeductionKey;
-  /** What counts towards it, in cents: tips, the overtime premium, interest, $6,000 a person. */
-  amount: number;
-  /** The most this return can deduct, in cents. */
-  limit: number;
-  /** The smaller of the amount and the limit. */
-  capped: number;
-  /** MAGI over the threshold, in cents, and the $1,000 steps it makes. */
-  over: number;
-  steps: number;
-  /** Lost to the income phase-out, in cents: never more than `capped`. */
-  phaseOut: number;
-  /** What is deducted, in cents. */
-  deduction: number;
   blocked: Blocked | null;
   /** The senior deduction: how many people it counts. */
   persons?: number;
 }
 
-/** Income from `from` to `to` cents taxed at `rate`%, the tax in cents. */
-export interface BracketLine {
-  from: number;
-  to: number;
-  rate: number;
-  tax: number;
-}
-
-export interface TaxLine {
-  /** Taxable income, cents. */
-  taxable: number;
-  /** Federal income tax, cents. */
-  tax: number;
-  lines: BracketLine[];
-  /** The rate on the last dollar: 0 with no taxable income. */
-  rate: number;
-}
-
-export interface TipsResult {
+export interface TipsResult extends BaseDeduction, TaxChange {
   year: TaxYear;
   /** The year's figures are not published yet: these are the year before's. */
   estimate: boolean;
@@ -122,20 +98,6 @@ export interface TipsResult {
   total: number;
   /** Lost to the income phase-outs, cents. */
   phaseOutTotal: number;
-  /** The standard deduction, with the extra for age. */
-  standardDeduction: number;
-  baseStandard: number;
-  extra65: number;
-  /** People counted for the extra standard deduction. */
-  extra65Persons: number;
-  itemized: number;
-  /** The bigger of the standard and itemised deductions. */
-  deductionUsed: number;
-  itemizing: boolean;
-  otherDeductions: number;
-  before: TaxLine;
-  after: TaxLine;
-  saved: number;
 }
 
 export type TipsOutcome =
@@ -143,56 +105,12 @@ export type TipsOutcome =
   | { status: 'invalid'; errors: TipsErrors }
   | { status: 'ok'; result: TipsResult };
 
-/** The highest amount accepted: a billion dollars. */
-export const MAX_AMOUNT = 1e9;
 /** Hours in a year. */
 export const MAX_HOURS = 8_760;
 export const MAX_RATE = 10_000;
 
-const THOUSAND = 100_000;
 const num = (v: number | '') => (v === '' ? 0 : v);
 const dollars = (amount: number) => formatMoney(amount, 'USD', { decimals: 0 });
-
-export const isJoint = (status: FilingStatus) => status === 'mfj';
-
-/**
- * Federal income tax on `taxable` cents: each band at its rate, added up exactly and rounded to
- * the cent once (the Tax Rate Schedules; see the note on the Tax Table below $100,000).
- */
-export function bracketTax(
-  taxable: number,
-  tops: BracketTops,
-): { tax: number; lines: BracketLine[] } {
-  const lines: BracketLine[] = [];
-  let ratePerCent = 0;
-  let from = 0;
-  for (let i = 0; i < RATES.length && taxable > from; i++) {
-    const rate = RATES[i]!;
-    const top = i < tops.length ? toMinor(tops[i]!) : Infinity;
-    const to = Math.min(taxable, top);
-    lines.push({ from, to, rate, tax: mulDivRound(to - from, rate, 100) });
-    ratePerCent += (to - from) * rate;
-    from = to;
-  }
-  return { tax: mulDivRound(ratePerCent, 1, 100), lines };
-}
-
-function taxLine(taxable: number, tops: BracketTops): TaxLine {
-  const { tax, lines } = bracketTax(taxable, tops);
-  return { taxable, tax, lines, rate: lines.at(-1)?.rate ?? 0 };
-}
-
-/** How far MAGI (cents) is over a threshold, in $1,000 steps, and the cut those make, in cents. */
-export function phaseOut(
-  magi: number,
-  rule: PhaseOutRule,
-  joint: boolean,
-): { over: number; steps: number; cut: number } {
-  const over = Math.max(0, magi - toMinor(joint ? rule.threshold.joint : rule.threshold.single));
-  const whole = Math.floor(over / THOUSAND);
-  const steps = rule.rounding === 'up' && over % THOUSAND > 0 ? whole + 1 : whole;
-  return { over, steps, cut: steps * toMinor(rule.perThousand) };
-}
 
 /** The qualified overtime premium, in cents, from the way the pay slip shows overtime. */
 export function overtimePremium(input: TipsInput): number {
@@ -222,55 +140,9 @@ export const OVERTIME_FIELD: Record<OvertimeMethod, keyof TipsInput> = {
   w2: 'otW2',
 };
 
-function limitLine(
-  key: DeductionKey,
-  amount: number,
-  rule: PhaseOutRule,
-  magi: number,
-  joint: boolean,
-  blocked: Blocked | null,
-): DeductionLine {
-  const limit = toMinor(joint ? rule.limit.joint : rule.limit.single);
-  const capped = Math.min(amount, limit);
-  const { over, steps, cut } = phaseOut(magi, rule, joint);
-  const phaseOutCut = Math.min(cut, capped);
-  return {
-    key,
-    amount,
-    limit,
-    capped,
-    over,
-    steps,
-    phaseOut: blocked ? 0 : phaseOutCut,
-    deduction: blocked ? 0 : capped - phaseOutCut,
-    blocked,
-  };
-}
-
-function seniorLine(
-  persons: number,
-  magi: number,
-  joint: boolean,
-  blocked: Blocked | null,
-): DeductionLine {
-  const rule = DEDUCTIONS.value.senior;
-  const perPerson = toMinor(rule.perPerson);
-  const over = Math.max(0, magi - toMinor(joint ? rule.threshold.joint : rule.threshold.single));
-  const cut = Math.min(perPerson, mulDivRound(over, rule.percent, 100));
-  const amount = perPerson * persons;
-  return {
-    key: 'senior',
-    amount,
-    limit: amount,
-    capped: amount,
-    over,
-    steps: 0,
-    phaseOut: blocked ? 0 : cut * persons,
-    deduction: blocked ? 0 : (perPerson - cut) * persons,
-    blocked,
-    persons,
-  };
-}
+/** A deduction as claimed: nothing, and nothing lost, when something blocks it. */
+const claim = (key: DeductionKey, reduced: Reduced, blocked: Blocked | null): DeductionLine =>
+  blocked ? { key, ...reduced, phaseOut: 0, deduction: 0, blocked } : { key, ...reduced, blocked };
 
 function validate(input: TipsInput): TipsErrors {
   const errors: TipsErrors = {};
@@ -338,30 +210,25 @@ export function calculateTips(input: TipsInput): TipsOutcome {
   const overtimeBlocked = premium === 0 ? null : (common ?? (input.flsaOvertime ? null : 'flsa'));
 
   const deductions = [
-    limitLine('tips', tipsAmount, law.tips, magi, joint, tipsBlocked),
-    limitLine('overtime', premium, law.overtime, magi, joint, overtimeBlocked),
-    limitLine('car', carAmount, law.car, magi, joint, null),
-    seniorLine(seniors, magi, joint, seniors === 0 ? null : common),
+    claim('tips', limitedDeduction(tipsAmount, law.tips, magi, joint), tipsBlocked),
+    claim('overtime', limitedDeduction(premium, law.overtime, magi, joint), overtimeBlocked),
+    claim('car', limitedDeduction(carAmount, law.car, magi, joint), null),
+    {
+      ...claim('senior', seniorDeduction(seniors, magi, joint), seniors === 0 ? null : common),
+      persons: seniors,
+    },
   ];
   const total = deductions.reduce((sum, d) => sum + d.deduction, 0);
   const phaseOutTotal = deductions.reduce((sum, d) => sum + d.phaseOut, 0);
 
-  // The standard deduction, plus the extra for each person 65 or over (not a Schedule 1-A item).
-  const baseStandard = toMinor(rules.standardDeduction[status]);
-  const extra65Persons = (input.senior ? 1 : 0) + (joint && input.spouseSenior ? 1 : 0);
-  const extraEach =
-    status === 'single' || status === 'hoh' ? rules.extra65.unmarried : rules.extra65.married;
-  const extra65 = toMinor(extraEach) * extra65Persons;
-  const standardDeduction = baseStandard + extra65;
-  const itemized = toMinor(num(input.itemized));
-  const itemizing = itemized > standardDeduction;
-  const deductionUsed = itemizing ? itemized : standardDeduction;
-  const otherDeductions = toMinor(num(input.otherDeductions));
-
-  const taxableBefore = Math.max(0, magi - deductionUsed - otherDeductions);
-  const taxableAfter = Math.max(0, taxableBefore - total);
-  const before = taxLine(taxableBefore, rules.tops[status]);
-  const after = taxLine(taxableAfter, rules.tops[status]);
+  const base = baseDeduction({
+    status,
+    rules,
+    // The extra for age is part of the standard deduction, not a Schedule 1-A item.
+    persons65: seniors,
+    itemized: toMinor(num(input.itemized)),
+    otherDeductions: toMinor(num(input.otherDeductions)),
+  });
 
   return {
     status: 'ok',
@@ -377,17 +244,8 @@ export function calculateTips(input: TipsInput): TipsOutcome {
       deductions,
       total,
       phaseOutTotal,
-      standardDeduction,
-      baseStandard,
-      extra65,
-      extra65Persons,
-      itemized,
-      deductionUsed,
-      itemizing,
-      otherDeductions,
-      before,
-      after,
-      saved: before.tax - after.tax,
+      ...base,
+      ...taxSaved({ magi, base, tops: rules.tops[status], deduction: total }),
     },
   };
 }

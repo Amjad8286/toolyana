@@ -9,7 +9,7 @@ export const categories: Category[] = [
     name: 'Tax & Salary Calculators',
     shortName: 'Tax & salary',
     description:
-      'Free calculators for taxes, deductions, salaries and pay commissions in the US and India.',
+      'Free calculators for taxes, deductions, salaries, pay commissions and savings in the US and India.',
     icon: 'calculator',
     applicationCategory: 'FinanceApplication',
   },

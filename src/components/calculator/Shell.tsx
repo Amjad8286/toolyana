@@ -119,6 +119,28 @@ export function InputsPanel({
   );
 }
 
+/** A table to read beside the result, for the layout's `after` slot: a heading, how to read it. */
+export function TablePanel({
+  title,
+  note,
+  children,
+}: {
+  title: string;
+  note?: ReactNode;
+  children: ReactNode;
+}) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className={panelClass}>
+      <CalcHeading id={headingId} className="text-lg font-bold text-fg">
+        {title}
+      </CalcHeading>
+      {note && <p className="mt-1 text-sm leading-6 text-pretty text-fg-muted">{note}</p>}
+      <div className="mt-4">{children}</div>
+    </section>
+  );
+}
+
 /** A quiet note at the top of the inputs, such as "Some values in the link weren't valid". */
 export function InputsNotice({ children }: { children: ReactNode }) {
   return (

@@ -19,6 +19,13 @@ export const SUITE: readonly { slug: string; short: string; group: CalculatorGro
     short: 'Tips and overtime',
     group: 'United States',
   },
+  {
+    slug: 'car-loan-interest-deduction-calculator',
+    short: 'Car loan interest',
+    group: 'United States',
+  },
+  { slug: 'senior-deduction-calculator', short: 'Senior deduction', group: 'United States' },
+  { slug: 'trump-account-calculator', short: 'Trump Account', group: 'United States' },
   { slug: 'roof-pitch-calculator', short: 'Roof pitch', group: 'Building' },
   { slug: 'llm-token-cost-calculator', short: 'LLM token cost', group: 'Developer' },
 ];
@@ -37,7 +44,7 @@ export interface SuiteItem {
 export const HUB_META = {
   title: 'Calculators: GST, Salary, Tax, Roof Pitch & LLM Cost',
   description:
-    'GST, in-hand salary, 8th Pay Commission, US tips and overtime, roof pitch and LLM cost calculators in one place. Switch freely, and nothing leaves your device.',
+    'GST, salary and pay calculators for India, US tax deductions and Trump Accounts, roof pitch for builders and LLM costs in one place. Nothing leaves your device.',
 };
 
 export const isInSuite = (slug: string) => SUITE.some((c) => c.slug === slug);
