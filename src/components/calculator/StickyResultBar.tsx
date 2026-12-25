@@ -17,11 +17,14 @@ export function StickyResultBar({
   targetId,
   label,
   value,
+  action = 'See details',
 }: {
   /** The result card's id. */
   targetId: string;
   label: string;
   value: ReactNode;
+  /** What the button that goes to the card says. */
+  action?: string;
 }) {
   const [shown, setShown] = useState(false);
 
@@ -54,7 +57,8 @@ export function StickyResultBar({
       data-sticky-actions
       inert={!shown}
       className={cx(
-        'fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] transition-[translate,visibility] duration-200 ease-out motion-reduce:transition-none lg:hidden print:hidden',
+        // No margin: the tools space their parts out, and that would lift the bar off the edge.
+        'fixed inset-x-0 bottom-0 z-30 mb-0 border-t border-line bg-surface px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] transition-[translate,visibility] duration-200 ease-out motion-reduce:transition-none lg:hidden print:hidden',
         shown ? 'visible translate-y-0' : 'invisible translate-y-full',
       )}
     >
@@ -66,7 +70,7 @@ export function StickyResultBar({
           </p>
         </div>
         <Button variant="secondary" size="sm" onClick={seeDetails}>
-          See details
+          {action}
           <ArrowDown aria-hidden="true" />
         </Button>
       </div>

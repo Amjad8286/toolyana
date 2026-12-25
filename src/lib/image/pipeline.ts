@@ -383,7 +383,10 @@ async function encodeResult(
   onProgress: (p: number) => void,
 ): Promise<Encoded> {
   const encode = (s: Surface, quality: number) =>
-    encodeCanvas(s.canvas, s.ctx, format, quality, output.background, output.optimize && !fast);
+    encodeCanvas(s.canvas, s.ctx, format, quality, output.background, {
+      optimize: output.optimize && !fast,
+      grey: output.grey,
+    });
   const maxBytes = fast ? undefined : output.maxBytes;
   if (!maxBytes) {
     return { blob: await encode(surface, output.quality), size: full, resized: false, notices: [] };

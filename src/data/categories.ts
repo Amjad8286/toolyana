@@ -9,7 +9,7 @@ export const categories: Category[] = [
     name: 'Tax & Salary Calculators',
     shortName: 'Tax & salary',
     description:
-      'Free calculators for taxes, deductions, salaries and pay commissions in the US and India.',
+      'Free calculators for taxes, deductions, salaries, pay commissions and savings in the US and India.',
     icon: 'calculator',
     applicationCategory: 'FinanceApplication',
   },
@@ -26,8 +26,17 @@ export const categories: Category[] = [
     slug: 'pdf',
     name: 'PDF Tools',
     shortName: 'PDF',
-    description: 'Merge, split and convert PDF files privately in your browser.',
+    description: 'Merge, split, compress and convert PDF files privately in your browser.',
     icon: 'file-text',
+    applicationCategory: 'UtilitiesApplication',
+  },
+  {
+    slug: 'qr-barcode',
+    name: 'QR & Barcodes',
+    shortName: 'QR & barcodes',
+    description:
+      'Make QR codes and barcodes that scan, at the right size for print. Nothing you type is sent anywhere.',
+    icon: 'qr-code',
     applicationCategory: 'UtilitiesApplication',
   },
   {

@@ -9,6 +9,7 @@ const NO_AD_BELOW: ReadonlySet<CategorySlug> = new Set([
   'finance',
   'image',
   'pdf',
+  'qr-barcode',
   'construction',
   'developer',
 ]);

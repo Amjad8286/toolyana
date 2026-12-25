@@ -2,21 +2,26 @@ import { inForce } from '@/lib/calculator/effective';
 import { formatMoney } from '@/lib/calculator/format';
 import { HUNDRED_PERCENT, mulDivRound, rateToMilli, toMinor } from '@/lib/calculator/money';
 import {
+  allowedOld,
+  incomeTax,
+  percentOf,
+  roundToTen,
+  taxRulesOn,
+  type IncomeTax,
+  type Regime,
+} from '@/lib/india-tax/logic';
+import { PROFESSIONAL_TAX_MAX, type AgeGroup, type TaxRules } from '@/lib/india-tax/rates';
+import {
   CHECKED,
   ESI,
   GRATUITY,
   PF_CEILING_CHANGED,
   PF_CEILINGS,
   PF_PERCENT,
-  PT_MAX,
   STATES,
-  TAX_YEARS,
   WAGE_RULE_PERCENT,
-  type AgeGroup,
   type PtSlab,
-  type Slab,
   type StateKey,
-  type TaxRules,
 } from './rates';
 
 /**
@@ -31,8 +36,7 @@ import {
  * PF, ESI, professional tax, other deductions and income tax come off to leave in-hand pay.
  */
 
-export type { AgeGroup, StateKey };
-export type Regime = 'new' | 'old';
+export type { StateKey };
 export type InputMode = 'ctc' | 'slip';
 export type PfBasis = 'ceiling' | 'full';
 
@@ -91,33 +95,6 @@ export interface SalaryInput {
 }
 
 export type SalaryErrors = Partial<Record<keyof SalaryInput, string>>;
-
-/** One band of the slab tax: income from `from` to `to` rupees at `rate`%, tax in paise. */
-export interface SlabLine {
-  from: number;
-  to: number;
-  rate: number;
-  tax: number;
-}
-
-/** Tax on a total income, in paise except `total`. */
-export interface IncomeTax {
-  lines: SlabLine[];
-  slabTax: number;
-  rebate: number;
-  /** Above ₹12 lakh in the new regime, the tax was limited to the income over it. */
-  rebateRelief: boolean;
-  afterRebate: number;
-  surchargeRate: number;
-  /** After marginal relief. */
-  surcharge: number;
-  surchargeRelief: number;
-  cess: number;
-  /** Tax, surcharge and cess before rounding. */
-  exact: number;
-  /** Rounded to ₹10, rupees. */
-  total: number;
-}
 
 /** A pay slip's lines: a year exactly, or a month rounded to the rupee (paise). */
 export interface PayLines {
@@ -242,10 +219,6 @@ const MONTHS = 12;
 /** Rupees, for messages. */
 const money = (rupees: number) => formatMoney(rupees, 'INR', { decimals: 0 });
 
-/** `percent`% of an amount in paise, to the paisa. */
-const percentOf = (paise: number, percent: number) =>
-  mulDivRound(paise, rateToMilli(percent), HUNDRED_PERCENT);
-
 /** `percent`% of an amount in paise, rounded to the nearest rupee (as PF is), in paise. */
 const percentToRupee = (paise: number, percent: number) =>
   mulDivRound(paise, rateToMilli(percent), HUNDRED_PERCENT * RUPEE) * RUPEE;
@@ -262,111 +235,6 @@ function percentUpToRupee(paise: number, percent: number): number {
 const twelfth = (paise: number) => mulDivRound(paise, 1, MONTHS);
 /** A twelfth, to the rupee, in paise. */
 const twelfthToRupee = (paise: number) => mulDivRound(paise, 1, MONTHS * RUPEE) * RUPEE;
-
-/**
- * Section 516: total income and tax are rounded to the nearest ₹10. The paise are dropped first;
- * then a last digit of 5 or more rounds up, less rounds down. Paise in, rupees out.
- */
-export function roundToTen(paise: number): number {
-  if (!(paise > 0)) return 0;
-  const rupees = Math.floor(paise / RUPEE);
-  const last = rupees % 10;
-  return last >= 5 ? rupees - last + 10 : rupees - last;
-}
-
-function slabLines(income: number, slabs: Slab[]): SlabLine[] {
-  const lines: SlabLine[] = [];
-  let from = 0;
-  for (const slab of slabs) {
-    if (income <= from) break;
-    const to = slab.upTo === null ? income : Math.min(income, slab.upTo);
-    lines.push({ from, to, rate: slab.rate, tax: percentOf(toMinor(to - from), slab.rate) });
-    if (slab.upTo === null) break;
-    from = slab.upTo;
-  }
-  return lines;
-}
-
-/** Tax on an income (rupees) by the slabs, before rebate, surcharge and cess, in paise. */
-export function slabTax(income: number, slabs: Slab[]): number {
-  return slabLines(income, slabs).reduce((sum, line) => sum + line.tax, 0);
-}
-
-const taxRulesOn = (date: string) => {
-  const entry = inForce(TAX_YEARS, date);
-  const first = TAX_YEARS[0]!;
-  const last = TAX_YEARS[TAX_YEARS.length - 1]!;
-  if (entry) return { rules: entry.value, entry, outdated: false };
-  return date < first.effectiveFrom
-    ? { rules: first.value, entry: first, outdated: false }
-    : { rules: last.value, entry: last, outdated: true };
-};
-
-const DEFAULT_RULES = taxRulesOn(CHECKED).rules;
-
-function beforeSurcharge(income: number, regime: Regime, age: AgeGroup, rules: TaxRules) {
-  const slabs = regime === 'new' ? rules.newRegime.slabs : rules.oldRegime.slabs[age];
-  const lines = slabLines(income, slabs);
-  const slab = lines.reduce((sum, line) => sum + line.tax, 0);
-  let rebate = 0;
-  let rebateRelief = false;
-  const { incomeUpTo, max } = regime === 'new' ? rules.newRegime.rebate : rules.oldRegime.rebate;
-  if (income <= incomeUpTo) {
-    rebate = Math.min(slab, toMinor(max));
-  } else if (regime === 'new') {
-    // Section 156(2)(b): the tax is limited to the income over the line.
-    const excess = toMinor(income - incomeUpTo);
-    if (slab > excess) {
-      rebate = slab - excess;
-      rebateRelief = true;
-    }
-  }
-  return { lines, slab, rebate, rebateRelief, afterRebate: slab - rebate };
-}
-
-/** Tax and surcharge (after marginal relief) on an income, in paise. */
-function withSurcharge(income: number, regime: Regime, age: AgeGroup, rules: TaxRules) {
-  const base = beforeSurcharge(income, regime, age, rules);
-  const steps = regime === 'new' ? rules.newRegime.surcharge : rules.oldRegime.surcharge;
-  const step = steps.filter((s) => income > s.over).at(-1);
-  if (!step) return { ...base, surchargeRate: 0, surcharge: 0, surchargeRelief: 0 };
-  const full = percentOf(base.afterRebate, step.rate);
-  // Marginal relief: tax and surcharge go up by no more than the income over the threshold.
-  const atThreshold = withSurcharge(step.over, regime, age, rules);
-  const cap = atThreshold.afterRebate + atThreshold.surcharge + toMinor(income - step.over);
-  const surchargeRelief = Math.min(full, Math.max(0, base.afterRebate + full - cap));
-  return {
-    ...base,
-    surchargeRate: step.rate,
-    surcharge: full - surchargeRelief,
-    surchargeRelief,
-  };
-}
-
-/** Income tax on a total income (rupees, already rounded to ₹10) for a tax year. */
-export function incomeTax(
-  totalIncome: number,
-  regime: Regime,
-  age: AgeGroup,
-  rules: TaxRules = DEFAULT_RULES,
-): IncomeTax {
-  const t = withSurcharge(Math.max(0, totalIncome), regime, age, rules);
-  const cess = percentOf(t.afterRebate + t.surcharge, rules.cessPercent);
-  const exact = t.afterRebate + t.surcharge + cess;
-  return {
-    lines: t.lines,
-    slabTax: t.slab,
-    rebate: t.rebate,
-    rebateRelief: t.rebateRelief,
-    afterRebate: t.afterRebate,
-    surchargeRate: t.surchargeRate,
-    surcharge: t.surcharge,
-    surchargeRelief: t.surchargeRelief,
-    cess,
-    exact,
-    total: roundToTen(exact),
-  };
-}
 
 function slabFor(slabs: PtSlab[], monthly: number): PtSlab | undefined {
   return slabs
@@ -569,7 +437,7 @@ function regimeTax(
   let standardDeduction: number;
   let professionalTaxOff = 0;
   let homeLoan = 0;
-  const deductions = { investments: 0, employerNps, ownNps: 0, health: 0 };
+  let deductions = { investments: 0, employerNps, ownNps: 0, health: 0 };
   let totalIncomeExact: number;
 
   if (regime === 'new') {
@@ -593,21 +461,14 @@ function regimeTax(
     professionalTaxOff = Math.min(pt.yearly, salary - hraExemption - standardDeduction);
     const fromSalary = salary - hraExemption - standardDeduction - professionalTaxOff;
     homeLoan = Math.min(toMinor(num(input.homeLoan)), toMinor(old.homeLoanInterest));
-    const senior = input.age !== 'under60';
-    deductions.investments = Math.min(
-      toMinor(old.investments),
-      pay.pf.employee + pay.pf.vpf + toMinor(num(input.investments)),
-    );
-    deductions.ownNps = Math.min(toMinor(num(input.ownNps)), toMinor(old.ownNps));
-    deductions.health =
-      Math.min(
-        toMinor(num(input.healthSelf)),
-        toMinor(senior ? old.health.senior : old.health.below60),
-      ) +
-      Math.min(
-        toMinor(num(input.healthParents)),
-        toMinor(input.parentsSenior ? old.health.senior : old.health.below60),
-      );
+    const claims = {
+      investments: pay.pf.employee + pay.pf.vpf + toMinor(num(input.investments)),
+      ownNps: toMinor(num(input.ownNps)),
+      healthSelf: toMinor(num(input.healthSelf)),
+      healthParents: toMinor(num(input.healthParents)),
+      parentsSenior: input.parentsSenior,
+    };
+    deductions = { ...deductions, ...allowedOld(claims, input.age, rules) };
     const grossTotal = Math.max(0, fromSalary - homeLoan);
     const chapter =
       deductions.investments + deductions.employerNps + deductions.ownNps + deductions.health;
@@ -744,8 +605,8 @@ function validate(input: SalaryInput): SalaryErrors {
       errors[key] = 'Enter an amount from ₹0 to ₹1,000 crore.';
     }
   }
-  if (!errors.ptCustom && input.state === 'other' && num(input.ptCustom) > PT_MAX) {
-    errors.ptCustom = `Professional tax is at most ${money(PT_MAX)} a year.`;
+  if (!errors.ptCustom && input.state === 'other' && num(input.ptCustom) > PROFESSIONAL_TAX_MAX) {
+    errors.ptCustom = `Professional tax is at most ${money(PROFESSIONAL_TAX_MAX)} a year.`;
   }
   return errors;
 }

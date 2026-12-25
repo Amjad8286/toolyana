@@ -1,7 +1,5 @@
-/* eslint-disable @next/next/no-img-element -- the logo's picture is a local data URL */
-
-import { ImagePlus, Trash2 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
+import { LogoPicker } from '@/components/files/LogoPicker';
 import {
   ColorChoice,
   MoreOptions,
@@ -9,10 +7,8 @@ import {
   outputSummary,
 } from '@/components/image-workspace/options';
 import type { OptionsProps } from '@/components/image-workspace/tool';
-import { Button } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
 import { Checkbox, Range, Segmented, SelectField, TextField } from '@/components/ui/fields';
-import { IconButton } from '@/components/ui/IconButton';
 import { getEngine } from '@/lib/image/engine';
 import type { WatermarkFont, WatermarkPosition } from '@/lib/image/types';
 import {
@@ -21,11 +17,10 @@ import {
   movePosition,
   positionLabel,
   tiltLabel,
-  type WatermarkLogo,
   type WatermarkSettings,
 } from './logic';
 
-const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp,image/svg+xml,.svg';
+const read = async (file: File) => (await import('./logo')).readLogo(file, getEngine().limit);
 
 const FONT_LABELS: Record<WatermarkFont, string> = {
   'sans-serif': 'Sans-serif',
@@ -102,93 +97,6 @@ function PositionGrid({
   );
 }
 
-/** Choose, change or remove the logo. It is read on this device and goes nowhere. */
-function LogoPicker({
-  logo,
-  onChange,
-}: {
-  logo: WatermarkLogo | null;
-  onChange: (logo: WatermarkLogo | null) => void;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [reading, setReading] = useState(false);
-
-  async function choose(file: File) {
-    setReading(true);
-    setError(null);
-    try {
-      const { readLogo } = await import('./logo');
-      const result = await readLogo(file, getEngine().limit);
-      if ('error' in result) setError(result.error);
-      else onChange(result.logo);
-    } catch {
-      setError('This logo couldn’t be read. Reload the page and try again.');
-    } finally {
-      setReading(false);
-    }
-  }
-
-  return (
-    <div>
-      <p className="mb-1.5 text-sm font-medium text-fg">Logo</p>
-      {logo ? (
-        <div className="flex items-center gap-3 rounded-control border border-line p-2">
-          <img
-            src={logo.thumb}
-            alt=""
-            className="size-14 shrink-0 rounded-md bg-checker object-contain"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-fg" title={logo.name}>
-              {logo.name}
-            </p>
-            <p className="text-xs text-fg-muted tabular-nums">
-              {logo.width.toLocaleString('en-US')} × {logo.height.toLocaleString('en-US')} px
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={reading}
-            onClick={() => input.current?.click()}
-          >
-            Change
-          </Button>
-          <IconButton label="Remove the logo" onClick={() => onChange(null)}>
-            <Trash2 aria-hidden="true" />
-          </IconButton>
-        </div>
-      ) : (
-        <Button variant="outline" block disabled={reading} onClick={() => input.current?.click()}>
-          <ImagePlus aria-hidden="true" />
-          {reading ? 'Reading the logo…' : 'Choose a logo'}
-        </Button>
-      )}
-      <p className="mt-1.5 text-xs leading-5 text-fg-subtle">
-        A PNG with a transparent background looks best. Your logo stays on your device too.
-      </p>
-      {error && (
-        <p role="alert" className="mt-1.5 text-sm text-on-danger-soft">
-          {error}
-        </p>
-      )}
-      <input
-        ref={input}
-        type="file"
-        accept={ACCEPT}
-        hidden
-        onChange={(e) => {
-          const file = e.currentTarget.files?.[0];
-          // Clear it, so choosing the same file again still fires a change.
-          e.currentTarget.value = '';
-          if (file) void choose(file);
-        }}
-      />
-    </div>
-  );
-}
-
 export function WatermarkOptions({
   settings: s,
   onChange,
@@ -239,7 +147,7 @@ export function WatermarkOptions({
           />
         </>
       ) : (
-        <LogoPicker logo={s.logo} onChange={(logo) => set({ logo })} />
+        <LogoPicker logo={s.logo} read={read} onChange={(logo) => set({ logo })} />
       )}
 
       <div>

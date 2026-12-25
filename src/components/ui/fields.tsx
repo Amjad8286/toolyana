@@ -90,7 +90,7 @@ interface TextFieldProps extends Omit<
   label: string;
   value: string;
   onChange: (value: string) => void;
-  type?: 'text' | 'search' | 'email' | 'url' | 'password';
+  type?: 'text' | 'search' | 'email' | 'url' | 'password' | 'date';
   hint?: ReactNode;
   error?: string;
   info?: ReactNode;
@@ -143,6 +143,8 @@ export function TextField({
             suffix && 'pr-16',
             // The browser's own clear button clashes with the design; Esc still clears.
             type === 'search' && '[&::-webkit-search-cancel-button]:appearance-none',
+            // iPhones give an empty date no height, and one of its own to a filled one.
+            type === 'date' && 'min-h-11.5 appearance-none',
           )}
           {...props}
         />
@@ -155,6 +157,44 @@ export function TextField({
           </span>
         )}
       </div>
+      <FieldError id={id} error={error} />
+      <FieldHint id={id} hint={hint} />
+    </div>
+  );
+}
+
+interface TextAreaFieldProps extends Omit<ComponentProps<'textarea'>, 'id' | 'value' | 'onChange'> {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  hint?: ReactNode;
+  error?: string;
+}
+
+/** Text of more than one line. `rows` is how many show at first. */
+export function TextAreaField({
+  id,
+  label,
+  value,
+  onChange,
+  hint,
+  error,
+  className, // styles the text area itself, such as a font for codes
+  ...props
+}: TextAreaFieldProps) {
+  return (
+    <div>
+      <FieldLabel id={id} label={label} />
+      <textarea
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, { error, hint })}
+        className={fieldInputClass(Boolean(error), 'block resize-y', className)}
+        {...props}
+      />
       <FieldError id={id} error={error} />
       <FieldHint id={id} hint={hint} />
     </div>

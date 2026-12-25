@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { decodeState, encodeState } from '@/lib/calculator/hash-state';
 import { calculatePay, type PayInput } from './logic';
 import { EXAMPLE, PAY_ID, SCHEMA } from './state';
+
+// These are about the calculator without official figures. official.test.ts has the others.
+vi.mock('./rates', async (original) => ({
+  ...(await original<typeof import('./rates')>()),
+  OFFICIAL: null,
+}));
 
 const decode = (hash: string) => decodeState(hash, PAY_ID, SCHEMA, EXAMPLE);
 

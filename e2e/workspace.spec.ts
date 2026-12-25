@@ -1,45 +1,8 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { fixturePath } from './fixtures';
-import { chooseFiles, waitForWorkspace } from './helpers';
-
-/** Sends files to the page as a paste or a drop, the way the browser would deliver them. */
-async function deliver(page: Page, how: 'paste' | 'drop', files: string[]) {
-  const payload = await Promise.all(
-    files.map(async (f) => ({
-      name: f.split('/').pop()!,
-      base64: (await readFile(fixturePath(f))).toString('base64'),
-    })),
-  );
-  await page.evaluate(
-    ({ how, payload }) => {
-      const data = new DataTransfer();
-      for (const { name, base64 } of payload) {
-        data.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name));
-      }
-      // Firefox gives a made-up event an empty clipboardData or dataTransfer of its own,
-      // whatever it was built with, so the files are put on the event after it is made.
-      const carrying = <E extends Event>(event: E, key: 'clipboardData' | 'dataTransfer') =>
-        Object.defineProperty(event, key, { value: data });
-      if (how === 'paste') {
-        document.body.dispatchEvent(
-          carrying(
-            new ClipboardEvent('paste', { bubbles: true, cancelable: true }),
-            'clipboardData',
-          ),
-        );
-      } else {
-        for (const type of ['dragenter', 'dragover', 'drop']) {
-          document.body.dispatchEvent(
-            carrying(new DragEvent(type, { bubbles: true, cancelable: true }), 'dataTransfer'),
-          );
-        }
-      }
-    },
-    { how, payload },
-  );
-}
+import { chooseFiles, deliver, waitForWorkspace } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/tools/image-resizer/');
@@ -47,9 +10,9 @@ test.beforeEach(async ({ page }) => {
 
 test('takes pasted and dropped images', async ({ page }) => {
   await waitForWorkspace(page);
-  await deliver(page, 'paste', ['photo-01.jpg']);
+  await deliver(page, 'paste', [fixturePath('photo-01.jpg')]);
   await expect(page.getByRole('heading', { name: 'Your images' })).toBeVisible();
-  await deliver(page, 'drop', ['photo-03.jpg', 'transparent.png']);
+  await deliver(page, 'drop', ['photo-03.jpg', 'transparent.png'].map(fixturePath));
   await expect(page.getByRole('button', { name: 'Resize 3 images' })).toBeEnabled();
 });
 

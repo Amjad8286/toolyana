@@ -1,11 +1,13 @@
+import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixturePath } from './fixtures';
-import { chooseFiles, waitForWorkspace } from './helpers';
+import { chooseFiles, waitForHydration, waitForWorkspace } from './helpers';
+import { choosePdf, choosePdfs, pdfPath, ready, reason, scannedPdf } from './pdf-helpers';
 
 /**
- * Every image tool, scanned with axe for WCAG 2.2 A and AA problems when empty, with images and
- * with results, in light and dark. Automated checks find only some problems: keyboard use and
+ * Every image, PDF and code tool, scanned with axe for WCAG 2.2 A and AA problems when empty, with files
+ * and with results, in light and dark. Automated checks find only some problems: keyboard use and
  * focus have their own tests (keyboard.spec.ts).
  */
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -32,6 +34,160 @@ const TOOLS: Record<string, (page: Page) => Promise<void>> = {
   'photo-editor': async (page) => {
     await page.getByRole('tab', { name: 'Effects', exact: true }).click();
     await page.getByRole('radio', { name: 'Sepia' }).click();
+  },
+};
+
+/** Takes a tool through what it can show. `scan` checks the page as it is then. */
+type Visit = (page: Page, scan: (state: string) => Promise<void>) => Promise<void>;
+
+const CODE_TOOLS: Record<string, Visit> = {
+  async 'qr-code-generator'(page, scan) {
+    await waitForHydration(page, '#qr-link-url');
+    const types = page.getByRole('radiogroup', { name: 'Type', exact: true }).getByRole('radio');
+    const count = await types.count();
+    expect(count).toBe(8);
+    for (let i = 1; i < count; i++) {
+      await types.nth(i).click();
+      await scan(`type ${i + 1}`);
+    }
+    await page.getByLabel('Product number (GTIN)').fill('9506000134351');
+    await page.getByLabel('Your web address').fill('hello');
+    await page.getByLabel('Your web address').blur();
+    await scan('with mistakes');
+    await types.first().click();
+    await page.getByLabel('Web address', { exact: true }).fill('example.com/menu');
+    await page.getByRole('region', { name: 'Tool' }).locator('summary').first().click();
+    await page.getByLabel('Squares', { exact: true }).fill('#fbbf24');
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Choose a logo' }).click();
+    await (await chooser).setFiles(fixturePath('logo.svg'));
+    await expect(page.getByRole('radiogroup', { name: 'Logo size' })).toBeVisible();
+    await expect(page.getByText(/^These two colours are too close/)).toBeVisible();
+    await scan('with a logo and colours that don’t scan');
+    await page.getByRole('button', { name: 'Use black on white' }).click();
+  },
+  async 'barcode-generator'(page, scan) {
+    await waitForHydration(page, '#barcode-text');
+    const field = page.locator('#barcode-text');
+    const types = page.getByRole('radiogroup', { name: 'Barcode type' }).getByRole('radio');
+    const count = await types.count();
+    expect(count).toBe(6);
+    for (let i = 1; i < count; i++) {
+      await types.nth(i).click();
+      await scan(`type ${i + 1}`);
+    }
+    await page.getByRole('radio', { name: 'EAN-13' }).click();
+    await field.fill('9506000134351');
+    await expect(page.getByRole('button', { name: 'Change it to 2' })).toBeVisible();
+    await page.getByRole('region', { name: 'Tool' }).locator('summary').first().click();
+    await page.locator('#barcode-height').fill('2');
+    await scan('with mistakes');
+    await page.getByRole('radio', { name: 'Many from a list' }).click();
+    const lines = Array.from({ length: 7 }, (_, i) => `wrong ${i}`);
+    await page.locator('#barcode-list').fill(['9506000134352', ...lines].join('\n'));
+    await expect(page.getByText('7 lines can’t be used')).toBeVisible();
+    await scan('a list with problems');
+    await page.getByRole('radio', { name: 'Code 128', exact: true }).click();
+    const codes = Array.from({ length: 1000 }, (_, i) => `BOX-${i}`);
+    await page.locator('#barcode-list').fill(codes.join('\n'));
+    // Held at its first file, or it would be over before the scan is.
+    await page.evaluate(() => {
+      HTMLCanvasElement.prototype.toBlob = () => {};
+      if ('OffscreenCanvas' in window)
+        OffscreenCanvas.prototype.convertToBlob = () => new Promise(() => {});
+    });
+    await page.getByRole('button', { name: 'Download 1,000 PNGs' }).click();
+    await expect(page.getByRole('progressbar')).toBeVisible();
+    await scan('while it makes a list');
+    await page.getByRole('button', { name: 'Stop' }).click();
+  },
+};
+
+const PDF_TOOLS: Record<string, Visit> = {
+  async 'merge-pdf'(page, scan) {
+    const ten = await readFile(pdfPath('ten.pdf'));
+    const cut = { name: 'cut.pdf', mimeType: 'application/pdf', buffer: ten.subarray(0, 3000) };
+    const names = ['locked-aes256.pdf', 'signed.pdf', 'limits-aes256.pdf', 'ten.pdf'];
+    const files = names.map(async (name) => ({
+      name,
+      mimeType: 'application/pdf',
+      buffer: await readFile(pdfPath(name)),
+    }));
+    await choosePdfs(page, [...(await Promise.all(files)), cut]);
+    const password = page.getByLabel('Password for locked-aes256.pdf');
+    await password.fill('wrong');
+    await password.press('Enter');
+    await expect(page.getByText('That password doesn’t open it.')).toBeVisible();
+    await expect(reason(page, '“cut.pdf” can’t be used. Remove it to go on.')).toBeVisible();
+    await scan('with files to unlock and to remove');
+
+    await page.getByRole('button', { name: 'Remove cut.pdf' }).click();
+    await password.fill('open');
+    await password.press('Enter');
+    // Once open, the file's row gets shorter, and what is below it moves up.
+    await expect(password).toBeHidden();
+    await page.getByRole('button', { name: 'Choose pages of ten.pdf' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Choose pages' });
+    await dialog.getByLabel('Pages to use', { exact: true }).fill('2-3, 12');
+    await expect(dialog.getByText('This PDF has 10 pages.')).toBeVisible();
+    await scan('choosing pages, with a mistake');
+    await dialog.getByRole('button', { name: 'Odd' }).click();
+    await dialog.getByRole('button', { name: 'Use 5 pages' }).click();
+    await scan('ready');
+    await page.getByRole('button', { name: /^Merge 4 PDFs/ }).click();
+    await expect(ready(page)).toBeVisible();
+  },
+  async 'split-pdf'(page, scan) {
+    await choosePdf(page, pdfPath('ten.pdf'));
+    await page.getByRole('option', { name: 'Page 2', exact: true }).click();
+    await scan('taking pages out');
+    await page.getByRole('radio', { name: 'By range' }).click();
+    await page.getByRole('option', { name: /^Page 4\b/ }).click();
+    await scan('by range');
+    await page.getByRole('radio', { name: 'Every few pages' }).click();
+    await scan('every few pages');
+    await page.getByRole('button', { name: 'Split into 10 PDFs' }).click();
+    await expect(page.getByRole('heading', { name: 'Your 10 PDFs are ready' })).toBeVisible();
+  },
+  async 'jpg-to-pdf'(page, scan) {
+    await chooseFiles(page, ['photo-01.jpg', 'corrupt.jpg', 'animated.gif'].map(fixturePath));
+    await expect(reason(page, '“corrupt.jpg” can’t be used. Remove it to go on.')).toBeVisible();
+    await scan('with an image to remove');
+    await page.getByRole('button', { name: 'Remove corrupt.jpg' }).click();
+    await page.getByRole('button', { name: 'Make a PDF with 2 pages' }).click();
+    await expect(ready(page)).toBeVisible();
+  },
+  async 'pdf-to-jpg'(page, scan) {
+    await choosePdfs(page, ['ten.pdf', 'locked-aes256.pdf'].map(pdfPath));
+    const password = page.getByLabel('Password for locked-aes256.pdf');
+    await expect(password).toBeVisible();
+    await scan('with a file to unlock');
+    await password.fill('open');
+    await password.press('Enter');
+    // Once open, the file's row gets shorter, and what is below it moves up.
+    await expect(password).toBeHidden();
+    await page.getByRole('button', { name: 'Choose pages of ten.pdf' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Choose pages' });
+    await dialog.getByRole('button', { name: 'Odd' }).click();
+    await scan('choosing pages');
+    await dialog.getByRole('button', { name: 'Use 5 pages' }).click();
+    await page.getByRole('radio', { name: '300 DPI' }).click();
+    await scan('ready');
+    await page.getByRole('button', { name: 'Save 8 pages as JPG' }).click();
+    await expect(page.getByRole('heading', { name: 'Your 8 images are ready' })).toBeVisible();
+  },
+  async 'compress-pdf'(page, scan) {
+    const signed = {
+      name: 'signed.pdf',
+      mimeType: 'application/pdf',
+      buffer: await readFile(pdfPath('signed.pdf')),
+    };
+    await choosePdfs(page, [await scannedPdf(), signed]);
+    await expect(page.getByText('“signed.pdf” is signed.')).toBeVisible();
+    await page.getByRole('radio', { name: 'Strong' }).click();
+    await scan('ready');
+    await page.getByRole('button', { name: 'Compress 2 PDFs' }).click();
+    await expect(page.getByRole('heading', { name: 'Your 2 PDFs are ready' })).toBeVisible();
   },
 };
 
@@ -186,12 +342,62 @@ for (const colorScheme of ['light', 'dark'] as const) {
           })
           .click();
         await expect(page.getByRole('heading', { name: /^3 images [a-z]+$/ })).toBeVisible();
+        // Playwright scrolls to reach the button, and where it stops varies. Axe measures only the
+        // part of a link that isn't under the sticky header, so start from the top.
+        await page.evaluate(() => window.scrollTo(0, 0));
         expect(await problems(page), 'done').toEqual([]);
+      });
+    }
+
+    for (const [slug, visit] of Object.entries({ ...PDF_TOOLS, ...CODE_TOOLS })) {
+      test(`${slug} has no WCAG problems axe can find, whatever it shows`, async ({ page }) => {
+        const scan = async (state: string) => {
+          // From the top, so that no control is half under the sticky header, and once whatever
+          // was fading in has done so.
+          await page.evaluate(async () => {
+            window.scrollTo(0, 0);
+            const ending = document
+              .getAnimations()
+              .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+            await Promise.allSettled(ending.map((a) => a.finished));
+          });
+          expect(await problems(page), state).toEqual([]);
+        };
+        await page.goto(`/tools/${slug}/`);
+        await scan('empty');
+        await visit(page, scan);
+        await scan('done');
       });
     }
 
     // Axe doesn't measure controls against their background (WCAG 1.4.11), so these read the
     // pixels: a control and its state need 3:1 against what is around them to be seen at all.
+    test('a chosen page stands out from the others', async ({ page }) => {
+      await page.goto('/tools/split-pdf/');
+      await choosePdf(page, pdfPath('ten.pdf'));
+      const cell = page.getByRole('option', { name: 'Page 2', exact: true });
+      await cell.click();
+      await page.mouse.move(0, 0);
+      const shot = await shoot(page, cell, 6);
+      const box = (await cell.boundingBox())!;
+      const [x, y] = [box.x - shot.box.x, box.y - shot.box.y];
+      const middle = y + box.height / 2;
+      expect(
+        shot.strongest(shot.at(x - 4, middle), x - 2, middle, x + 2, middle),
+        'its edge',
+      ).toBeGreaterThanOrEqual(3);
+      // The round mark in its top right corner, against the cell, and the tick against the mark.
+      const mark = { x: x + box.width - 4 - 10, y: y + 4 + 10 };
+      const fill = shot.at(mark.x, mark.y - 7);
+      expect(contrast(fill, shot.at(mark.x - 14, mark.y - 7)), 'its mark').toBeGreaterThanOrEqual(
+        3,
+      );
+      expect(
+        shot.strongest(fill, mark.x - 5, mark.y, mark.x + 5, mark.y),
+        'its tick',
+      ).toBeGreaterThanOrEqual(3);
+    });
+
     test('a slider’s track and handle stand out from the panel', async ({ page }) => {
       await page.goto('/tools/photo-editor/');
       await chooseFiles(page, [fixturePath('photo-01.jpg')]);

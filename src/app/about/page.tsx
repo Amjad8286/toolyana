@@ -6,7 +6,7 @@ import { pageMetadata } from '@/lib/seo';
 export const metadata = pageMetadata({
   title: 'About Toolyana',
   description:
-    'Toolyana builds free, fast and private online tools: calculators, image tools and PDF tools that run in your browser.',
+    'Toolyana builds free, fast and private online tools: calculators, image and PDF tools, QR codes and barcodes. They all run in your browser.',
   path: '/about/',
 });
 
@@ -15,14 +15,14 @@ export default function AboutPage() {
     <PageShell title="About Toolyana">
       <p>
         {SITE.name} is a collection of free online tools built for everyday tasks: working out a tax
-        deduction, estimating a salary revision, resizing a photo or merging a PDF. Every tool is
-        designed to be fast, simple and honest about its assumptions.
+        deduction, estimating a salary revision, resizing a photo, merging a PDF or making a QR
+        code. Every tool is designed to be fast, simple and honest about its assumptions.
       </p>
       <h2>Private by design</h2>
       <p>
         Our tools run entirely in your web browser. Files you open in an image or PDF tool are
-        processed on your own device and are never uploaded to our servers. Numbers you type into a
-        calculator stay on your device too.
+        processed on your own device and are never uploaded to our servers. What you type into a
+        calculator or a QR code stays on your device too.
       </p>
       <h2>How we keep calculators accurate</h2>
       <p>

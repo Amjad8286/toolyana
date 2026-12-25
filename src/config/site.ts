@@ -3,7 +3,7 @@ export const SITE = {
   url: 'https://toolyana.com',
   tagline: 'Free online tools that just work',
   description:
-    'Free, fast and private online tools: tax and salary calculators, image tools and PDF tools. Everything runs in your browser.',
+    'Free, fast and private online tools: tax and salary calculators, image and PDF tools, QR codes and barcodes. Everything runs in your browser.',
   contactEmail: 'hello@toolyana.com',
   /** Studio CTA shown in the footer, for the software development business. */
   studioUrl: 'https://studio.toolyana.com',

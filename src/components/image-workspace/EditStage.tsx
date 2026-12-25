@@ -1,24 +1,18 @@
 import { LayoutGrid, List, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react';
+import { isEditable, type Incoming } from '@/components/files/collect';
+import { FileInput } from '@/components/files/DropZone';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
+import { formatBytes } from '@/lib/files/bytes';
 import { checkBatch } from '@/lib/image/limits';
 import type { InputFormat } from '@/lib/image/types';
-import { isEditable } from './collect';
-import { FileInput } from './DropZone';
 import { EditCard } from './FileCard';
 import { PreviewPane } from './PreviewPane';
 import { ScopeBar } from './ScopeBar';
 import { StudioCanvas } from './StudioCanvas';
-import {
-  codeDidNotLoad,
-  formatBytes,
-  settingsFor,
-  settingsProblem,
-  summarize,
-  type Incoming,
-} from './session';
+import { codeDidNotLoad, settingsFor, settingsProblem, summarize } from './session';
 import {
   clearAll,
   dismissSkipped,
@@ -38,6 +32,7 @@ import {
 } from './store';
 import type { ToolDefinition } from './tool';
 import { useHistory } from './useHistory';
+import { IMAGE_WORDS } from './words';
 
 /** Builds a job, or null when the settings can't make one for this file. */
 function tryBuild<S>(
@@ -299,7 +294,7 @@ export function EditStage<S>({
           />
         ))}
       </ul>
-      <FileInput inputRef={input} onFiles={onFiles} />
+      <FileInput inputRef={input} words={IMAGE_WORDS} onFiles={onFiles} />
     </section>
   );
 

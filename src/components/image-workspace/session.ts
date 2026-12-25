@@ -1,3 +1,4 @@
+import type { Incoming } from '@/components/files/collect';
 import type { ErrorCode, ImageInfo, JobState } from '@/lib/image/types';
 
 /** Pure workspace data and helpers (no React, no DOM), shared by the store and the views. */
@@ -23,12 +24,6 @@ export interface ItemResult {
   /** Unique download name, fixed when the job finished. */
   name: string;
   downloaded: boolean;
-}
-
-/** A file the visitor added. One from inside a dropped folder is skipped quietly if it is not an image. */
-export interface Incoming {
-  file: File;
-  fromFolder: boolean;
 }
 
 export interface WorkspaceItem {
@@ -172,36 +167,6 @@ export function resultFiles(items: readonly WorkspaceItem[]): Incoming[] {
         ]
       : [],
   );
-}
-
-/** How much smaller the result is, in whole percent; negative when it grew. */
-export function savedPercent(before: number, after: number): number {
-  if (before <= 0) return 0;
-  return Math.round((1 - after / before) * 100);
-}
-
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const kb = bytes / 1024;
-  const fmt = (v: number) =>
-    new Intl.NumberFormat('en-US', { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v);
-  if (kb < 1024) return `${fmt(kb)} KB`;
-  return `${fmt(kb / 1024)} MB`;
-}
-
-/** Claims a unique name (ignoring case) in `taken`, adding -2, -3… to repeats. */
-export function claimName(taken: Set<string>, name: string): string {
-  const key = (n: string) => n.normalize('NFC').toLowerCase();
-  const dot = name.lastIndexOf('.');
-  const stem = dot > 0 ? name.slice(0, dot) : name;
-  const ext = dot > 0 ? name.slice(dot) : '';
-  for (let i = 1; ; i++) {
-    const candidate = i === 1 ? name : `${stem}-${i}${ext}`;
-    if (!taken.has(key(candidate))) {
-      taken.add(key(candidate));
-      return candidate;
-    }
-  }
 }
 
 /** The item that should be selected when `id` leaves the list. */

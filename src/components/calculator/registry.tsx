@@ -20,11 +20,48 @@ export const CALCULATORS: Record<string, ComponentType> = {
       <CalculatorSkeleton className="min-h-[151rem] md:min-h-[132rem] lg:min-h-[101rem]" />
     ),
   }),
+  'income-tax-calculator-india': dynamic(
+    () => import('@/tools/income-tax-india/IncomeTaxCalculator'),
+    {
+      loading: () => (
+        <CalculatorSkeleton className="min-h-[156rem] md:min-h-[142.5rem] lg:min-h-[91.5rem]" />
+      ),
+    },
+  ),
+  'gratuity-calculator': dynamic(() => import('@/tools/gratuity/GratuityCalculator'), {
+    loading: () => (
+      <CalculatorSkeleton className="min-h-[137.5rem] md:min-h-[126rem] lg:min-h-[80rem]" />
+    ),
+  }),
   'no-tax-on-tips-overtime-calculator': dynamic(
     () => import('@/tools/tips-overtime-deduction/TipsOvertimeCalculator'),
     {
       loading: () => (
         <CalculatorSkeleton className="min-h-[149rem] md:min-h-[123.5rem] lg:min-h-[66.5rem]" />
+      ),
+    },
+  ),
+  'car-loan-interest-deduction-calculator': dynamic(
+    () => import('@/tools/car-loan-interest/CarLoanCalculator'),
+    {
+      loading: () => (
+        <CalculatorSkeleton className="min-h-[162.5rem] md:min-h-[133rem] lg:min-h-[75.5rem]" />
+      ),
+    },
+  ),
+  'senior-deduction-calculator': dynamic(
+    () => import('@/tools/senior-deduction/SeniorDeductionCalculator'),
+    {
+      loading: () => (
+        <CalculatorSkeleton className="min-h-[137rem] md:min-h-[110rem] lg:min-h-[66.5rem]" />
+      ),
+    },
+  ),
+  'trump-account-calculator': dynamic(
+    () => import('@/tools/trump-account/TrumpAccountCalculator'),
+    {
+      loading: () => (
+        <CalculatorSkeleton className="min-h-[159rem] md:min-h-[124.5rem] lg:min-h-[73rem]" />
       ),
     },
   ),

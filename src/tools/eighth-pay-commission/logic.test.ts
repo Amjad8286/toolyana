@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   calculatePay,
   daAmount,
@@ -16,6 +16,12 @@ import {
 } from './logic';
 import { OFFICIAL_MATRIX } from './pay-matrix.fixture';
 import { FACTOR_PRESETS, LEVELS } from './rates';
+
+// These are about the calculator without official figures. official.test.ts has the others.
+vi.mock('./rates', async (original) => ({
+  ...(await original<typeof import('./rates')>()),
+  OFFICIAL: null,
+}));
 
 const BASE: PayInput = {
   mode: 'employee',

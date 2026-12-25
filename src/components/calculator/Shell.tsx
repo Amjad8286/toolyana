@@ -119,6 +119,28 @@ export function InputsPanel({
   );
 }
 
+/** A table to read beside the result, for the layout's `after` slot: a heading, how to read it. */
+export function TablePanel({
+  title,
+  note,
+  children,
+}: {
+  title: string;
+  note?: ReactNode;
+  children: ReactNode;
+}) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className={panelClass}>
+      <CalcHeading id={headingId} className="text-lg font-bold text-fg">
+        {title}
+      </CalcHeading>
+      {note && <p className="mt-1 text-sm leading-6 text-pretty text-fg-muted">{note}</p>}
+      <div className="mt-4">{children}</div>
+    </section>
+  );
+}
+
 /** A quiet note at the top of the inputs, such as "Some values in the link weren't valid". */
 export function InputsNotice({ children }: { children: ReactNode }) {
   return (
@@ -255,23 +277,30 @@ export function BreakdownList({ rows }: { rows: BreakdownRow[] }) {
 }
 
 /**
- * Less common inputs, closed until opened: the summary says how many differ from the example,
- * so a changed setting never hides.
+ * Less common inputs, closed until opened: the summary says how many differ from the example, so a
+ * changed setting never hides, and when one of them needs fixing.
  */
 export function MoreOptions({
   changed,
   title = 'More options',
+  problem = false,
   children,
 }: {
   changed: number;
   title?: string;
+  /** A field inside has an error, which the closed section would hide. */
+  problem?: boolean;
   children: ReactNode;
 }) {
   return (
     <details className="group rounded-control border border-line">
       <summary className="flex min-h-12 list-none items-center gap-2 rounded-control px-4 py-2 font-semibold text-fg transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none [&::-webkit-details-marker]:hidden">
         <span>{title}</span>
-        {changed > 0 && <Badge tone="accent">{changed} changed</Badge>}
+        {problem ? (
+          <Badge tone="warning">Needs fixing</Badge>
+        ) : (
+          changed > 0 && <Badge tone="accent">{changed} changed</Badge>
+        )}
         <ChevronDown
           aria-hidden="true"
           className="ml-auto size-5 shrink-0 text-fg-subtle transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
@@ -282,37 +311,53 @@ export function MoreOptions({
   );
 }
 
-/** "How we worked this out": the real formula with the visitor's own numbers, step by step. */
-export function FormulaDetails({
-  steps,
-  children,
-}: {
-  steps: { label: ReactNode; working: ReactNode; result: ReactNode }[];
-  /** Notes after the steps: rounding, what isn't covered. */
-  children?: ReactNode;
-}) {
+/** One step of the working: what it finds, the sum, and its answer. */
+export interface Step {
+  label: ReactNode;
+  working: ReactNode;
+  result: ReactNode;
+}
+
+/** More about a result, closed until opened. */
+export function ResultDetails({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="group rounded-control border border-line">
       <summary className="flex min-h-11 list-none items-center justify-between gap-3 rounded-control px-4 py-2 text-sm font-semibold text-fg transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none [&::-webkit-details-marker]:hidden">
-        How we worked this out
+        {title}
         <ChevronDown
           aria-hidden="true"
           className="size-4 shrink-0 text-fg-subtle transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
         />
       </summary>
       <div className="space-y-3 border-t border-line px-4 py-4 text-sm leading-6 text-fg-muted">
-        <ol className="space-y-3">
-          {steps.map((step, i) => (
-            <li key={i}>
-              <p className="font-medium text-fg">{step.label}</p>
-              <p className="tabular-nums">
-                {step.working} = <span className="font-semibold text-fg">{step.result}</span>
-              </p>
-            </li>
-          ))}
-        </ol>
         {children}
       </div>
     </details>
+  );
+}
+
+/** "How we worked this out": the real formula with the visitor's own numbers, step by step. */
+export function FormulaDetails({
+  steps,
+  children,
+}: {
+  steps: Step[];
+  /** Notes after the steps: rounding, what isn't covered. */
+  children?: ReactNode;
+}) {
+  return (
+    <ResultDetails title="How we worked this out">
+      <ol className="space-y-3">
+        {steps.map((step, i) => (
+          <li key={i}>
+            <p className="font-medium text-fg">{step.label}</p>
+            <p className="tabular-nums">
+              {step.working} = <span className="font-semibold text-fg">{step.result}</span>
+            </p>
+          </li>
+        ))}
+      </ol>
+      {children}
+    </ResultDetails>
   );
 }

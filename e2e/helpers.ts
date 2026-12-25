@@ -1,19 +1,23 @@
 import { readFile } from 'node:fs/promises';
-import type { BrowserContext, Page } from '@playwright/test';
+import { basename } from 'node:path';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { readImageInfo } from '../src/lib/image/sniff';
+
+/** What the button that opens the file picker is called. */
+type Chooser = 'Choose images' | 'Choose PDFs' | 'Choose a PDF';
 
 /**
  * Waits until React has hydrated the workspace and run its effects, so its click handlers and
  * window listeners (drop, paste) exist. Before that, a synthetic event would be lost. It looks
- * for React's own markers on the "Choose images" button, then lets two frames pass.
+ * for React's own markers on the button that chooses files, then lets two frames pass.
  */
-export async function waitForWorkspace(page: Page) {
-  await page.waitForFunction(() => {
+export async function waitForWorkspace(page: Page, chooser: Chooser = 'Choose images') {
+  await page.waitForFunction((words) => {
     const button = [...document.querySelectorAll('button')].find((b) =>
-      b.textContent?.includes('Choose images'),
+      b.textContent?.includes(words),
     );
     return !!button && Object.keys(button).some((key) => key.startsWith('__reactProps'));
-  });
+  }, chooser);
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
@@ -40,12 +44,71 @@ export interface FilePayload {
   buffer: Buffer;
 }
 
-/** Adds files through the "Choose images" picker, as a visitor would: paths, or bytes and names. */
-export async function chooseFiles(page: Page, files: readonly string[] | readonly FilePayload[]) {
-  await waitForWorkspace(page);
+/** Adds files through the picker, as a visitor would: paths, or bytes and names. */
+export async function chooseFiles(
+  page: Page,
+  files: readonly string[] | readonly FilePayload[],
+  button: Chooser = 'Choose images',
+) {
+  await waitForWorkspace(page, button);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Choose images' }).click();
+  await page.getByRole('button', { name: button }).click();
   await (await chooser).setFiles(files as string[] | FilePayload[]);
+}
+
+/** Sends files to the page as a paste or a drop, the way the browser would deliver them. */
+export async function deliver(page: Page, how: 'paste' | 'drop', paths: readonly string[]) {
+  const payload = await Promise.all(
+    paths.map(async (path) => ({
+      name: basename(path),
+      base64: (await readFile(path)).toString('base64'),
+    })),
+  );
+  await page.evaluate(
+    ({ how, payload }) => {
+      const data = new DataTransfer();
+      for (const { name, base64 } of payload) {
+        data.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name));
+      }
+      // Firefox gives a made-up event an empty clipboardData or dataTransfer of its own,
+      // whatever it was built with, so the files are put on the event after it is made.
+      const carrying = <E extends Event>(event: E, key: 'clipboardData' | 'dataTransfer') =>
+        Object.defineProperty(event, key, { value: data });
+      if (how === 'paste') {
+        document.body.dispatchEvent(
+          carrying(
+            new ClipboardEvent('paste', { bubbles: true, cancelable: true }),
+            'clipboardData',
+          ),
+        );
+      } else {
+        for (const type of ['dragenter', 'dragover', 'drop']) {
+          document.body.dispatchEvent(
+            carrying(new DragEvent(type, { bubbles: true, cancelable: true }), 'dataTransfer'),
+          );
+        }
+      }
+    },
+    { how, payload },
+  );
+}
+
+/** Whether the page can be scrolled sideways, which it never should on a phone. */
+export const scrollsSideways = (page: Page) =>
+  page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return scrollWidth > clientWidth;
+  });
+
+/** Checks that a bar ends where the screen does, with nothing of the page showing under it. */
+export async function expectAtBottom(page: Page, bar: Locator) {
+  const { height } = page.viewportSize()!;
+  await expect
+    .poll(async () => {
+      const box = await bar.boundingBox();
+      return box && Math.round(box.y + box.height);
+    }, 'where the bar ends')
+    .toBe(height);
 }
 
 /** RGBA, 0–255. */

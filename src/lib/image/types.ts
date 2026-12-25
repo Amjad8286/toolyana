@@ -185,6 +185,8 @@ export interface OutputSettings {
   background: string;
   /** Smallest files over speed: MozJPEG for JPG, oxipng for PNG (the compressor). */
   optimize?: boolean;
+  /** For an optimised JPG of a grey picture: stored as grey, with no room for colours. */
+  grey?: boolean;
   /** For "original": the formats an input may keep; the rest fall back. All writable by default. */
   keepFormats?: readonly OutputFormat[];
 }

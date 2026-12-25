@@ -1,10 +1,5 @@
-import { formatMoney } from '@/lib/calculator/format';
-import type { Regime, SalaryResult } from './logic';
-
-/** Paise as whole rupees: ₹10,96,654. */
-export const rupees = (paise: number) => formatMoney(paise / 100, 'INR', { decimals: 0 });
-
-export const REGIME_NAME: Record<Regime, string> = { new: 'new regime', old: 'old regime' };
+import { REGIME_NAME, rupees } from '@/lib/india-tax/text';
+import type { SalaryResult } from './logic';
 
 /** The result as plain lines for "Copy result": ready to paste into a message or a note. */
 export function salaryText(result: SalaryResult): string {

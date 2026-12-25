@@ -1,6 +1,7 @@
 import { formatMoney, formatNumber } from '@/lib/calculator/format';
 import type { PayResult } from './logic';
-import { FACTOR_PRESETS } from './rates';
+import { presetsFor, type Person } from './official';
+import { copiedTitle, factorText } from './words';
 
 /** Whole rupees: ₹4,05,684. */
 export const inr = (rupees: number) => formatMoney(rupees, 'INR', { decimals: 0 });
@@ -28,20 +29,23 @@ export function monthName(month: string, style: 'long' | 'short' = 'long'): stri
 }
 
 /** The factor with what it stands for: "2.57 (7th CPC)". */
-export function factorLabel(factor: number): string {
-  const preset = FACTOR_PRESETS.find((p) => p.value === factor);
-  return `${formatNumber(factor, { maxDecimals: 3 })} (${preset ? preset.tag : 'your own'})`;
+export function factorLabel(result: PayResult): string {
+  const preset = presetsFor(personOf(result)).find((p) => p.value === result.factor);
+  return `${factorText(result.factor)} (${preset ? preset.tag : 'your own'})`;
 }
+
+/** Pensions have no level, and their factor doesn't depend on one. */
+export const personOf = (result: PayResult): Person =>
+  result.mode === 'employee' ? result : { mode: 'pensioner', level: '1' };
 
 /** The result as plain lines for "Copy result": ready to paste into a message or a note. */
 export function payText(result: PayResult): string {
   const period = `${monthName(result.from)} to ${monthName(result.to)}`;
-  const out: string[] = [];
+  const out = [copiedTitle(personOf(result), result.isOfficial)];
   if (result.mode === 'employee') {
     const { now, projected } = result;
     out.push(
-      '8th Pay Commission projection (nothing has been announced)',
-      `Fitment factor: ${factorLabel(result.factor)}`,
+      `Fitment factor: ${factorLabel(result)}`,
       `New basic pay: ${inr(result.newBasic)} a month (now ${inr(result.basic)}, Level ${result.level})`,
       `Gross pay: ${inr(now.gross)} now, ${inr(projected.gross)} projected (${inr(Math.abs(result.gain))} ${result.gain >= 0 ? 'more' : 'less'} a month)`,
       `In hand before income tax: ${inr(now.inHand)} now, ${inr(projected.inHand)} projected`,
@@ -51,8 +55,7 @@ export function payText(result: PayResult): string {
   } else {
     const { now, projected } = result;
     out.push(
-      '8th Pay Commission projection for a pensioner (nothing has been announced)',
-      `Fitment factor: ${factorLabel(result.factor)}`,
+      `Fitment factor: ${factorLabel(result)}`,
       `New basic pension: ${inr(result.newPension)} a month (now ${inr(result.pension)})`,
       `Pension with dearness relief: ${inr(now.total)} now, ${inr(projected.total)} projected (${inr(Math.abs(result.gain))} ${result.gain >= 0 ? 'more' : 'less'} a month)`,
       `Arrears, ${period}: ${inr(result.arrears)}`,

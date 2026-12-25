@@ -1,6 +1,7 @@
 import { boolCodec, enumCodec, numberCodec, type Schema } from '@/lib/calculator/hash-state';
-import { MAX_AMOUNT, MAX_HOURS, MAX_RATE, type TipsInput } from './logic';
-import { DEFAULT_YEAR, STATUSES, TAX_YEAR_LIST } from './rates';
+import { MAX_AMOUNT } from '@/lib/us-tax/logic';
+import { DEFAULT_YEAR, STATUSES, TAX_YEAR_LIST } from '@/lib/us-tax/rates';
+import { MAX_HOURS, MAX_RATE, type TipsInput } from './logic';
 
 /** The calculator's id in "Copy link" links: `#c=tips&v=1&…`. */
 export const TIPS_ID = 'tips';

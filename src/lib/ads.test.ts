@@ -11,5 +11,6 @@ describe('adBelowTool', () => {
   it('leaves it out under tools with upload, process and download buttons', () => {
     expect(adBelowTool('image')).toBe(false);
     expect(adBelowTool('pdf')).toBe(false);
+    expect(adBelowTool('qr-barcode')).toBe(false);
   });
 });

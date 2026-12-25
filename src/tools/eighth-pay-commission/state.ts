@@ -8,14 +8,18 @@ import {
   MONTHS,
   type PayInput,
 } from './logic';
-import { DEFAULT_DA_ASSUMPTION, LEVELS, MAX_BASIC, MAX_PENSION } from './rates';
+import { officialFactor } from './official';
+import { DEFAULT_DA_ASSUMPTION, LEVELS, MAX_BASIC, MAX_PENSION, OFFICIAL } from './rates';
 
 /** The calculator's id in "Copy link" links: `#c=pay8&v=1&…`. */
 export const PAY_ID = 'pay8';
 
+const FROM = OFFICIAL?.startsOn?.slice(0, 7) ?? '2026-01';
+
 /**
  * The example the calculator opens with: the first worked example (basic ₹35,400, Level 6, at the
- * 7th CPC's factor of 2.57, arrears for January to December 2026 on basic and DA).
+ * 7th CPC's factor of 2.57, arrears for January to December 2026 on basic and DA). Once there are
+ * official figures, it opens with those.
  */
 export const EXAMPLE: PayInput = {
   mode: 'employee',
@@ -27,9 +31,9 @@ export const EXAMPLE: PayInput = {
   scheme: 'nps',
   otherDeductions: '',
   pension: '',
-  factor: 2.57,
-  from: '2026-01',
-  to: '2026-12',
+  factor: officialFactor({ mode: 'employee', level: '6' }) ?? 2.57,
+  from: FROM,
+  to: `${FROM.slice(0, 4)}-12`,
   includeHra: false,
   daAssumption: DEFAULT_DA_ASSUMPTION,
   newDa: 0,

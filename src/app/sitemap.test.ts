@@ -12,7 +12,13 @@ describe('sitemap', () => {
     expect(urls).toContain('https://toolyana.com/category/finance/');
     expect(urls).toContain('https://toolyana.com/tools/llm-token-cost-calculator/');
     expect(urls).toContain('https://toolyana.com/category/developer/');
-    expect(urls).not.toContain('https://toolyana.com/category/pdf/');
+    expect(urls).toContain('https://toolyana.com/tools/jpg-to-pdf/');
+    expect(urls).toContain('https://toolyana.com/tools/pdf-to-jpg/');
+    expect(urls).toContain('https://toolyana.com/tools/compress-pdf/');
+    expect(urls).toContain('https://toolyana.com/category/pdf/');
+    expect(urls).toContain('https://toolyana.com/tools/qr-code-generator/');
+    expect(urls).toContain('https://toolyana.com/tools/barcode-generator/');
+    expect(urls).toContain('https://toolyana.com/category/qr-barcode/');
     expect(urls).toContain('https://toolyana.com/tools/roof-pitch-calculator/');
     expect(urls).toContain('https://toolyana.com/category/construction/');
     expect(urls.some((u) => /\/(account|pricing|signin|signup)\//.test(u))).toBe(false);

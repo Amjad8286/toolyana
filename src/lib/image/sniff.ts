@@ -427,6 +427,16 @@ const READERS: Record<InputFormat, (b: Uint8Array) => Header> = {
   svg: readSvg,
 };
 
+/** What a file is, from as little of it as needed; null when it is not a format we open. */
+export async function readFileInfo(file: Blob): Promise<ImageInfo | null> {
+  const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer());
+  const info = readImageInfo(head, file.size);
+  // A long GIF may only show its second frame further in.
+  if (info?.format === 'gif' && !info.animated && file.size > SNIFF_BYTES)
+    return readImageInfo(new Uint8Array(await file.arrayBuffer())) ?? info;
+  return info;
+}
+
 /**
  * Everything the first bytes say about an image, or null when it is not a format we open.
  * `fileSize` is the whole file's, when `b` is only its start.

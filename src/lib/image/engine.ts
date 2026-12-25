@@ -1,10 +1,17 @@
+import {
+  CancelledError,
+  createPool,
+  type Pool,
+  type Runner,
+  type SubmitOptions,
+} from '@/lib/files/pool';
+import { WorkerCrashed, checkWorkers, workerRunner } from '@/lib/files/worker';
 import { loadCodec } from './codecs';
 import { ImageError } from './errors';
 import { fitWithin, isIdentityStep, outputSize, roundSize, stepSize } from './geometry';
 import { LIMITS, canvasLimitFor, concurrencyFor, deviceEnvFrom, type CanvasLimit } from './limits';
 import type { PipelineResult } from './pipeline';
-import { CancelledError, createPool, type Pool, type Runner, type SubmitOptions } from './pool';
-import type { RequestMessage, ResponseMessage, WorkerRequest, WorkerResult } from './protocol';
+import type { WorkerRequest, WorkerResult } from './protocol';
 import { rasteriseSvg, svgScaleFor, svgSize } from './svg';
 import type { ImageInfo, Notice, Operation, OutputSettings, Size } from './types';
 
@@ -14,27 +21,7 @@ import type { ImageInfo, Notice, Operation, OutputSettings, Size } from './types
  * use, so no worker or codec loads until someone adds an image.
  */
 
-/** A worker died (usually out of memory). Its runner is replaced. */
-class WorkerCrashed extends Error {}
-
 type ImageRunner = Runner<WorkerRequest, WorkerResult>;
-
-/** Feature test for `new Worker(url, { type: 'module' })`: the option is read before the URL fails. */
-function supportsModuleWorkers(): boolean {
-  if (typeof Worker === 'undefined') return false;
-  let supported = false;
-  try {
-    new Worker('blob://', {
-      get type() {
-        supported = true;
-        return 'module' as const;
-      },
-    }).terminate();
-  } catch {
-    // The URL is invalid on purpose.
-  }
-  return supported;
-}
 
 /** The engine's own code, for the page to run when it can't use workers. */
 const loadHandler = () => loadCodec('handler', () => import('./handler'));
@@ -112,82 +99,12 @@ function transferables(request: WorkerRequest): ImageBitmap[] {
   return bitmaps;
 }
 
-function createWorkerRunner(): ImageRunner {
-  const worker = new Worker(new URL('./worker.ts', import.meta.url), {
-    type: 'module',
-    name: 'image-worker',
-  });
-  const pending = new Map<
-    number,
-    {
-      resolve: (r: WorkerResult) => void;
-      reject: (e: unknown) => void;
-      onProgress: (p: number) => void;
-    }
-  >();
-  let seq = 0;
-  const crash = () => {
-    for (const p of pending.values()) p.reject(new WorkerCrashed());
-    pending.clear();
-  };
-  worker.onmessage = (event: MessageEvent<ResponseMessage>) => {
-    const message = event.data;
-    const p = pending.get(message.id);
-    if (!p) return;
-    if ('progress' in message) {
-      p.onProgress(message.progress);
-    } else {
-      pending.delete(message.id);
-      p.resolve(message.result);
-    }
-  };
-  worker.onerror = (event) => {
-    event.preventDefault();
-    crash();
-  };
-  worker.onmessageerror = crash;
-  return {
-    async run(request, onProgress) {
-      const prepared = await prepare(request);
-      return new Promise<WorkerResult>((resolve, reject) => {
-        const id = ++seq;
-        pending.set(id, { resolve, reject, onProgress });
-        worker.postMessage(
-          { id, request: prepared } satisfies RequestMessage,
-          transferables(prepared),
-        );
-      });
-    },
-    terminate() {
-      pending.clear();
-      worker.terminate();
-    },
-  };
-}
-
-/**
- * Asks a worker what it can do. A worker that dies before answering may only have failed to
- * download (offline, or the site was updated since the page loaded). If the page's own copy of
- * the code can't load either, that is what the visitor is told, rather than the page carrying
- * on without workers from then on.
- */
-async function checkWorkers(): Promise<boolean> {
-  if (!supportsModuleWorkers()) return false;
-  let runner: ImageRunner | undefined;
-  try {
-    runner = createWorkerRunner();
-    const answer = await Promise.race([
-      runner.run({ type: 'caps' }, () => {}),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 10_000)),
-    ]);
-    return answer.type === 'caps' && answer.ok;
-  } catch (error) {
-    if (error instanceof WorkerCrashed) await loadHandler();
-    return false;
-  } finally {
-    runner?.terminate();
-  }
-}
+const createWorkerRunner = (): ImageRunner =>
+  workerRunner(
+    new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'image-worker' }),
+    prepare,
+    transferables,
+  );
 
 function createMainThreadRunner(): ImageRunner {
   return {
@@ -226,6 +143,8 @@ export interface ProcessJob {
   operations: Operation[];
   output: OutputSettings;
   notices?: Notice[];
+  /** False: no small copy of the result is needed. */
+  thumbnail?: boolean;
 }
 
 export type PreviewJob = ProcessJob;
@@ -256,7 +175,12 @@ class Engine {
    * if the answer couldn't be had because the code didn't load, it is asked again next time.
    */
   private useWorkers(): Promise<boolean> {
-    this.workers ??= checkWorkers().catch((error: unknown) => {
+    this.workers ??= checkWorkers({
+      createRunner: createWorkerRunner,
+      question: { type: 'caps' },
+      isYes: (answer: WorkerResult) => answer.type === 'caps' && answer.ok,
+      loadHere: loadHandler,
+    }).catch((error: unknown) => {
       this.workers = undefined;
       throw error;
     });
@@ -306,7 +230,7 @@ class Engine {
       operations: job.operations,
       output: job.output,
       notices: job.notices ?? [],
-      thumbnailSize: LIMITS.thumbnailSize,
+      thumbnailSize: job.thumbnail === false ? 0 : LIMITS.thumbnailSize,
       limit: this.limit,
     };
     return unwrap(await pool.submit(`process:${id}`, request, options).catch(rethrow), 'done')

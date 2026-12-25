@@ -13,12 +13,21 @@ export type CalculatorGroup = (typeof CALCULATOR_GROUPS)[number];
 export const SUITE: readonly { slug: string; short: string; group: CalculatorGroup }[] = [
   { slug: 'gst-calculator', short: 'GST', group: 'India' },
   { slug: 'in-hand-salary-calculator', short: 'In-hand salary', group: 'India' },
+  { slug: 'income-tax-calculator-india', short: 'Income tax', group: 'India' },
+  { slug: 'gratuity-calculator', short: 'Gratuity', group: 'India' },
   { slug: '8th-pay-commission-salary-calculator', short: '8th Pay Commission', group: 'India' },
   {
     slug: 'no-tax-on-tips-overtime-calculator',
     short: 'Tips and overtime',
     group: 'United States',
   },
+  {
+    slug: 'car-loan-interest-deduction-calculator',
+    short: 'Car loan interest',
+    group: 'United States',
+  },
+  { slug: 'senior-deduction-calculator', short: 'Senior deduction', group: 'United States' },
+  { slug: 'trump-account-calculator', short: 'Trump Account', group: 'United States' },
   { slug: 'roof-pitch-calculator', short: 'Roof pitch', group: 'Building' },
   { slug: 'llm-token-cost-calculator', short: 'LLM token cost', group: 'Developer' },
 ];
@@ -37,7 +46,7 @@ export interface SuiteItem {
 export const HUB_META = {
   title: 'Calculators: GST, Salary, Tax, Roof Pitch & LLM Cost',
   description:
-    'GST, in-hand salary, 8th Pay Commission, US tips and overtime, roof pitch and LLM cost calculators in one place. Switch freely, and nothing leaves your device.',
+    'GST, salary, income tax and gratuity calculators for India, US tax deductions, Trump Accounts, roof pitch and LLM costs. Nothing leaves your device.',
 };
 
 export const isInSuite = (slug: string) => SUITE.some((c) => c.slug === slug);

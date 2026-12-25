@@ -5,13 +5,14 @@ import { pageMetadata } from '@/lib/seo';
 export const metadata = pageMetadata({
   title: 'Open-source licences',
   description:
-    'The open-source libraries that Toolyana’s image tools use in your browser, with their licences and where to find their source code.',
+    'The open-source libraries that Toolyana’s image, PDF, QR code and barcode tools use in your browser, with their licences and where to find their source code.',
   path: '/licenses/',
 });
 
 interface Library {
   name: string;
-  source: string;
+  /** Where its source code is. */
+  source?: string;
   use: string;
   /** Copyright lines and licence, with links to the full texts in /licenses/. */
   licence: ReactNode;
@@ -19,11 +20,11 @@ interface Library {
 
 const text = (file: string, label: string) => <a href={`/licenses/${file}`}>{label}</a>;
 
-const LIBRARIES: Library[] = [
+const IMAGE_LIBRARIES: Library[] = [
   {
     name: 'MozJPEG 3.3.1',
     source: 'https://github.com/mozilla/mozjpeg',
-    use: 'Makes smaller JPG files in the image compressor.',
+    use: 'Makes smaller JPG files in the image compressor, and smaller pictures in Compress PDF.',
     licence: (
       <>
         This software is based in part on the work of the Independent JPEG Group. MozJPEG builds on
@@ -87,6 +88,61 @@ const LIBRARIES: Library[] = [
       <>Copyright (c) 2017 Matt DesLauriers. MIT License: {text('gifenc.txt', 'licence text')}.</>
     ),
   },
+];
+
+const PDF_LIBRARIES: Library[] = [
+  {
+    name: 'pdf-lib',
+    source: 'https://github.com/cantoo-scribe/pdf-lib',
+    use: 'Reads PDFs and makes the new ones. This is the edition that Cantoo looks after.',
+    licence: (
+      <>
+        Copyright (c) 2019 Andrew Dillon. MIT License, like the libraries inside it (standard font
+        metrics, UPNG, culori, fflate, node-html-better-parser and html-entities):{' '}
+        {text('pdf-lib.txt', 'licence texts')}.
+      </>
+    ),
+  },
+  {
+    name: 'PDF.js',
+    source: 'https://github.com/mozilla/pdf.js',
+    use: 'Draws the pages of a PDF as pictures, and reads pictures made for printing so that they can be compressed.',
+    licence: <>Copyright Mozilla Foundation. {text('Apache-2.0.txt', 'Apache License 2.0')}.</>,
+  },
+  {
+    name: 'Parts of PDF.js',
+    use: 'core-js, which lets it run in older browsers. Decoders for pictures inside PDFs, fonts, character maps and a colour profile, which load only when a PDF needs them.',
+    licence: (
+      <>
+        core-js and qcms: MIT License. The JBIG2 decoder and the Foxit fonts, from PDFium, and
+        Adobe’s character maps: BSD 3-Clause License. OpenJPEG: BSD 2-Clause License. The colour
+        profile: CC0. All are in one file: {text('pdfjs-parts.txt', 'licence texts')}.
+      </>
+    ),
+  },
+];
+
+const CODE_LIBRARIES: Library[] = [
+  {
+    name: 'bwip-js 4.11.4',
+    source: 'https://github.com/metafloor/bwip-js',
+    use: 'Works out the squares of QR codes and the bars of barcodes.',
+    licence: (
+      <>
+        Copyright (c) 2011-2026 Mark Warren. It is made from Barcode Writer in Pure PostScript,
+        Copyright (c) 2004-2024 Terry Burton. MIT License: {text('bwip-js.txt', 'licence text')}.
+      </>
+    ),
+  },
+  {
+    name: 'Roboto',
+    source: 'https://github.com/googlefonts/roboto-2',
+    use: 'Gives the digits and letters under barcodes their shapes.',
+    licence: <>Copyright 2011 Google Inc. {text('Apache-2.0.txt', 'Apache License 2.0')}.</>,
+  },
+];
+
+const SHARED_LIBRARIES: Library[] = [
   {
     name: 'client-zip',
     source: 'https://github.com/Touffy/client-zip',
@@ -97,13 +153,25 @@ const LIBRARIES: Library[] = [
   },
 ];
 
+function Libraries({ list }: { list: Library[] }) {
+  return (
+    <ul>
+      {list.map(({ name, source, use, licence }) => (
+        <li key={name}>
+          {source ? <a href={source}>{name}</a> : name}. {use} {licence}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function LicensesPage() {
   return (
-    <PageShell title="Open-source licences" updated="24 December 2026">
+    <PageShell title="Open-source licences" updated="25 December 2026">
       <p>
-        The image tools are built with the open-source libraries below. Like the rest of each tool,
-        they run in your browser and are served from this site. Thank you to everyone who makes
-        them.
+        The image, PDF, QR code and barcode tools are built with the open-source libraries below.
+        Like the rest of each tool, they run in your browser and are served from this site. Thank
+        you to everyone who makes them.
       </p>
 
       <h2>HEIC photos: heic-to, libheif and libde265</h2>
@@ -121,14 +189,17 @@ export default function LicensesPage() {
         {text('GPL-3.0.txt', 'GNU General Public License 3.0')} it adds to.
       </p>
 
-      <h2>Other libraries</h2>
-      <ul>
-        {LIBRARIES.map((lib) => (
-          <li key={lib.name}>
-            <a href={lib.source}>{lib.name}</a>. {lib.use} {lib.licence}
-          </li>
-        ))}
-      </ul>
+      <h2>Other libraries in the image tools</h2>
+      <Libraries list={IMAGE_LIBRARIES} />
+
+      <h2>PDF tools</h2>
+      <Libraries list={PDF_LIBRARIES} />
+
+      <h2>QR codes and barcodes</h2>
+      <Libraries list={CODE_LIBRARIES} />
+
+      <h2>Image, PDF and barcode tools</h2>
+      <Libraries list={SHARED_LIBRARIES} />
     </PageShell>
   );
 }

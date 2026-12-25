@@ -5,7 +5,7 @@ import { ImageError } from './errors';
 import { FORMATS, parseHexColor } from './formats';
 import { encodeGif } from './gif';
 import { ICO_MAX, encodeIco, icoSizes } from './ico';
-import type { OutputFormat } from './types';
+import type { OutputFormat, OutputSettings } from './types';
 
 export type WasmFormat = 'jpeg' | 'webp' | 'avif';
 
@@ -67,7 +67,11 @@ function canvasToBlob(canvas: AnyCanvas, mime: string, quality: number): Promise
   );
 }
 
-type WasmEncoder = (image: ImageData, quality: number) => Uint8Array | Promise<ArrayBuffer>;
+type WasmEncoder = (
+  image: ImageData,
+  quality: number,
+  grey?: boolean,
+) => Uint8Array | Promise<ArrayBuffer>;
 
 /**
  * The WASM encoders: each is its own chunk with its .wasm beside it, from our own domain, fetched
@@ -106,7 +110,7 @@ export function encodeCanvas(
   format: OutputFormat,
   quality: number,
   background: string,
-  optimize = false,
+  { optimize = false, grey }: Pick<OutputSettings, 'optimize' | 'grey'> = {},
 ): Promise<Blob> {
   const pixels = () => ctx.getImageData(0, 0, canvas.width, canvas.height);
   return encodeWith(
@@ -115,7 +119,7 @@ export function encodeCanvas(
       wasm: (f, q) =>
         guarded(async () => {
           const encode = await wasmEncoders[f]();
-          return blobOf(await encode(pixels(), percent(q)), f);
+          return blobOf(await encode(pixels(), percent(q), grey), f);
         }),
       pngOptimized: () =>
         guarded(async () => {

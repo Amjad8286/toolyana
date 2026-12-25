@@ -1,18 +1,20 @@
 // Client-only module: the image workspace's state, kept outside React so files and results
 // survive client-side navigation between pages.
+import type { Incoming } from '@/components/files/collect';
+import { leaveFiles } from '@/components/files/handoff';
+import { warnBeforeUnload } from '@/components/files/unload';
+import { claimName } from '@/lib/files/names';
 import { CancelledError, getEngine } from '@/lib/image/engine';
 import { ImageError, toErrorCode } from '@/lib/image/errors';
 import { LIMITS } from '@/lib/image/limits';
 import { outputFileName } from '@/lib/image/naming';
-import { SNIFF_BYTES, readImageInfo } from '@/lib/image/sniff';
+import { readFileInfo } from '@/lib/image/sniff';
 import type { ImageInfo, Notice, Operation, OutputSettings } from '@/lib/image/types';
 import {
-  claimName,
   codeDidNotLoad,
   neighbourId,
   resultFiles,
   summarize,
-  type Incoming,
   type LoadState,
   type WorkspaceItem,
 } from './session';
@@ -151,22 +153,12 @@ function finishUndo(tool: string) {
   update(tool, (x) => ({ ...x, undo: null }));
 }
 
-async function readInfo(file: File): Promise<ImageInfo | null> {
-  const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer());
-  const info = readImageInfo(head, file.size);
-  // A long GIF may only show its second frame further in.
-  if (info?.format === 'gif' && !info.animated && file.size > SNIFF_BYTES) {
-    return readImageInfo(new Uint8Array(await file.arrayBuffer())) ?? info;
-  }
-  return info;
-}
-
 async function loadItem(tool: string, id: string, file: File) {
   const setLoad = (load: LoadState) => updateItem(tool, id, (i) => ({ ...i, load }));
   if (file.size > LIMITS.maxFileBytes) return setLoad({ status: 'error', code: 'file-too-large' });
   let info: ImageInfo | null = null;
   try {
-    info = await readInfo(file);
+    info = await readFileInfo(file);
   } catch {
     return setLoad({ status: 'error', code: 'decode-failed' });
   }
@@ -334,19 +326,34 @@ export function shareItemSettings(tool: string, id: string) {
 }
 
 /**
- * "Continue with": the finished results of `from` become the files of `to`, in place of any it
- * had, named as they would download. They count as handed on, so closing the tab doesn't warn
- * about them. A tool that had no session gets one without settings, so its page uses its own
- * defaults. Returns how many were sent.
+ * The finished results of a tool, named as they would download. They count as handed on, so
+ * closing the tab doesn't warn about them.
  */
-export function sendResults(from: string, to: string): number {
+function handOn(from: string): Incoming[] {
   const source = sessions.get(from);
-  const incoming = source ? resultFiles(source.items) : [];
-  if (!source || incoming.length === 0) return 0;
+  if (!source) return [];
   markDownloaded(
     from,
     source.items.filter((i) => i.job.status === 'done').map((i) => i.id),
   );
+  return resultFiles(source.items);
+}
+
+/** "Continue with" for a tool that has a workspace of its own. Returns how many it will get. */
+export function leaveResults(from: string, to: string): number {
+  const incoming = handOn(from);
+  if (incoming.length > 0) leaveFiles(to, incoming);
+  return incoming.length;
+}
+
+/**
+ * "Continue with": the finished results of `from` become the files of `to`, in place of any it
+ * had. A tool that had no session gets one without settings, so its page uses its own defaults.
+ * Returns how many were sent.
+ */
+export function sendResults(from: string, to: string): number {
+  const incoming = handOn(from);
+  if (incoming.length === 0) return 0;
   const target = sessions.get(to);
   if (target) {
     if (target.undo) finishUndo(to);
@@ -450,7 +457,7 @@ export function run(tool: string, build: JobBuilder) {
     }),
     selectedId: ids.includes(x.selectedId ?? '') ? x.selectedId : (ids[0] ?? x.selectedId),
   }));
-  ensureUnloadWarning();
+  warnBeforeUnload(hasUndownloadedResults);
   for (const id of ids) void runItem(tool, id, build);
 }
 
@@ -494,18 +501,4 @@ export function markDownloaded(tool: string, ids: readonly string[]) {
 export function hasUndownloadedResults(): boolean {
   for (const s of sessions.values()) if (summarize(s.items).undownloaded > 0) return true;
   return false;
-}
-
-let unloadWarning = false;
-
-/** Asks before the tab closes, only while results exist that were never downloaded. */
-function ensureUnloadWarning() {
-  if (unloadWarning || typeof window === 'undefined') return;
-  unloadWarning = true;
-  window.addEventListener('beforeunload', (event) => {
-    if (!hasUndownloadedResults()) return;
-    event.preventDefault();
-    // Older Chrome and Android WebViews show the prompt only when returnValue is set.
-    event.returnValue = '';
-  });
 }
