@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixturePath } from './fixtures';
 import { chooseFiles, waitForWorkspace } from './helpers';
-import { choosePdf, choosePdfs, pdfPath, ready, reason } from './pdf-helpers';
+import { choosePdf, choosePdfs, pdfPath, ready, reason, scannedPdf } from './pdf-helpers';
 
 /**
  * Every image and PDF tool, scanned with axe for WCAG 2.2 A and AA problems when empty, with files
@@ -62,6 +62,8 @@ const PDF_TOOLS: Record<
     await page.getByRole('button', { name: 'Remove cut.pdf' }).click();
     await password.fill('open');
     await password.press('Enter');
+    // Once open, the file's row gets shorter, and what is below it moves up.
+    await expect(password).toBeHidden();
     await page.getByRole('button', { name: 'Choose pages of ten.pdf' }).click();
     const dialog = page.getByRole('dialog', { name: 'Choose pages' });
     await dialog.getByLabel('Pages to use', { exact: true }).fill('2-3, 12');
@@ -92,6 +94,38 @@ const PDF_TOOLS: Record<
     await page.getByRole('button', { name: 'Remove corrupt.jpg' }).click();
     await page.getByRole('button', { name: 'Make a PDF with 2 pages' }).click();
     await expect(ready(page)).toBeVisible();
+  },
+  async 'pdf-to-jpg'(page, scan) {
+    await choosePdfs(page, ['ten.pdf', 'locked-aes256.pdf'].map(pdfPath));
+    const password = page.getByLabel('Password for locked-aes256.pdf');
+    await expect(password).toBeVisible();
+    await scan('with a file to unlock');
+    await password.fill('open');
+    await password.press('Enter');
+    // Once open, the file's row gets shorter, and what is below it moves up.
+    await expect(password).toBeHidden();
+    await page.getByRole('button', { name: 'Choose pages of ten.pdf' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Choose pages' });
+    await dialog.getByRole('button', { name: 'Odd' }).click();
+    await scan('choosing pages');
+    await dialog.getByRole('button', { name: 'Use 5 pages' }).click();
+    await page.getByRole('radio', { name: '300 DPI' }).click();
+    await scan('ready');
+    await page.getByRole('button', { name: 'Save 8 pages as JPG' }).click();
+    await expect(page.getByRole('heading', { name: 'Your 8 images are ready' })).toBeVisible();
+  },
+  async 'compress-pdf'(page, scan) {
+    const signed = {
+      name: 'signed.pdf',
+      mimeType: 'application/pdf',
+      buffer: await readFile(pdfPath('signed.pdf')),
+    };
+    await choosePdfs(page, [await scannedPdf(), signed]);
+    await expect(page.getByText('“signed.pdf” is signed.')).toBeVisible();
+    await page.getByRole('radio', { name: 'Strong' }).click();
+    await scan('ready');
+    await page.getByRole('button', { name: 'Compress 2 PDFs' }).click();
+    await expect(page.getByRole('heading', { name: 'Your 2 PDFs are ready' })).toBeVisible();
   },
 };
 

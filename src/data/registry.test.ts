@@ -53,7 +53,7 @@ describe('tool registry', () => {
     expect(liveCategories().map((c) => [c.slug, c.count])).toEqual([
       ['finance', 9],
       ['image', 9],
-      ['pdf', 3],
+      ['pdf', 5],
       ['construction', 1],
       ['developer', 1],
     ]);

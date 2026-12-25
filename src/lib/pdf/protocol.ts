@@ -1,3 +1,4 @@
+import type { CompressSettings, PictureCounts } from './compress';
 import type { PdfErrorCode } from './errors';
 import type { PdfFacts } from './open';
 import type { PagePlan } from './paper';
@@ -30,11 +31,19 @@ export type PdfRequest =
   | { type: 'merge'; sources: PdfSource[]; parts: PdfPart[] }
   /** Several PDFs from one: each list of pages becomes a file. */
   | { type: 'split'; source: PdfSource; groups: number[][] }
-  | { type: 'images'; images: ImagePage[] };
+  | { type: 'images'; images: ImagePage[] }
+  /** The same PDF in less space. Its pictures come to the page, and go back, through `port`. */
+  | { type: 'compress'; source: PdfSource; settings: CompressSettings; port: MessagePort };
+
+export interface Smaller extends PictureCounts {
+  /** Null if hardly anything was saved, and the old file is as good. */
+  file: Blob | null;
+}
 
 export type PdfResult =
   | { type: 'ready' }
   | { type: 'inspected'; facts: PdfFacts }
   | { type: 'made'; files: Blob[] }
+  | ({ type: 'compressed' } & Smaller)
   /** `item`: which source or image it was about, when that is known. */
   | { type: 'error'; code: PdfErrorCode; item?: number };

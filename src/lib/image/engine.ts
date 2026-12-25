@@ -143,6 +143,8 @@ export interface ProcessJob {
   operations: Operation[];
   output: OutputSettings;
   notices?: Notice[];
+  /** False: no small copy of the result is needed. */
+  thumbnail?: boolean;
 }
 
 export type PreviewJob = ProcessJob;
@@ -228,7 +230,7 @@ class Engine {
       operations: job.operations,
       output: job.output,
       notices: job.notices ?? [],
-      thumbnailSize: LIMITS.thumbnailSize,
+      thumbnailSize: job.thumbnail === false ? 0 : LIMITS.thumbnailSize,
       limit: this.limit,
     };
     return unwrap(await pool.submit(`process:${id}`, request, options).catch(rethrow), 'done')

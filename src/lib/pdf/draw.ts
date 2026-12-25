@@ -1,3 +1,4 @@
+import { emptyCanvas, saveCanvas } from './canvas';
 import { showDocument } from './pdfjs';
 import type { PdfSource } from './protocol';
 import { Thumbnails, type Drawer } from './thumbnails';
@@ -6,15 +7,6 @@ import { Thumbnails, type Drawer } from './thumbnails';
 const LONG_SIDE = 360;
 /** A page that takes longer than this, such as a map with a million lines, does without. */
 const TOO_LONG_MS = 10_000;
-
-const toJpeg = (canvas: HTMLCanvasElement) =>
-  new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('empty'))),
-      'image/jpeg',
-      0.85,
-    ),
-  );
 
 /** Calls `stop` after a while, not counting time in a hidden tab, where browsers draw nothing. */
 function timeLimit(stop: () => void): () => void {
@@ -50,14 +42,12 @@ async function openDrawer(source: PdfSource): Promise<Drawer> {
         task.cancel();
         throw error;
       }
-      const picture = await toJpeg(canvas);
+      const picture = await saveCanvas(canvas, 'image/jpeg', 0.85);
       page.cleanup();
       return picture;
     } finally {
       clear();
-      // iPhones count canvases against a small limit until they are emptied.
-      canvas.width = 0;
-      canvas.height = 0;
+      emptyCanvas(canvas);
     }
   }
 

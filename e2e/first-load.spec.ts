@@ -31,6 +31,8 @@ const MARKERS: Record<string, string> = {
   'merge-pdf': 'Joined from top to bottom',
   'split-pdf': 'Each range becomes a PDF of its own',
   'jpg-to-pdf': 'Each page is turned to suit its image',
+  'pdf-to-jpg': 'Crisper text and lines, in larger files.',
+  'compress-pdf': 'Pictures stay sharp, in print too.',
 };
 
 /** Code that loads only when a file needs it. */
@@ -45,6 +47,7 @@ const LAZY: Record<string, string> = {
   'the tokenizer': 'Harmony chat format requires dedicated special tokens',
   'the library that writes PDFs': 'PDFDocument.load',
   'the library that draws PDFs': 'Rendering cancelled, page',
+  'the decoder for pictures in printing inks': 'JpegImage.parse - ',
 };
 
 async function firstLoad(page: Page, path: string, origin: string) {

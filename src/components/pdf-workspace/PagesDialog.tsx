@@ -15,6 +15,8 @@ export function PagesDialog({
   source,
   sizes,
   pages,
+  label,
+  hint,
   onSave,
   onClose,
 }: {
@@ -23,6 +25,8 @@ export function PagesDialog({
   sizes: PdfFacts['sizes'];
   /** The pages now, from 0; null for all of them. */
   pages: readonly number[] | null;
+  label: string;
+  hint: string;
   onSave: (pages: number[] | null) => void;
   /** It has closed. Take it off the page. */
   onClose: () => void;
@@ -65,11 +69,11 @@ export function PagesDialog({
       >
         <div className="border-b border-line px-5 pb-4">
           <PagesField
-            label="Pages to use"
+            label={label}
             text={text}
             onText={setText}
             pageCount={sizes.length}
-            hint="They go in the order you type them, so 5, 1-3 starts with page 5."
+            hint={hint}
           />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-2 px-5 py-4">

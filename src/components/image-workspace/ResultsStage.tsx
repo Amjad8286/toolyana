@@ -14,7 +14,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
-import { formatBytes } from '@/lib/files/bytes';
+import { formatBytes, sizeChange } from '@/lib/files/bytes';
 import {
   canSaveToFolder,
   canShareFiles,
@@ -32,7 +32,7 @@ import { BeforeAfter } from './BeforeAfter';
 import { ContinueWith } from './ContinueWith';
 import { ViewToggle, gridClass } from './EditStage';
 import { ResultCard, dims } from './FileCard';
-import { savedPercent, summarize, type Summary, type WorkspaceItem } from './session';
+import { summarize, type Summary, type WorkspaceItem } from './session';
 import {
   backToEdit,
   cancelRun,
@@ -53,13 +53,6 @@ const count = (n: number, one: string, many: string) =>
   `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 const entries = (items: readonly Finished[]) =>
   items.map((i) => ({ name: i.result.name, blob: i.job.blob }));
-
-/** "24.3 MB → 3.1 MB, 87% smaller". */
-function sizeChange(before: number, after: number): string {
-  const saved = savedPercent(before, after);
-  const change = saved > 0 ? `${saved}% smaller` : saved < 0 ? `${-saved}% bigger` : 'same size';
-  return `${formatBytes(before)} → ${formatBytes(after)}, ${change}`;
-}
 
 function OverallProgress({ summary }: { summary: Summary }) {
   const percent = Math.round(summary.progress * 100);

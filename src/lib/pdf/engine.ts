@@ -1,9 +1,11 @@
 import { CancelledError, createPool, type Pool, type Runner } from '@/lib/files/pool';
 import { WorkerCrashed, checkWorkers, workerRunner } from '@/lib/files/worker';
 import { concurrencyFor, deviceEnvFrom } from '@/lib/image/limits';
+import type { CompressSettings } from './compress';
 import { PdfError } from './errors';
+import { answerPictures, type SentPicture } from './line';
 import type { PdfFacts } from './open';
-import type { ImagePage, PdfPart, PdfRequest, PdfResult, PdfSource } from './protocol';
+import type { ImagePage, PdfPart, PdfRequest, PdfResult, PdfSource, Smaller } from './protocol';
 
 /**
  * The page's door to the PDF code, which runs in a module worker when the browser has them, and
@@ -14,6 +16,8 @@ type PdfRunner = Runner<PdfRequest, PdfResult>;
 
 /** Reading a large PDF takes several times its size in memory, so only two are read at once. */
 const AT_ONCE = 2;
+/** The largest picture that is unpacked here: a page of A4 at 600 DPI, or at 400 DPI on a phone. */
+const MOST_PIXELS = { computer: 36_000_000, phone: 16_000_000 };
 
 const loadHandler = () =>
   import('./handler').catch(() => {
@@ -23,6 +27,8 @@ const loadHandler = () =>
 const createWorkerRunner = (): PdfRunner =>
   workerRunner(
     new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'pdf-worker' }),
+    undefined,
+    (request) => (request.type === 'compress' ? [request.port] : []),
   );
 
 const createPageRunner = (): PdfRunner => ({
@@ -53,6 +59,12 @@ export interface JobOptions {
   onProgress?: (progress: number) => void;
 }
 
+/**
+ * Makes a smaller copy of a picture, or gives null if it should stay as it is. It fails only when
+ * no picture can be tried, as that ends the whole job. `signal`: nobody waits for it any more.
+ */
+export type ShrinkPicture = (picture: SentPicture, signal: AbortSignal) => Promise<Blob | null>;
+
 class PdfEngine {
   private pool: Promise<Pool<PdfRequest, PdfResult>> | undefined;
   private jobs = 0;
@@ -82,6 +94,42 @@ class PdfEngine {
   /** One PDF with a page for each image. */
   images(images: ImagePage[], options?: JobOptions) {
     return this.make({ type: 'images', images }, options);
+  }
+
+  /** The same PDF in less space. Its pictures are made smaller by `shrink`, on the page. */
+  async compress(
+    source: PdfSource,
+    level: Pick<CompressSettings, 'dpi' | 'quality'>,
+    shrink: ShrinkPicture,
+    { signal, onProgress }: JobOptions = {},
+  ): Promise<Smaller> {
+    const env = deviceEnvFrom(navigator);
+    const settings = {
+      ...level,
+      atOnce: concurrencyFor(env),
+      mostPixels: MOST_PIXELS[env.mobile ? 'phone' : 'computer'],
+    };
+    const { port1, port2 } = new MessageChannel();
+    // When one side ends, for whatever reason, so does the other.
+    const own = new AbortController();
+    const stop = () => own.abort();
+    signal?.addEventListener('abort', stop);
+    if (signal?.aborted) stop();
+    try {
+      const answer = await Promise.race([
+        answerPictures(port1, (picture) => shrink(picture, own.signal)),
+        this.submit(
+          { type: 'compress', source, settings, port: port2 },
+          { signal: own.signal, onProgress },
+        ),
+      ]);
+      if (answer.type !== 'compressed') throw new PdfError('unknown');
+      return answer;
+    } finally {
+      stop();
+      signal?.removeEventListener('abort', stop);
+      port1.close();
+    }
   }
 
   private async make(request: PdfRequest, options?: JobOptions) {

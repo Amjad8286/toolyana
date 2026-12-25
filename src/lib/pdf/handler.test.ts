@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { count, everything, fixture, links, texts } from './fixtures';
+import { count, everything, fixture, links, pdf, stream, texts } from './fixtures';
 import { handlePdfRequest } from './handler';
-import type { PdfRequest } from './protocol';
+import type { PdfRequest, PdfSource } from './protocol';
 
 const PLAN = { page: { width: 64, height: 32 }, image: { x: 0, y: 0, width: 64, height: 32 } };
 
@@ -88,6 +88,37 @@ describe('handlePdfRequest', () => {
   it('makes a page for each image', async () => {
     const image = { file: file('photo.jpg'), orientation: 6, plan: PLAN };
     expect(await made({ type: 'images', images: [image, image] })).toEqual([['', '']]);
+  });
+
+  it('makes a file smaller, if that saves enough to be worth a new file', async () => {
+    const settings = { dpi: 150, quality: 70, atOnce: 1, mostPixels: 1_000_000 };
+    const compress = async (source: PdfSource) => {
+      const { port1, port2 } = new MessageChannel();
+      const answer = await ask({ type: 'compress', source, settings, port: port2 });
+      port1.close();
+      return answer;
+    };
+    // Kept in plain form, so there is much to save.
+    const plain = pdf(
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R >>',
+      stream('0 0 10 10 re f\n'.repeat(500)),
+    );
+    const answer = await compress({ file: new Blob([plain]) });
+    if (answer.type !== 'compressed') throw new Error(JSON.stringify(answer));
+    expect(answer).toMatchObject({ pictures: 0, shrunk: 0, left: 0 });
+    expect(answer.file!.type).toBe('application/pdf');
+    expect(answer.file!.size).toBeLessThan(plain.length / 5);
+    // Again: nothing is left to take out, and the old file is better than a new one like it.
+    expect(await compress({ file: answer.file! })).toMatchObject({
+      type: 'compressed',
+      file: null,
+    });
+    expect(await compress({ file: file('locked-aes256.pdf'), password: 'no' })).toMatchObject({
+      type: 'error',
+      code: 'wrong-password',
+    });
   });
 
   it('says which file went wrong', async () => {

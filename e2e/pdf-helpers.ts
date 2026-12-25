@@ -1,6 +1,8 @@
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { pdf, stream } from '../src/lib/pdf/fixtures';
+import { fixturePath } from './fixtures';
 import { chooseFiles, type FilePayload } from './helpers';
 
 /** What the PDF tools' tests share. The new files are read with PDF.js, not with what wrote them. */
@@ -36,6 +38,34 @@ export function longPdf(pages: number, label = 'Long'): FilePayload {
     mimeType: 'application/pdf',
     buffer: Buffer.from(bytes),
   };
+}
+
+/**
+ * Pages of A4 as a scanner that reads the words saves them: a picture at 300 dots an inch, and over
+ * it the text, which can be selected but isn't seen: "Scanned page 1"…
+ */
+export async function scannedPdf(pages = 1, name = 'scan.pdf'): Promise<FilePayload> {
+  const jpg = (await readFile(fixturePath('scan.jpg'))).toString('latin1');
+  const first = 4;
+  const at = (page: number) => first + page * 3;
+  const numbers = Array.from({ length: pages }, (_, i) => i);
+  const bytes = pdf(
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Count ${pages} /Kids [${numbers.map((i) => `${at(i)} 0 R`).join(' ')}] >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ...numbers.flatMap((i) => [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> /XObject << /Scan ${at(i) + 2} 0 R >> >> /Contents ${at(i) + 1} 0 R >>`,
+      stream(
+        `q 595 0 0 842 0 0 cm /Scan Do Q BT 3 Tr /F1 10 Tf 48 700 Td (Scanned page ${i + 1}) Tj ET`,
+      ),
+      // A different ending each time, or the pages would share one picture.
+      stream(
+        `${jpg}${i}`,
+        '/Type /XObject /Subtype /Image /Width 2480 /Height 3508 /BitsPerComponent 8 /ColorSpace /DeviceRGB /Filter /DCTDecode',
+      ),
+    ]),
+  );
+  return { name, mimeType: 'application/pdf', buffer: Buffer.from(bytes) };
 }
 
 /** The results heading of a tool that made one PDF. */

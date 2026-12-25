@@ -36,8 +36,16 @@ export interface Item<F, O> {
 export interface Made {
   name: string;
   blob: Blob;
+  /** What opens it, if it still needs a password. */
+  password?: string;
   /** The size of each of its pages, in points. */
   sizes: readonly Size[];
+  /** A small picture of it. A PDF does without: its pages are drawn when they are seen. */
+  picture?: Blob;
+  /** What it is, in place of "12 pages · 4.2 MB". */
+  detail?: string;
+  /** Something to know about this file in particular. */
+  note?: string;
 }
 
 export type Run =

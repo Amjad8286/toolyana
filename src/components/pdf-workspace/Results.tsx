@@ -14,7 +14,8 @@ import {
 } from '@/lib/files/download';
 import { zipFiles } from '@/lib/files/zip';
 import { thumbnails } from '@/lib/pdf/draw';
-import { PagePicture } from './PagePicture';
+import { PagePicture, ReadyPicture } from './PagePicture';
+import { useBlobUrl } from './useBlobUrl';
 import { PAGES, count } from './words';
 import type { Made } from './workspace';
 
@@ -37,7 +38,7 @@ function ResultPages({ file, id }: { file: Made; id: string }) {
         {(all ? sizes : sizes.slice(0, FEW)).map((size, page) => (
           <li key={page} className="text-center text-xs leading-5 text-fg-muted tabular-nums">
             <PagePicture
-              source={{ id, file: file.blob }}
+              source={{ id, file: file.blob, password: file.password }}
               page={page}
               size={size}
               className="h-24"
@@ -59,35 +60,32 @@ function ResultPages({ file, id }: { file: Made; id: string }) {
 /** A finished file: its first page, its size, and ways to look at it or save it. */
 function ResultRow({ file, onDownload }: { file: Made; onDownload: (() => void) | null }) {
   const id = `made-${useId()}`;
-  const [url, setUrl] = useState<string>();
-  useEffect(() => {
-    const made = URL.createObjectURL(file.blob);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address must be let go again, which only an effect can see to
-    setUrl(made);
-    return () => {
-      thumbnails.drop(id);
-      // A tab that has just opened it may still be reading.
-      setTimeout(() => URL.revokeObjectURL(made), 60_000);
-    };
-  }, [file.blob, id]);
+  // A tab that has just opened it may still be reading.
+  const url = useBlobUrl(file.blob, 60_000);
+  useEffect(() => () => thumbnails.drop(id), [file.blob, id]);
+  const sheet = { size: file.sizes[0]!, className: 'h-16 w-14 shrink-0' };
 
   return (
     <li className="rounded-card border border-line bg-surface p-3 shadow-card">
       <div className="flex items-center gap-3">
-        <PagePicture
-          source={{ id, file: file.blob }}
-          page={0}
-          size={file.sizes[0]!}
-          className="h-16 w-14 shrink-0"
-        />
+        {file.picture ? (
+          <ReadyPicture picture={file.picture} {...sheet} />
+        ) : (
+          <PagePicture
+            source={{ id, file: file.blob, password: file.password }}
+            page={0}
+            {...sheet}
+          />
+        )}
         <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
           <div className="min-w-0 sm:flex-1">
             <p className="truncate font-medium text-fg" title={file.name}>
               {file.name}
             </p>
             <p className="text-sm text-fg-muted tabular-nums">
-              {count(file.sizes.length, PAGES)} · {formatBytes(file.blob.size)}
+              {file.detail ?? `${count(file.sizes.length, PAGES)} · ${formatBytes(file.blob.size)}`}
             </p>
+            {file.note && <p className="text-sm text-fg-muted">{file.note}</p>}
           </div>
           <div className="mt-2 flex flex-wrap gap-2 sm:mt-0">
             <a
@@ -123,6 +121,8 @@ type Busy = 'zip' | 'folder' | 'share' | null;
 /** The finished files, and every way to get them off the page. */
 export function Results({
   title,
+  summary,
+  noun,
   files,
   zipName,
   onSaved,
@@ -131,6 +131,10 @@ export function Results({
   canFocus,
 }: {
   title: string;
+  /** Under the title: "24 pages · 4.2 MB". */
+  summary: string;
+  /** What the files are called: "PDF", "PDFs". */
+  noun: readonly [one: string, many: string];
   files: readonly Made[];
   /** Without ".zip". */
   zipName: string;
@@ -156,7 +160,6 @@ export function Results({
   const only = files.length === 1 ? files[0]! : null;
   const shareable = canShareFiles(toFiles(files.slice(0, 1)));
   const folder = canSaveToFolder();
-  const bytes = files.reduce((sum, file) => sum + file.blob.size, 0);
 
   /** Does one of the slower things, with its button busy, and says so if it doesn't work. */
   async function attempt(kind: Busy, work: () => Promise<string | null>, failed: string) {
@@ -196,7 +199,7 @@ export function Results({
             downloadBlob(await zipFiles(files), `${zipName}.zip`);
             return '';
           },
-          'The ZIP couldn’t be made. Download the PDFs one at a time instead.',
+          `The ZIP couldn’t be made. Download the ${noun[1]} one at a time instead.`,
         )
       }
     >
@@ -217,13 +220,7 @@ export function Results({
           >
             {title}
           </h2>
-          <p className="text-sm text-fg-muted tabular-nums">
-            {count(
-              files.reduce((sum, file) => sum + file.sizes.length, 0),
-              PAGES,
-            )}{' '}
-            · {formatBytes(bytes)}
-          </p>
+          <p className="text-sm text-fg-muted tabular-nums">{summary}</p>
         </div>
         <ul aria-label="Results" className="grid grid-cols-1 gap-2">
           {files.slice(0, shown).map((file) => (
@@ -237,7 +234,7 @@ export function Results({
         {shown < files.length && (
           <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm text-fg-muted">
             <span>
-              {shown.toLocaleString('en-US')} of {count(files.length, ['PDF', 'PDFs'])}
+              {shown.toLocaleString('en-US')} of {count(files.length, noun)}
             </span>
             <Button size="sm" variant="outline" onClick={() => setShown(shown + STEP)}>
               Show more
@@ -267,11 +264,9 @@ export function Results({
                           id: 'pdf-results',
                           startIn: 'documents',
                         });
-                        return saved === null
-                          ? null
-                          : `Saved ${count(saved, ['PDF', 'PDFs'])} to the folder.`;
+                        return saved === null ? null : `Saved ${count(saved, noun)} to the folder.`;
                       },
-                      `The ${only ? 'PDF' : 'PDFs'} couldn’t be saved to that folder. Try Download instead.`,
+                      `The ${noun[only ? 0 : 1]} couldn’t be saved to that folder. Try Download instead.`,
                     )
                   }
                 >

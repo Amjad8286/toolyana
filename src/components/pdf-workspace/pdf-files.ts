@@ -61,18 +61,31 @@ export async function explained<T>(names: readonly string[], work: Promise<T>): 
   try {
     return await work;
   } catch (error) {
-    if (error instanceof CancelledError) throw error;
+    if (error instanceof CancelledError || error instanceof RunFailed) throw error;
     const message = pdfErrorMessage(toPdfErrorCode(error));
     const name = error instanceof PdfJobError ? names[error.item ?? -1] : undefined;
     throw new RunFailed(name && names.length > 1 ? `“${name}”: ${message}` : message);
   }
 }
 
-/** What to know before the new files are made: what they can't keep, and what the old ones allow. */
+/** What a tool makes, as the notes call it, and how a note about opening it starts. */
+const OPENS = {
+  'the new PDF': 'The new PDF opens',
+  'the new PDFs': 'The new PDFs open',
+  'the images': 'The images open',
+};
+export type Target = keyof typeof OPENS;
+
+/**
+ * What to know before the new files are made: what they can't keep, and what the old ones allow.
+ * `keepsAll`: bookmarks and attached files are in the new ones too.
+ */
 export function goodToKnow(
   files: readonly { name: string; facts: PdfFacts }[],
-  target: 'the new PDF' | 'the new PDFs',
+  target: Target,
+  { keepsAll = false }: { keepsAll?: boolean } = {},
 ): string[] {
+  const images = target === 'the images';
   const those = (test: (facts: PdfFacts) => boolean) => files.filter(({ facts }) => test(facts));
   const subject = (list: readonly { name: string }[]) =>
     files.length === 1
@@ -87,17 +100,15 @@ export function goodToKnow(
     notes.push(
       `${subject(limited)} ${limited.length === 1 ? 'opens' : 'open'} without a password, but ${limited.length === 1 ? 'its author limits' : 'their authors limit'} what may be done with ${limited.length === 1 ? 'it' : 'them'}. Go on only if you’re allowed to.`,
     );
-  const signed = those((facts) => facts.signed);
+  // An image never was more than what shows, so there is nothing to lose.
+  const signed = images ? [] : those((facts) => facts.signed);
   if (signed.length > 0)
     notes.push(
       `${subject(signed)} ${signed.length === 1 ? 'is' : 'are'} signed. The stamp still shows in ${target}, but the signature itself is no longer valid.`,
     );
   if (files.some(({ facts }) => facts.lock === 'password'))
-    notes.push(
-      target === 'the new PDF'
-        ? 'The new PDF opens without a password.'
-        : 'The new PDFs open without a password.',
-    );
+    notes.push(`${OPENS[target]} without a password.`);
+  if (images || keepsAll) return notes;
   const lost = [
     files.some(({ facts }) => facts.bookmarks) && 'bookmarks',
     files.some(({ facts }) => facts.attachments) && 'attached files',

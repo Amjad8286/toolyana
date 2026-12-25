@@ -59,7 +59,7 @@ const meta = {
     },
     {
       q: 'How many PDFs can I merge, and how big can they be?',
-      a: 'There is no set number, and each file can be up to 500 MB. Everything has to fit in your browser’s memory, so do very large jobs on a computer rather than a phone.',
+      a: 'There is no set number, and each file can be up to 500 MB. Everything has to fit in your browser’s memory, so do very large jobs on a computer rather than a phone. If the new PDF is too big to send, put it through our Compress PDF tool.',
     },
   ],
 } satisfies Tool;

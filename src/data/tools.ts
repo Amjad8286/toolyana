@@ -1,4 +1,5 @@
 import carLoanInterest from '@/tools/car-loan-interest/meta';
+import compressPdf from '@/tools/compress-pdf/meta';
 import eighthPayCommission from '@/tools/eighth-pay-commission/meta';
 import gratuity from '@/tools/gratuity/meta';
 import gst from '@/tools/gst/meta';
@@ -12,12 +13,13 @@ import imageWatermark from '@/tools/image-watermark/meta';
 import inHandSalary from '@/tools/in-hand-salary/meta';
 import incomeTaxIndia from '@/tools/income-tax-india/meta';
 import llmCost from '@/tools/llm-cost/meta';
-import mergePdf from '@/tools/merge-pdf/meta';
-import splitPdf from '@/tools/split-pdf/meta';
 import jpgToPdf from '@/tools/jpg-to-pdf/meta';
+import mergePdf from '@/tools/merge-pdf/meta';
+import pdfToJpg from '@/tools/pdf-to-jpg/meta';
 import photoEditor from '@/tools/photo-editor/meta';
 import roofPitch from '@/tools/roof-pitch/meta';
 import seniorDeduction from '@/tools/senior-deduction/meta';
+import splitPdf from '@/tools/split-pdf/meta';
 import tipsOvertimeDeduction from '@/tools/tips-overtime-deduction/meta';
 import trumpAccount from '@/tools/trump-account/meta';
 import webpToJpg from '@/tools/webp-to-jpg/meta';
@@ -56,6 +58,8 @@ export const tools: Tool[] = [
   mergePdf,
   splitPdf,
   jpgToPdf,
+  pdfToJpg,
+  compressPdf,
 ];
 
 export const getTool = (slug: string) => tools.find((t) => t.slug === slug);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filesReason, liveMessage, sizeNote } from './words';
+import { filesReason, liveMessage, madeSummary, sizeNote } from './words';
 import type { Loaded } from './workspace';
 
 const PDF = ['PDF', 'PDFs'] as const;
@@ -18,6 +18,17 @@ describe('sizeNote', () => {
     expect(sizeNote(620 * 1024 * 1024)).toBe(
       'That’s 620 MB in all. A phone or an older computer may run out of memory.',
     );
+  });
+});
+
+describe('madeSummary', () => {
+  it('counts the pages and the size of all files together', () => {
+    const made = (pages: number, bytes: number) => ({
+      sizes: Array.from({ length: pages }, () => ({ width: 595, height: 842 })),
+      blob: new Blob([new Uint8Array(bytes)]),
+    });
+    expect(madeSummary([made(1, 512)])).toBe('1 page · 512 B');
+    expect(madeSummary([made(1200, 1024), made(34, 1024)])).toBe('1,234 pages · 2 KB');
   });
 });
 

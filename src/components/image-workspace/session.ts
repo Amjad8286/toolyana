@@ -169,12 +169,6 @@ export function resultFiles(items: readonly WorkspaceItem[]): Incoming[] {
   );
 }
 
-/** How much smaller the result is, in whole percent; negative when it grew. */
-export function savedPercent(before: number, after: number): number {
-  if (before <= 0) return 0;
-  return Math.round((1 - after / before) * 100);
-}
-
 /** The item that should be selected when `id` leaves the list. */
 export function neighbourId(items: readonly WorkspaceItem[], id: string): string | null {
   const i = items.findIndex((it) => it.id === id);

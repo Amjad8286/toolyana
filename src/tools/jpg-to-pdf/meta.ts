@@ -51,7 +51,7 @@ const meta = {
     },
     {
       q: 'How do I make the PDF smaller?',
-      a: 'The PDF is about as big as its images together. For a smaller one, run the images through our Image Compressor first, then click Make a PDF under Continue with. For a form that you upload, images about 1,600 pixels wide are usually clear enough.',
+      a: 'The PDF is about as big as its images together. Put the finished PDF through our Compress PDF tool, which makes the pictures as small as the page needs. If you need the images themselves to be smaller too, run them through our Image Compressor first, then click Make a PDF under Continue with.',
     },
     {
       q: 'What does the Same as image page size do?',

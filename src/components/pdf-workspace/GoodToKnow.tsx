@@ -1,6 +1,6 @@
 import { Info } from 'lucide-react';
 import type { PdfFacts } from '@/lib/pdf/open';
-import { goodToKnow } from './pdf-files';
+import { goodToKnow, type Target } from './pdf-files';
 import { sizeNote } from './words';
 import type { Item } from './workspace';
 
@@ -24,13 +24,16 @@ export function Notes({ notes }: { notes: readonly string[] }) {
   );
 }
 
-/** What the new PDFs can't keep of the old ones, and what the old ones allow. */
+/** What the new files can't keep of the PDFs they're made from, and what those allow. */
 export function GoodToKnow({
   items,
   target,
+  keepsAll,
 }: {
   items: readonly Item<PdfFacts, unknown>[];
-  target: 'the new PDF' | 'the new PDFs';
+  target: Target;
+  /** Bookmarks and attached files are kept. */
+  keepsAll?: boolean;
 }) {
   const large = sizeNote(items.reduce((sum, { file }) => sum + file.size, 0));
   const notes = goodToKnow(
@@ -38,6 +41,7 @@ export function GoodToKnow({
       load.status === 'ready' ? [{ name: file.name, facts: load.facts }] : [],
     ),
     target,
+    { keepsAll },
   );
   return <Notes notes={large ? [...notes, large] : notes} />;
 }

@@ -3,7 +3,6 @@ import type { JobState } from '@/lib/image/types';
 import {
   neighbourId,
   resultFiles,
-  savedPercent,
   settingsFor,
   settingsProblem,
   summarize,
@@ -70,14 +69,6 @@ describe('summarize', () => {
       item('c', 10, { status: 'ready' }),
     ]);
     expect(s).toMatchObject({ total: 3, readable: 1, reading: 1, unreadable: 1, active: false });
-  });
-});
-
-describe('savedPercent', () => {
-  it('is positive when smaller and negative when larger', () => {
-    expect(savedPercent(1000, 280)).toBe(72);
-    expect(savedPercent(1000, 1080)).toBe(-8);
-    expect(savedPercent(0, 10)).toBe(0);
   });
 });
 

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fixturePath } from './fixtures';
 import { chooseFiles } from './helpers';
-import { choosePdfs, pdfPath, ready } from './pdf-helpers';
+import { choosePdfs, pdfPath, scannedPdf } from './pdf-helpers';
 
 /**
  * The image code loads only when the first image is added, so a connection lost before then
@@ -38,19 +38,36 @@ test('a connection lost before the first image is said plainly, and the tool rec
   );
 });
 
-/** The same for the tools that make PDFs, whose libraries also wait for the first file. */
-for (const { slug, add, one, run } of [
+/** The same for the PDF tools, whose libraries also wait for the first file. */
+for (const { slug, add, one, button, run, done = 'Your PDF is ready' } of [
   {
     slug: 'merge-pdf',
     add: (page: Page) => choosePdfs(page, ['ten.pdf', 'three.pdf'].map(pdfPath)),
     one: '2 PDFs',
+    button: /^Merge/,
     run: 'Merge 2 PDFs, 13 pages',
   },
   {
     slug: 'jpg-to-pdf',
     add: (page: Page) => chooseFiles(page, [fixturePath('photo-01.jpg')]),
     one: '1 image',
+    button: /^Make a PDF/,
     run: 'Make a PDF with 1 page',
+  },
+  {
+    slug: 'pdf-to-jpg',
+    add: (page: Page) => choosePdfs(page, [pdfPath('three.pdf')]),
+    one: '1 PDF',
+    button: 'Save as JPG',
+    run: 'Save 3 pages as JPG',
+    done: 'Your 3 images are ready',
+  },
+  {
+    slug: 'compress-pdf',
+    add: async (page: Page) => choosePdfs(page, [await scannedPdf()]),
+    one: '1 PDF',
+    button: /^Compress/,
+    run: 'Compress PDF',
   },
 ])
   test(`${slug} says when a lost connection stops it, and recovers`, async ({ page, context }) => {
@@ -61,14 +78,14 @@ for (const { slug, add, one, run } of [
       `${one} couldn’t be opened because part of this tool didn’t load. Check your connection, then try again.`,
     );
     await expect(alert).toBeVisible();
-    await expect(page.getByRole('button', { name: /^(Merge|Make a PDF)/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: button })).toBeDisabled();
 
     await context.setOffline(false);
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(alert).toBeHidden();
     await expect(page.locator('section[aria-label="Tool"] img').first()).toBeVisible();
-    await page.getByRole('button', { name: run }).click();
-    await expect(ready(page)).toBeVisible();
+    await page.getByRole('button', { name: run, exact: true }).click();
+    await expect(page.getByRole('heading', { name: done })).toBeVisible();
     // With its worker, rather than carrying on without.
     expect(page.workers().map((worker) => worker.url())).toContainEqual(
       expect.stringContaining('/_next/static/'),

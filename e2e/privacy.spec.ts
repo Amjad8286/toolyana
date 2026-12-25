@@ -3,7 +3,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { fixturePath } from './fixtures';
 import { chooseFiles, download, watchRequests } from './helpers';
-import { choosePdf, choosePdfs, pdfPath, read, ready } from './pdf-helpers';
+import { choosePdf, choosePdfs, pdfPath, read, scannedPdf } from './pdf-helpers';
 
 /**
  * The hard rule: image bytes, file names and details never leave the browser. Every request
@@ -235,10 +235,31 @@ const asPdfs = (list: readonly (readonly [fixture: string, name: string])[]) =>
     })),
   );
 
-/** How each PDF tool is used: what it is given, its button, and the pages it makes of that. */
+/** Types the password of the locked one. The second time, the tool still knows it. */
+async function unlock(page: Page, run: string) {
+  const password = page.getByLabel('Password for qx7-statement.pdf');
+  await expect(password.or(page.getByRole('button', { name: run })).first()).toBeVisible();
+  if (await password.isVisible()) {
+    await password.fill('open');
+    await password.press('Enter');
+  }
+}
+
+const pagesOfPdf = async (page: Page) =>
+  (await read((await download(page, 'Download')).bytes)).numPages;
+const filesInZip = async (page: Page) =>
+  Object.keys(unzipSync((await download(page, 'Download all (ZIP)')).bytes)).length;
+
+/** How each PDF tool is used: what it is given, its button, and how much it makes of that. */
 const PDF_TOOLS: Record<
   string,
-  { add: (page: Page) => Promise<void>; run: string; pages: number }
+  {
+    add: (page: Page) => Promise<void>;
+    run: string;
+    done?: string;
+    save?: (page: Page) => Promise<number>;
+    makes: number;
+  }
 > = {
   'merge-pdf': {
     async add(page) {
@@ -249,17 +270,10 @@ const PDF_TOOLS: Record<
           ['locked-aes256.pdf', 'qx7-statement.pdf'],
         ]),
       );
-      // The second time, the tool still knows the password that opened it.
-      const password = page.getByLabel('Password for qx7-statement.pdf');
-      const run = page.getByRole('button', { name: 'Merge 2 PDFs, 13 pages' });
-      await expect(password.or(run).first()).toBeVisible();
-      if (await password.isVisible()) {
-        await password.fill('open');
-        await password.press('Enter');
-      }
+      await unlock(page, 'Merge 2 PDFs, 13 pages');
     },
     run: 'Merge 2 PDFs, 13 pages',
-    pages: 13,
+    makes: 13,
   },
   'split-pdf': {
     async add(page) {
@@ -267,24 +281,41 @@ const PDF_TOOLS: Record<
       await page.getByRole('option', { name: 'Page 1', exact: true }).click();
     },
     run: 'Take out 1 page',
-    pages: 1,
+    makes: 1,
   },
   'jpg-to-pdf': {
     async add(page) {
       await chooseFiles(page, await asFiles(FILES));
     },
     run: 'Make a PDF with 5 pages',
-    pages: 5,
+    makes: 5,
+  },
+  'pdf-to-jpg': {
+    async add(page) {
+      await choosePdfs(page, await asPdfs([['locked-aes256.pdf', 'qx7-statement.pdf']]));
+      await unlock(page, 'Save 3 pages as JPG');
+    },
+    run: 'Save 3 pages as JPG',
+    done: 'Your 3 images are ready',
+    save: filesInZip,
+    makes: 3,
+  },
+  // Its pictures go through the image engine too, with an encoder of its own.
+  'compress-pdf': {
+    add: async (page) => choosePdfs(page, [await scannedPdf(2, 'qx7-contract.pdf')]),
+    run: 'Compress PDF',
+    makes: 2,
   },
 };
 
-for (const [slug, { add, run, pages }] of Object.entries(PDF_TOOLS))
+for (const [slug, tool] of Object.entries(PDF_TOOLS))
   test(`${slug} sends nothing, passwords included, and works offline after the first use`, async ({
     page,
     context,
     baseURL,
     browserName,
   }) => {
+    const { add, run, done = 'Your PDF is ready', save = pagesOfPdf, makes } = tool;
     const names = [...stems, 'qx7-contract', 'qx7-statement'];
     const problems = watchRequests(context, new URL(baseURL!).origin, names);
     await oneWorkerInWebKit(page, browserName);
@@ -294,13 +325,12 @@ for (const [slug, { add, run, pages }] of Object.entries(PDF_TOOLS))
       await add(page);
       // The page's own pictures too, which another library draws.
       await expect(page.locator('section[aria-label="Tool"] img').first()).toBeVisible();
-      await page.getByRole('button', { name: run }).click();
-      await expect(ready(page)).toBeVisible();
+      await page.getByRole('button', { name: run, exact: true }).click();
+      await expect(page.getByRole('heading', { name: done })).toBeVisible();
       await expect(
         page.getByRole('list', { name: 'Results' }).locator('img').first(),
       ).toBeVisible();
-      const { bytes } = await download(page, 'Download');
-      expect((await read(bytes)).numPages, offline ? 'offline' : 'online').toBe(pages);
+      expect(await save(page), offline ? 'offline' : 'online').toBe(makes);
       await page.getByRole('button', { name: 'Start over' }).click();
     }
     expect(problems).toEqual([]);

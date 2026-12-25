@@ -4,6 +4,7 @@ import { CancelledError, PdfJobError } from '@/lib/pdf/engine';
 import type { PdfFacts } from '@/lib/pdf/open';
 import { fixture } from '@/lib/pdf/fixtures';
 import { PDF_KIND, explained, goodToKnow } from './pdf-files';
+import { RunFailed } from './workspace';
 
 const PLAIN: PdfFacts = {
   sizes: [{ width: 595, height: 842 }],
@@ -85,6 +86,27 @@ describe('goodToKnow', () => {
       'This PDF is signed. The stamp still shows in the new PDFs, but the signature itself is no longer valid.',
     ]);
   });
+
+  it('doesn’t speak of losing what a tool keeps', () => {
+    const full = file('a.pdf', { bookmarks: true, attachments: true, signed: true });
+    expect(goodToKnow([full], 'the new PDF', { keepsAll: true })).toEqual([
+      'This PDF is signed. The stamp still shows in the new PDF, but the signature itself is no longer valid.',
+    ]);
+  });
+
+  it('says only what matters about pages saved as images', () => {
+    const full = file('a.pdf', { bookmarks: true, attachments: true, signed: true });
+    expect(goodToKnow([full], 'the images')).toEqual([]);
+    expect(
+      goodToKnow(
+        [file('a.pdf', { lock: 'password' }), file('b.pdf', { lock: 'limits' })],
+        'the images',
+      ),
+    ).toEqual([
+      '“b.pdf” opens without a password, but its author limits what may be done with it. Go on only if you’re allowed to.',
+      'The images open without a password.',
+    ]);
+  });
 });
 
 describe('explained', () => {
@@ -96,6 +118,10 @@ describe('explained', () => {
     expect(await failing(new PdfJobError('damaged', 0), ['a.pdf'])).toMatch(/^This PDF is damaged/);
     expect(await failing(new PdfError('out-of-memory'))).toMatch(/^Your browser ran out of memory/);
     expect(await failing(new Error('x'))).toBe('Something went wrong. Try again.');
+  });
+
+  it('leaves words that a tool chose itself', async () => {
+    expect(await failing(new RunFailed('Page 3 is blank.'))).toBe('Page 3 is blank.');
   });
 
   it('passes a cancelled job on as it is', async () => {

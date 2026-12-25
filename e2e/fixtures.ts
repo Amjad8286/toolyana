@@ -22,7 +22,7 @@ import { encodePngRows } from './png';
 export const FIXTURES_DIR = fileURLToPath(new URL('./.fixtures/', import.meta.url));
 const ASSETS_DIR = fileURLToPath(new URL('./assets/', import.meta.url));
 /** Bump when the fixtures change, so old copies are rebuilt. */
-const VERSION = '6';
+const VERSION = '7';
 
 export type OutFormat = OutputFormat;
 export type Expected =
@@ -40,6 +40,8 @@ type Source =
       noise?: boolean;
       /** One flat colour in place of the gradient, so changes to it are easy to measure. */
       fill?: string;
+      /** Lines of text on paper with a little grain, as a scanner sees them. */
+      scan?: boolean;
     }
   | { kind: 'gif'; width: number; height: number; frames: number }
   | { kind: 'animated-webp'; width: number; height: number; frames: number }
@@ -206,6 +208,11 @@ export const EXTRA: { file: string; source: Source }[] = [
     file: 'grey.png',
     source: { kind: 'canvas', type: 'image/png', width: 800, height: 600, fill: '#808080' },
   },
+  // A page of A4, scanned at 300 dots an inch.
+  {
+    file: 'scan.jpg',
+    source: { kind: 'canvas', type: 'image/jpeg', width: 2480, height: 3508, scan: true },
+  },
   // 72 million pixels: more than the 67 million an iPhone allows in one canvas.
   { file: 'huge.png', source: { kind: 'large-png', width: 9000, height: 8000 } },
   // A logo: a green 200 × 100 rectangle.
@@ -225,7 +232,7 @@ async function canvasImage(
   page: Page,
   s: Extract<Source, { kind: 'canvas' }>,
 ): Promise<Uint8Array> {
-  const base64 = await page.evaluate(async ({ type, width, height, alpha, noise, fill }) => {
+  const base64 = await page.evaluate(async ({ type, width, height, alpha, noise, fill, scan }) => {
     const canvas = new OffscreenCanvas(width, height);
     const ctx = canvas.getContext('2d')!;
     if (alpha) {
@@ -237,6 +244,15 @@ async function canvasImage(
     } else if (fill) {
       ctx.fillStyle = fill;
       ctx.fillRect(0, 0, width, height);
+    } else if (scan) {
+      ctx.fillStyle = '#f6f4ee';
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = '#17171c';
+      ctx.font = '42px serif';
+      const words =
+        'The quick brown fox jumps over the lazy dog, invoice number 4711, 25 December. ';
+      for (let y = 560; y < height - 200; y += 56)
+        ctx.fillText(words.repeat(2), 200, y, width - 400);
     } else {
       const g = ctx.createLinearGradient(0, 0, width, height);
       g.addColorStop(0, '#0ea5e9');
@@ -244,14 +260,16 @@ async function canvasImage(
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, width, height);
     }
-    if (noise) {
+    const grain = noise ? 64 : scan ? 5 : 0;
+    if (grain > 0) {
       // The same grain every time: a small linear congruential generator, not Math.random.
       const image = ctx.getImageData(0, 0, width, height);
       let seed = 42;
       for (let i = 0; i < image.data.length; i += 4) {
         for (let c = 0; c < 3; c++) {
           seed = (seed * 1664525 + 1013904223) >>> 0;
-          image.data[i + c] = Math.max(0, Math.min(255, image.data[i + c]! + (seed >>> 25) - 64));
+          const step = Math.round(((seed >>> 25) - 64) * (grain / 64));
+          image.data[i + c] = Math.max(0, Math.min(255, image.data[i + c]! + step));
         }
       }
       ctx.putImageData(image, 0, 0);

@@ -31,6 +31,8 @@ Free, fast and private online tools: calculators for tax, pay, roofing and AI co
 | Merge PDF                                 | `/tools/merge-pdf`                              | Global |
 | Split PDF                                 | `/tools/split-pdf`                              | Global |
 | JPG to PDF                                | `/tools/jpg-to-pdf`                             | Global |
+| PDF to JPG                                | `/tools/pdf-to-jpg`                             | Global |
+| Compress PDF                              | `/tools/compress-pdf`                           | Global |
 
 The eleven calculators are also together at `/calculators/`: see [Calculators](#calculators). The image tools work on many images at once, entirely in the browser: see [Image tools](#image-tools). So do the [PDF tools](#pdf-tools).
 
@@ -113,7 +115,7 @@ See [CLAUDE.md](CLAUDE.md#adding-a-tool): one folder in `src/tools` (with its `m
 - Memory: files stay `File` objects, bitmaps are closed and canvases are shrunk to 0 × 0 when done. Every object URL is revoked once it isn't needed: a download link after a minute, and the previews of removed files when Undo runs out.
 - Image and PDF tool pages leave out the ad slot right below the tool (`src/lib/ads.ts`), so no ad sits near an upload, process or download button. The other slots stay further down, in the article and its sidebar.
 
-**Codecs and licences.** JPG, PNG and WebP use the browser's own encoders where it has them. The jSquash builds of MozJPEG, libwebp, libavif with libaom, and oxipng (BSD, MIT and Apache-2.0 licences) do the rest: AVIF, smaller JPGs and PNGs in the compressor, and WebP in Safari. Browsers other than Safari open HEIC with heic-to (libheif and libde265), which is LGPL-3.0, so it stays in a chunk of its own that loads only for HEIC files. `gifenc` writes GIFs and `client-zip` makes ZIPs (both MIT). The [licences page](src/app/licenses/page.tsx) lists them all, with their texts in `public/licenses/`. Update both when you add or upgrade a codec.
+**Codecs and licences.** JPG, PNG and WebP use the browser's own encoders where it has them. The jSquash builds of MozJPEG, libwebp, libavif with libaom, and oxipng (BSD, MIT and Apache-2.0 licences) do the rest: AVIF, smaller JPGs and PNGs in the compressor, smaller pictures in Compress PDF, and WebP in Safari. Browsers other than Safari open HEIC with heic-to (libheif and libde265), which is LGPL-3.0, so it stays in a chunk of its own that loads only for HEIC files. `gifenc` writes GIFs and `client-zip` makes ZIPs (both MIT). The [licences page](src/app/licenses/page.tsx) lists them all, with their texts in `public/licenses/`. Update both when you add or upgrade a codec.
 
 **Adding an image tool.** Write a `ToolDefinition` (`src/components/image-workspace/tool.ts`): its defaults, button labels, `validate`, a `buildJob` that turns settings into engine operations and output settings, an `Options` panel and, if it needs one, an `Editor` for the selected image. Then render `<ImageWorkspace tool={...} />` from the tool's component and register it like any other tool. A new kind of edit goes into `Operation` in `src/lib/image/types.ts` and the pipeline.
 
@@ -128,7 +130,13 @@ The same rule holds: no file, file name, page or password leaves the device. `e2
   - `copy.ts` follows links only to pages that are in the new file, and `resources.ts` keeps only the pictures and fonts a page uses. If a page can't be read well enough to tell, everything it might need is kept.
   - `forms.ts` keeps form fields working and `layers.ts` keeps layers that were off, off. Signatures become a plain stamp. Bookmarks, attachments and tags for screen readers are not kept, and the page says so.
   - `images.ts` puts a JPG or PNG into a PDF without encoding it again, and leaves out its camera details and location. Other images go through the image engine first.
-  - `write.ts` writes the file. pdf-lib's own writer gets slow with thousands of pages.
+  - `write.ts` writes the file, packed as tightly as the format allows. pdf-lib's own writer gets slow with thousands of pages.
+- **Compress PDF** changes a file where it stands, so everything that shows or works stays (`compress.ts`). What nobody sees goes, what is there twice is stored once, and each picture is saved again at the size its pages need:
+  - `pictures.ts` finds the pictures, and `placements.ts` follows the drawing instructions (`content.ts`) to see how large each is shown. A picture is replaced only if the new one is at least 10% smaller, or half the size if the old one was lossless. What isn't fully understood stays as it is.
+  - The page hands each picture to the image engine, for MozJPEG, over a line that `line.ts` holds open to the PDF worker. The tool passes its picture shrinker in, so Merge and Split don't load the image engine.
+  - Pictures in printing inks (CMYK) stay in the PDF worker: browsers can't save them. `inks.ts` reads them with PDF.js's JPG decoder, which loads only then, and writes them itself.
+  - A file that wouldn't get 2% smaller comes back byte for byte as it was, with the reason on its row.
+- **PDF to JPG** draws whole pages with PDF.js (`export.ts`), which reads the file in its worker but draws on the page, in short steps, so the page keeps responding. The work goes on when the tab is hidden. `density.ts` writes the resolution into each file, because print shops and upload forms go by it.
 - `src/lib/pdf/pdfjs.ts` and `thumbnails.ts` draw the small page pictures with [PDF.js](https://github.com/mozilla/pdf.js), which reads only the parts of a file it needs. Its worker, character maps, fonts and decoders are served from `/pdfjs/<version>/`, where `scripts/pdfjs-assets.mjs` puts them before `dev` and `build`.
 - Neither library is in the first page load. pdf-lib comes with the first file, PDF.js with the first page to draw.
 - Limits: 500 MB for a PDF and 50 MB for an image, with a warning above 500 MB in all.
@@ -215,6 +223,8 @@ The Budget usually comes on 1 February and proposes rates for the tax year that 
 12. Unlock a bank statement with its password. The keyboard shouldn't change the capitals or suggest words.
 13. Drag a PDF, then an image in JPG to PDF, by its grip with a finger. The page scrolls only near the top and bottom edges.
 14. Open a finished PDF in a new tab, share it, and download it. It should open in Files.
+15. PDF to JPG at 300 DPI with a PDF of 50 pages or more. The bar keeps moving and the tab doesn't reload. Share should offer Save Images.
+16. Compress PDF with a long scan at Medium. It should end up less than half the size and stay readable, and Cancel should stop it at once.
 
 ## Design system
 

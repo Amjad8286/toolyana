@@ -13,6 +13,8 @@ describe('sitemap', () => {
     expect(urls).toContain('https://toolyana.com/tools/llm-token-cost-calculator/');
     expect(urls).toContain('https://toolyana.com/category/developer/');
     expect(urls).toContain('https://toolyana.com/tools/jpg-to-pdf/');
+    expect(urls).toContain('https://toolyana.com/tools/pdf-to-jpg/');
+    expect(urls).toContain('https://toolyana.com/tools/compress-pdf/');
     expect(urls).toContain('https://toolyana.com/category/pdf/');
     expect(urls).toContain('https://toolyana.com/tools/roof-pitch-calculator/');
     expect(urls).toContain('https://toolyana.com/category/construction/');

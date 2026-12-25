@@ -18,8 +18,9 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
 import { Results } from './Results';
+import { PDF_NOUN } from './nouns';
 import type { PdfTool, Plan } from './tool';
-import { count, liveMessage } from './words';
+import { count, liveMessage, madeSummary } from './words';
 import type { Run } from './workspace';
 
 /** The main button with its progress, and the reason it can't be used when it can't. */
@@ -165,21 +166,23 @@ export function PdfWorkspace<F, O, S>({ tool }: { tool: PdfTool<F, O, S> }) {
       {stage === 'edit' && (
         <div className="grid grid-cols-1 gap-6 pb-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_24rem]">
           <section aria-labelledby={headingId} className="min-w-0 lg:col-start-1 lg:row-start-1">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2
-                  ref={heading}
-                  id={headingId}
-                  tabIndex={-1}
-                  className="font-display text-lg font-semibold text-fg outline-none"
-                >
-                  {words.multiple ? `Your ${noun[1]}` : `Your ${noun[0]}`}
-                </h2>
-                {tool.summary && (
-                  <p className="text-sm text-fg-muted tabular-nums">{tool.summary(state)}</p>
+            {/* On a phone the summary has a line of its own: it gets longer once the files are read,
+                and must not push the buttons to another row then. */}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-y-0">
+              <h2
+                ref={heading}
+                id={headingId}
+                tabIndex={-1}
+                className="font-display text-lg font-semibold text-fg outline-none"
+              >
+                {words.multiple ? `Your ${noun[1]}` : `Your ${noun[0]}`}
+              </h2>
+              <div
+                className={cx(
+                  'flex flex-wrap items-center gap-2 sm:col-start-2 sm:row-start-1',
+                  tool.summary && 'sm:row-span-2',
                 )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
+              >
                 <Button
                   size="sm"
                   variant="outline"
@@ -201,6 +204,11 @@ export function PdfWorkspace<F, O, S>({ tool }: { tool: PdfTool<F, O, S> }) {
                   </Button>
                 )}
               </div>
+              {tool.summary && (
+                <p className="text-sm text-fg-muted tabular-nums max-sm:basis-full">
+                  {tool.summary(state)}
+                </p>
+              )}
             </div>
 
             {notice && (
@@ -270,7 +278,9 @@ export function PdfWorkspace<F, O, S>({ tool }: { tool: PdfTool<F, O, S> }) {
 
       {done && stage === 'results' && (
         <Results
-          title={tool.doneTitle(done.files)}
+          title={tool.doneTitle(done.files, state)}
+          summary={(tool.doneSummary ?? madeSummary)(done.files, state)}
+          noun={tool.made ?? PDF_NOUN}
           files={done.files}
           zipName={tool.zipName(state)}
           onSaved={() => workspace.markSaved()}
@@ -292,7 +302,7 @@ export function PdfWorkspace<F, O, S>({ tool }: { tool: PdfTool<F, O, S> }) {
         </div>
       )}
       <div role="status" className="sr-only">
-        {liveMessage(state, noun, plan.busy, done ? `${tool.doneTitle(done.files)}.` : '')}
+        {liveMessage(state, noun, plan.busy, done ? `${tool.doneTitle(done.files, state)}.` : '')}
       </div>
       <div role="status" className="sr-only">
         {spoken}

@@ -1,18 +1,41 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fixturePath } from './fixtures';
 import { chooseFiles } from './helpers';
-import { choosePdfs, longPdf, ready } from './pdf-helpers';
+import { choosePdfs, longPdf, scannedPdf } from './pdf-helpers';
 
 /**
- * Nothing on the page jumps while a batch runs. Chrome counts any shift more than half a second
- * after the last click or key towards CLS, for as long as the page is open, so the results must
- * keep their place when files finish and when the whole batch is done.
+ * Nothing on the page jumps while files are read or while a batch runs. Chrome counts any shift
+ * more than half a second after the last click or key towards CLS, for as long as the page is
+ * open, so the list must keep its place when files turn out to have pages, and the results when
+ * files finish and when the whole batch is done.
  */
 // A phone (narrow, with touch, which makes the buttons their full 44px) and a laptop.
 const SCREENS = {
   phone: { viewport: { width: 390, height: 844 }, hasTouch: true },
   laptop: { viewport: { width: 1280, height: 720 }, hasTouch: false },
 };
+
+/** Work for the PDF tools that ends well after the click. */
+const PDF_WORK = [
+  {
+    slug: 'merge-pdf',
+    files: () => [longPdf(12_000), longPdf(12_000, 'More')],
+    run: 'Merge 2 PDFs, 24,000 pages',
+    done: 'Your PDF is ready',
+  },
+  {
+    slug: 'pdf-to-jpg',
+    files: () => [longPdf(60)],
+    run: 'Save 60 pages as JPG',
+    done: 'Your 60 images are ready',
+  },
+  {
+    slug: 'compress-pdf',
+    files: () => Promise.all(['one.pdf', 'two.pdf'].map((name) => scannedPdf(6, name))),
+    run: 'Compress 2 PDFs',
+    done: 'Your 2 PDFs are ready',
+  },
+];
 
 interface Shift {
   t: number;
@@ -54,6 +77,16 @@ async function shiftsAfter(page: Page, time: number) {
   };
 }
 
+/** The time, once whatever has just changed is on the screen and its shifts are noted. */
+const settled = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const frame = requestAnimationFrame;
+        frame(() => frame(() => setTimeout(() => resolve(performance.now()), 50)));
+      }),
+  );
+
 for (const [screen, use] of Object.entries(SCREENS)) {
   test.describe(`on a ${screen}`, () => {
     test.use(use);
@@ -85,20 +118,31 @@ for (const [screen, use] of Object.entries(SCREENS)) {
       expect(total, shifts).toBeLessThan(0.02);
     });
 
-    test('and so does the page under a PDF tool', async ({ page, browserName }) => {
-      test.skip(browserName !== 'chromium', 'Only Chromium reports layout shifts.');
-      await recordShifts(page);
-      await page.goto('/tools/merge-pdf/');
-      // Long enough that it ends well after the click.
-      await choosePdfs(page, [longPdf(12_000), longPdf(12_000, 'More')]);
-      const run = page.getByRole('button', { name: 'Merge 2 PDFs, 24,000 pages' });
-      await expect(run).toBeEnabled();
-      const clicked = await page.evaluate(() => performance.now());
-      await run.click();
-      await expect(ready(page)).toBeVisible();
-      await page.waitForTimeout(500);
-      const { total, shifts } = await shiftsAfter(page, clicked);
-      expect(total, shifts).toBeLessThan(0.02);
-    });
+    for (const { slug, files, run, done } of PDF_WORK)
+      test(`and so does the page under ${slug}, from the first file on`, async ({
+        page,
+        browserName,
+      }) => {
+        test.skip(browserName !== 'chromium', 'Only Chromium reports layout shifts.');
+        await recordShifts(page);
+        await page.goto(`/tools/${slug}/`);
+        await choosePdfs(page, await files());
+        // The list comes at once, and how many pages each file has comes later.
+        await expect(page.getByRole('button', { name: 'Clear all' })).toBeVisible();
+        const listed = await settled(page);
+        const button = page.getByRole('button', { name: run });
+        await expect(button).toBeEnabled();
+        const clicked = await settled(page);
+        const reading = await shiftsAfter(page, listed);
+        expect(reading.total, reading.shifts).toBeLessThan(0.02);
+
+        await button.click();
+        await expect(page.getByRole('heading', { name: done })).toBeVisible();
+        const finished = await page.evaluate(() => performance.now());
+        expect(finished - clicked, 'time it took').toBeGreaterThan(500);
+        await page.waitForTimeout(500);
+        const { total, shifts } = await shiftsAfter(page, clicked);
+        expect(total, shifts).toBeLessThan(0.02);
+      });
   });
 }

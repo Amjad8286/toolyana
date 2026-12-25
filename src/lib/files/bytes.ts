@@ -8,6 +8,19 @@ export function formatBytes(bytes: number): string {
   return `${fmt(kb / 1024)} MB`;
 }
 
+/** How much smaller a new file is than the old one, in whole percent; negative when it grew. */
+export function savedPercent(before: number, after: number): number {
+  if (before <= 0) return 0;
+  return Math.round((1 - after / before) * 100);
+}
+
+/** "24.3 MB → 3.1 MB, 87% smaller". */
+export function sizeChange(before: number, after: number): string {
+  const saved = savedPercent(before, after);
+  const change = saved > 0 ? `${saved}% smaller` : saved < 0 ? `${-saved}% bigger` : 'same size';
+  return `${formatBytes(before)} → ${formatBytes(after)}, ${change}`;
+}
+
 /** Whether two files hold the same bytes. It reads them in steps, so it stops at the first difference. */
 export async function sameFile(a: Blob, b: Blob, step = 4 * 1024 * 1024): Promise<boolean> {
   if (a === b) return true;

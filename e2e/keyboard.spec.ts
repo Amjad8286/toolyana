@@ -173,6 +173,12 @@ test.describe('on a phone-sized screen', () => {
     await expect(page.getByRole('button', { name: 'Make a PDF with 3 pages' })).toBeEnabled();
     await page.getByRole('button', { name: 'Add more' }).focus();
     expectAllInSight(await tabStops(page), 17);
+
+    await page.goto('/tools/pdf-to-jpg/');
+    await choosePdfs(page, ['ten.pdf', 'three.pdf', 'signed.pdf'].map(pdfPath));
+    await expect(page.getByRole('button', { name: 'Save 14 pages as JPG' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Add more' }).focus();
+    expectAllInSight(await tabStops(page), 8);
   });
 
   test('in the photo editor, none hides behind the preview that stays in view', async ({

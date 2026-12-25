@@ -1,6 +1,6 @@
 import { formatBytes } from '@/lib/files/bytes';
 import { LIMITS } from '@/lib/image/limits';
-import type { Loaded } from './workspace';
+import type { Loaded, Made } from './workspace';
 
 /** "1 PDF", "1,234 PDFs". */
 export const count = (value: number, [one, many]: readonly [one: string, many: string]) =>
@@ -13,6 +13,13 @@ export const sizeNote = (bytes: number) =>
   bytes > LIMITS.warnTotalBytes
     ? `That’s ${formatBytes(bytes)} in all. A phone or an older computer may run out of memory.`
     : null;
+
+/** "24 pages · 4.2 MB". */
+export const madeSummary = (files: readonly Pick<Made, 'sizes' | 'blob'>[]) =>
+  `${count(
+    files.reduce((sum, { sizes }) => sum + sizes.length, 0),
+    PAGES,
+  )} · ${formatBytes(files.reduce((sum, { blob }) => sum + blob.size, 0))}`;
 
 interface Waiting {
   file: File;

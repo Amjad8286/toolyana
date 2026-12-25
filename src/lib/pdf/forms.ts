@@ -2,14 +2,14 @@ import {
   PDFDict,
   PDFHexString,
   PDFName,
-  PDFRawStream,
   PDFRef,
   PDFString,
   type PDFContext,
   type PDFObject,
 } from '@cantoo/pdf-lib';
-import { arrayAt, at, dictAt, isTrue, name, nameAt, numberAt, rawText, rectangle } from './objects';
+import { arrayAt, at, dictAt, isTrue, name, nameAt, numberAt, rawText } from './objects';
 import type { OpenPdf } from './open';
+import { isSignature, signatureLook } from './signatures';
 
 /** What fields need from the page copier. */
 export interface Copying {
@@ -25,17 +25,6 @@ const LOOK = name('DA');
 /** How far up a field's settings may sit. Real forms use a handful; a loop would never end. */
 const DEEPEST = 50;
 const PRINTED = 4;
-
-/** A field's own value, or the one it takes from the field it belongs to. */
-function inherited(field: PDFDict, key: string): PDFObject | undefined {
-  let dict: PDFDict | undefined = field;
-  for (let i = 0; dict && i < DEEPEST; i++) {
-    const value = at(dict, key);
-    if (value) return value;
-    dict = dictAt(dict, 'Parent');
-  }
-  return undefined;
-}
 
 const textOf = (value: PDFObject | undefined) =>
   value instanceof PDFString || value instanceof PDFHexString ? value.decodeText() : undefined;
@@ -133,8 +122,7 @@ export class SourceForm {
     use: number,
     without: readonly PDFName[],
   ): PDFDict | undefined {
-    if (inherited(old, 'FT') === name('Sig') && inherited(old, 'V') instanceof PDFDict)
-      return this.stamp(old);
+    if (isSignature(old)) return this.stamp(old);
 
     const dict = this.copy.dictionary(old, [...without, PARENT]);
     if (!this.settings) return dict;
@@ -244,18 +232,15 @@ export class SourceForm {
   }
 
   private stamp(old: PDFDict): PDFDict | undefined {
-    const { context } = this.source;
-    const drawing = dictAt(old, 'AP')?.get(name('N'));
-    const box = rectangle(at(old, 'Rect'), context);
-    if (!(context.lookup(drawing) instanceof PDFRawStream) || !box) return undefined;
-    // An invisible signature has a box without a size.
-    if (box.right <= box.left || box.top <= box.bottom) return undefined;
+    const look = signatureLook(old);
+    if (!look) return undefined;
+    const { left, bottom, right, top } = look.place;
     return this.to.obj({
       Type: 'Annot',
       Subtype: 'Stamp',
-      Rect: [box.left, box.bottom, box.right, box.top],
+      Rect: [left, bottom, right, top],
       F: numberAt(old, 'F') ?? PRINTED,
-      AP: { N: this.copy.value(drawing)! },
+      AP: { N: this.copy.value(look.drawing)! },
     });
   }
 }

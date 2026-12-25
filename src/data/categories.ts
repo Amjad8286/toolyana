@@ -26,7 +26,7 @@ export const categories: Category[] = [
     slug: 'pdf',
     name: 'PDF Tools',
     shortName: 'PDF',
-    description: 'Merge, split and convert PDF files privately in your browser.',
+    description: 'Merge, split, compress and convert PDF files privately in your browser.',
     icon: 'file-text',
     applicationCategory: 'UtilitiesApplication',
   },

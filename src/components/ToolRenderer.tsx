@@ -26,6 +26,8 @@ const registry: Record<string, ComponentType> = {
   'merge-pdf': dynamic(() => import('@/tools/merge-pdf/MergePdf')),
   'split-pdf': dynamic(() => import('@/tools/split-pdf/SplitPdf')),
   'jpg-to-pdf': dynamic(() => import('@/tools/jpg-to-pdf/JpgToPdf')),
+  'pdf-to-jpg': dynamic(() => import('@/tools/pdf-to-jpg/PdfToJpg')),
+  'compress-pdf': dynamic(() => import('@/tools/compress-pdf/CompressPdf')),
 };
 
 export default function ToolRenderer({ slug }: { slug: string }) {

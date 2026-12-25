@@ -24,7 +24,7 @@ const IMAGE_LIBRARIES: Library[] = [
   {
     name: 'MozJPEG 3.3.1',
     source: 'https://github.com/mozilla/mozjpeg',
-    use: 'Makes smaller JPG files in the image compressor.',
+    use: 'Makes smaller JPG files in the image compressor, and smaller pictures in Compress PDF.',
     licence: (
       <>
         This software is based in part on the work of the Independent JPEG Group. MozJPEG builds on
@@ -106,7 +106,7 @@ const PDF_LIBRARIES: Library[] = [
   {
     name: 'PDF.js',
     source: 'https://github.com/mozilla/pdf.js',
-    use: 'Draws the pages of a PDF as pictures.',
+    use: 'Draws the pages of a PDF as pictures, and reads pictures made for printing so that they can be compressed.',
     licence: <>Copyright Mozilla Foundation. {text('Apache-2.0.txt', 'Apache License 2.0')}.</>,
   },
   {

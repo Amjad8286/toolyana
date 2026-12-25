@@ -269,7 +269,7 @@ describe('odd files', () => {
     );
     expect(everything(await take(bytes, [1]))).not.toMatch(/Secret|salary/);
     // With both pages there, the button still works.
-    expect(everything(await take(bytes, [1, 2]))).toMatch(/\/S \/Hide\s+\/T \d+ 0 R/);
+    expect(everything(await take(bytes, [1, 2]))).toMatch(/\/S\s*\/Hide\s*\/T \d+ 0 R/);
   });
 
   it('keeps all fonts and pictures of a page whose content can’t be read', async () => {
@@ -363,7 +363,7 @@ describe('odd files', () => {
       }),
     );
     expect(fonts).toEqual(['F1', 'F1_2', 'F1']);
-    expect(count(everything(bytes), /\/BaseFont \/(Courier|Times-Roman)/g)).toBe(2);
+    expect(count(everything(bytes), /\/BaseFont\s*\/(Courier|Times-Roman)/g)).toBe(2);
     expect(everything(bytes)).not.toContain('/Unused');
   });
 

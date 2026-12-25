@@ -1,8 +1,10 @@
 import { sameFile } from '@/lib/files/bytes';
+import { compress, type CompressSettings } from './compress';
 import { Assembly } from './copy';
 import { PdfError, toPdfErrorCode } from './errors';
+import { shrinkThrough } from './line';
 import { factsOf, openPdf, type OpenPdf } from './open';
-import type { ImagePage, PdfPart, PdfRequest, PdfResult, PdfSource } from './protocol';
+import type { ImagePage, PdfPart, PdfRequest, PdfResult, PdfSource, Smaller } from './protocol';
 
 /**
  * Does the work on PDFs: in a worker, or on the page itself when workers can't be used. It keeps
@@ -32,7 +34,7 @@ async function about<T>(item: number, work: () => Promise<T>): Promise<T> {
 const open = async ({ file, password }: PdfSource): Promise<OpenPdf> =>
   openPdf(new Uint8Array(await file.arrayBuffer()), password);
 
-const toBlob = (assembly: Assembly) => new Blob(assembly.finish(), { type: 'application/pdf' });
+const toBlob = (parts: Uint8Array<ArrayBuffer>[]) => new Blob(parts, { type: 'application/pdf' });
 
 function checkPages(source: OpenPdf, pages: readonly number[]) {
   // The file was read before, so this only happens if it changed on the disk since then.
@@ -81,7 +83,7 @@ async function merge(sources: PdfSource[], parts: PdfPart[], onProgress: OnProgr
     done += pages.length;
     onProgress(done / total);
   }
-  return [toBlob(assembly)];
+  return [toBlob(assembly.finish())];
 }
 
 async function split(source: PdfSource, groups: number[][], onProgress: OnProgress) {
@@ -91,7 +93,7 @@ async function split(source: PdfSource, groups: number[][], onProgress: OnProgre
     checkPages(opened, pages);
     const assembly = await Assembly.create();
     assembly.add(opened, pages);
-    files.push(toBlob(assembly));
+    files.push(toBlob(assembly.finish()));
     onProgress(files.length / groups.length);
   }
   return files;
@@ -105,7 +107,26 @@ async function fromImages(images: ImagePage[], onProgress: OnProgress) {
     );
     onProgress((i + 1) / images.length);
   }
-  return [toBlob(assembly)];
+  return [toBlob(assembly.finish())];
+}
+
+/** A new file has to be at least this much smaller. Less isn't worth having two of them for. */
+const MOST_OF_FILE = 0.98;
+
+async function makeSmaller(
+  source: PdfSource,
+  settings: CompressSettings,
+  port: MessagePort,
+  onProgress: OnProgress,
+): Promise<Smaller> {
+  const { file: parts, ...counts } = await compress(
+    await open(source),
+    settings,
+    shrinkThrough(port),
+    onProgress,
+  );
+  const file = toBlob(parts);
+  return { file: file.size <= source.file.size * MOST_OF_FILE ? file : null, ...counts };
 }
 
 export async function handlePdfRequest(
@@ -124,6 +145,10 @@ export async function handlePdfRequest(
         return { type: 'made', files: await split(request.source, request.groups, onProgress) };
       case 'images':
         return { type: 'made', files: await fromImages(request.images, onProgress) };
+      case 'compress': {
+        const { source, settings, port } = request;
+        return { type: 'compressed', ...(await makeSmaller(source, settings, port, onProgress)) };
+      }
     }
   } catch (error) {
     if (error instanceof ItemError)

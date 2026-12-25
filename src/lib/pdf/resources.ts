@@ -1,11 +1,7 @@
-import {
-  PDFArray,
-  PDFDict,
-  PDFRawStream,
-  decodePDFRawStream,
-  type PDFObject,
-} from '@cantoo/pdf-lib';
+import { PDFDict, PDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
+import { nameFrom } from './content';
 import { at, dictAt, nameAt, numberAt } from './objects';
+import { decoded } from './streams';
 
 /**
  * What a page really uses from its list of pictures, fonts and patterns. Many programs write one
@@ -24,9 +20,6 @@ const PICKED = new Set([
   'ColorSpace',
 ]);
 
-/** Whitespace and the characters that start something new: a name ends before them. */
-const ENDS = new Set(Array.from('\0\t\n\f\r ()<>[]{}/%', (c) => c.charCodeAt(0)));
-
 const namesByStream = new WeakMap<PDFRawStream, ReadonlySet<string> | null>();
 
 /**
@@ -43,41 +36,13 @@ function namesIn(stream: PDFRawStream): ReadonlySet<string> | null {
   return names;
 }
 
-function decoded(stream: PDFRawStream): Uint8Array | null {
-  const settings = at(stream.dict, 'DecodeParms');
-  const all = settings instanceof PDFArray ? settings.asArray() : [settings];
-  // pdf-lib doesn't undo predictors. They're for pictures, and all but unknown in page content.
-  const predicted = all.some((value) => {
-    const dict = stream.dict.context.lookup(value);
-    return dict instanceof PDFDict && (numberAt(dict, 'Predictor') ?? 1) > 1;
-  });
-  if (predicted) return null;
-  try {
-    return decodePDFRawStream(stream).decode();
-  } catch {
-    return null;
-  }
-}
-
 function scan(bytes: Uint8Array): Set<string> {
   const SLASH = 47;
-  const HASH = 35;
   const names = new Set<string>();
   for (let i = bytes.indexOf(SLASH); i !== -1; i = bytes.indexOf(SLASH, i)) {
-    let text = '';
-    for (i++; i < bytes.length && !ENDS.has(bytes[i]!); i++) {
-      // "#20" stands for the character with that number.
-      const code =
-        bytes[i] === HASH
-          ? parseInt(String.fromCharCode(...bytes.subarray(i + 1, i + 3)), 16)
-          : NaN;
-      if (Number.isNaN(code)) text += String.fromCharCode(bytes[i]!);
-      else {
-        text += String.fromCharCode(code);
-        i += 2;
-      }
-    }
+    const [text, end] = nameFrom(bytes, i + 1);
     names.add(text);
+    i = end;
   }
   return names;
 }

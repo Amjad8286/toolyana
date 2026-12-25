@@ -1,13 +1,19 @@
 'use client';
 
-import { ArrowDownAZ, FilePlus2, ListChecks } from 'lucide-react';
-import { useId, useState } from 'react';
+import { ArrowDownAZ, FilePlus2 } from 'lucide-react';
+import { useId } from 'react';
 import { FileRow } from '@/components/pdf-workspace/FileRow';
 import { GoodToKnow } from '@/components/pdf-workspace/GoodToKnow';
 import { MoveButtons } from '@/components/pdf-workspace/MoveButtons';
-import { PagesDialog } from '@/components/pdf-workspace/PagesDialog';
+import { PagesButton } from '@/components/pdf-workspace/PagesButton';
 import { PdfWorkspace } from '@/components/pdf-workspace/PdfWorkspace';
 import { PDF_NOUN } from '@/components/pdf-workspace/nouns';
+import {
+  filesSummary,
+  pagesDetail,
+  pagesUsed,
+  type PagesOption,
+} from '@/components/pdf-workspace/pages';
 import { PDF_KIND, PDF_WORDS, explained } from '@/components/pdf-workspace/pdf-files';
 import type { PartProps, PdfTool } from '@/components/pdf-workspace/tool';
 import { useSortable } from '@/components/pdf-workspace/useSortable';
@@ -16,23 +22,11 @@ import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/fields';
 import { getPdfEngine } from '@/lib/pdf/engine';
 import type { PdfFacts } from '@/lib/pdf/open';
-import {
-  mergeJob,
-  newName,
-  newSizes,
-  pagesDetail,
-  pagesUsed,
-  planMerge,
-  suggestedName,
-  summary,
-  type MergeOptions,
-  type MergeSettings,
-} from './logic';
+import { mergeJob, newName, newSizes, planMerge, suggestedName, type MergeSettings } from './logic';
 
-type Part = PartProps<PdfFacts, MergeOptions, MergeSettings>;
+type Part = PartProps<PdfFacts, PagesOption, MergeSettings>;
 
 function MergeFiles({ workspace, state: { items }, say }: Part) {
-  const [choosing, setChoosing] = useState<string | null>(null);
   const move = (from: number, to: number) => {
     const { id, file } = items[from]!;
     workspace.move(id, to);
@@ -44,7 +38,6 @@ function MergeFiles({ workspace, state: { items }, say }: Part) {
     onMove: move,
   });
   const several = items.length > 1;
-  const chosen = items.find((item) => item.id === choosing);
 
   return (
     <>
@@ -66,7 +59,7 @@ function MergeFiles({ workspace, state: { items }, say }: Part) {
       )}
       <ul ref={listRef} aria-label="PDFs to merge" className="grid grid-cols-1 gap-2">
         {items.map((item, i) => {
-          const { id, file, load } = item;
+          const { id, file } = item;
           return (
             <FileRow
               key={id}
@@ -89,32 +82,16 @@ function MergeFiles({ workspace, state: { items }, say }: Part) {
                 )
               }
             >
-              {load.status === 'ready' && load.facts.sizes.length > 1 && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  aria-label={`Choose pages of ${file.name}`}
-                  onClick={() => setChoosing(id)}
-                >
-                  <ListChecks aria-hidden="true" />
-                  Pages
-                </Button>
-              )}
+              <PagesButton
+                item={item}
+                label="Pages to use"
+                hint="They go in the order you type them, so 5, 1-3 starts with page 5."
+                onSave={(pages) => workspace.setOptions(id, { pages })}
+              />
             </FileRow>
           );
         })}
       </ul>
-      {chosen?.load.status === 'ready' && (
-        <PagesDialog
-          key={chosen.id}
-          name={chosen.file.name}
-          source={{ id: chosen.id, file: chosen.file, password: chosen.password }}
-          sizes={chosen.load.facts.sizes}
-          pages={chosen.options.pages}
-          onSave={(pages) => workspace.setOptions(chosen.id, { pages })}
-          onClose={() => setChoosing(null)}
-        />
-      )}
     </>
   );
 }
@@ -138,17 +115,17 @@ function MergeOptionsPanel({ workspace, state }: Part) {
   );
 }
 
-const mergePdf: PdfTool<PdfFacts, MergeOptions, MergeSettings> = {
+const mergePdf: PdfTool<PdfFacts, PagesOption, MergeSettings> = {
   id: 'merge-pdf',
   words: { ...PDF_WORDS, icon: FilePlus2 },
   noun: PDF_NOUN,
-  workspace: new Workspace<PdfFacts, MergeOptions, MergeSettings>({
+  workspace: new Workspace<PdfFacts, PagesOption, MergeSettings>({
     ...PDF_KIND,
     multiple: true,
     settings: { name: '' },
     options: { pages: null },
   }),
-  summary,
+  summary: ({ items }) => filesSummary(items),
   plan: (state) => ({
     ...planMerge(state),
     async make(job) {

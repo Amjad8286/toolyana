@@ -98,7 +98,7 @@ export class Assembly {
     const layers = this.layers.finish(context);
     if (layers) catalog.set(name('OCProperties'), layers);
     if (this.language) catalog.set(name('Lang'), this.language);
-    return writePdf(context, context.trailerInfo.Root as PDFRef);
+    return writePdf(context);
   }
 }
 

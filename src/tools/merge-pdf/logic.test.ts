@@ -1,16 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { filesSummary, type PagesItem } from '@/components/pdf-workspace/pages';
 import type { PdfFacts } from '@/lib/pdf/open';
-import {
-  mergeJob,
-  newName,
-  pagesDetail,
-  planMerge,
-  summary,
-  type MergeItem,
-  type MergeState,
-} from './logic';
+import { mergeJob, newName, planMerge, type MergeState } from './logic';
 
-function pdf(name: string, pages: number, more: Partial<MergeItem> = {}): MergeItem {
+function pdf(name: string, pages: number, more: Partial<PagesItem> = {}): PagesItem {
   const facts: PdfFacts = {
     sizes: Array.from({ length: pages }, () => ({ width: 595, height: 842 })),
     lock: 'none',
@@ -28,7 +21,7 @@ function pdf(name: string, pages: number, more: Partial<MergeItem> = {}): MergeI
   };
 }
 
-const state = (items: MergeItem[], name = ''): MergeState => ({
+const state = (items: PagesItem[], name = ''): MergeState => ({
   items,
   settings: { name },
   run: { status: 'idle' },
@@ -45,7 +38,7 @@ describe('planMerge', () => {
       problem: null,
       missing: null,
     });
-    expect(summary(state(items))).toBe('2 PDFs · 4 pages · 2 KB');
+    expect(filesSummary(items)).toBe('2 PDFs · 4 pages · 2 KB');
   });
 
   it('needs a second file, unless only some pages of the first are wanted', () => {
@@ -57,7 +50,7 @@ describe('planMerge', () => {
     const locked = pdf('b.pdf', 1, { load: { status: 'locked', wrong: false } });
     expect(planMerge(state([pdf('a.pdf', 3), locked])).missing).toMatch(/“b.pdf” is locked/);
     expect(planMerge(state([locked])).label).toBe('Merge 1 PDF');
-    expect(summary(state([locked]))).toBe('1 PDF · 1 KB');
+    expect(filesSummary([locked])).toBe('1 PDF · 1 KB');
     const broken = pdf('c.pdf', 1, { load: { status: 'error', message: '', why: 'file' } });
     expect(planMerge(state([pdf('a.pdf', 3), broken])).problem).toMatch(/“c.pdf” can’t be used/);
   });
@@ -81,15 +74,5 @@ describe('the new file', () => {
       { source: 0, pages: [0, 1, 2] },
       { source: 1, pages: [8, 0] },
     ]);
-  });
-});
-
-describe('pagesDetail', () => {
-  it('says which pages, and only when some are left out', () => {
-    expect(pagesDetail(pdf('a.pdf', 12))).toBeUndefined();
-    expect(pagesDetail(pdf('a.pdf', 12, { options: { pages: [0, 1, 2, 4] } }))).toBe(
-      'Pages 1-3, 5 (4 of 12)',
-    );
-    expect(pagesDetail(pdf('a.pdf', 12, { options: { pages: [6] } }))).toBe('Page 7 (1 of 12)');
   });
 });

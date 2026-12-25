@@ -39,8 +39,12 @@ export interface PdfTool<F, O, S> {
   Options: ComponentType<PartProps<F, O, S>>;
   /** Shown after the options, and under the files on wide screens: the pages of a split PDF. */
   Below?: ComponentType<PartProps<F, O, S>>;
+  /** What the new files are called, unless they are PDFs. */
+  made?: readonly [one: string, many: string];
   /** The results heading: "Your PDF is ready". */
-  doneTitle: (files: readonly Made[]) => string;
+  doneTitle: (files: readonly Made[], state: State<F, O, S>) => string;
+  /** Under it, in place of "24 pages · 4.2 MB". */
+  doneSummary?: (files: readonly Made[], state: State<F, O, S>) => string;
   /** The ZIP's name, without ".zip", from the finished files. */
   zipName: (state: State<F, O, S>) => string;
 }

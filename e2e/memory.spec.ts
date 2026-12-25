@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { devices, expect, test, type Page } from '@playwright/test';
 import { fixturePath } from './fixtures';
 import { chooseFiles } from './helpers';
-import { choosePdf, choosePdfs, pdfPath, ready } from './pdf-helpers';
+import { choosePdf, choosePdfs, pdfPath, scannedPdf } from './pdf-helpers';
 
 /**
  * Memory on small devices: the workspace keeps File objects and small thumbnails, lets go of
@@ -65,7 +65,7 @@ test('removed files are let go once Undo runs out, after Start over and after Cl
   await expect.poll(() => liveUrls(page), { timeout: 15_000 }).toBe(0);
 });
 
-for (const { slug, add, run } of [
+for (const { slug, add, run, done = 'Your PDF is ready' } of [
   {
     slug: 'merge-pdf',
     add: (page: Page) => choosePdfs(page, ['ten.pdf', 'three.pdf'].map(pdfPath)),
@@ -85,6 +85,22 @@ for (const { slug, add, run } of [
       chooseFiles(page, ['photo-01.jpg', 'photo-05.jpg', 'photo.heic'].map(fixturePath)),
     run: 'Make a PDF with 3 pages',
   },
+  {
+    slug: 'pdf-to-jpg',
+    add: (page: Page) => choosePdfs(page, [pdfPath('ten.pdf')]),
+    run: 'Save 10 pages as JPG',
+    done: 'Your 10 images are ready',
+  },
+  {
+    slug: 'compress-pdf',
+    add: async (page: Page) =>
+      choosePdfs(
+        page,
+        await Promise.all(['a.pdf', 'b.pdf', 'c.pdf'].map((name) => scannedPdf(1, name))),
+      ),
+    run: 'Compress 3 PDFs',
+    done: 'Your 3 PDFs are ready',
+  },
 ])
   test(`${slug} lets go of its files, their pictures and the result`, async ({ page }) => {
     await page.clock.install();
@@ -92,10 +108,10 @@ for (const { slug, add, run } of [
     await page.goto(`/tools/${slug}/`);
     await add(page);
     await page.getByRole('button', { name: run }).click();
-    await expect(ready(page)).toBeVisible();
+    await expect(page.getByRole('heading', { name: done })).toBeVisible();
     const pictures = page.getByRole('list', { name: 'Results' }).locator('img');
     await expect(pictures.last()).toBeVisible();
-    // The result, its pages' pictures, and those of the files.
+    // The results, their pictures, and those of the files.
     await expect.poll(() => liveUrls(page)).toBeGreaterThanOrEqual(5);
     await page.getByRole('button', { name: 'Start over' }).click();
     // Undo needs them for 10 seconds, and a tab that has just opened the PDF for a minute.
