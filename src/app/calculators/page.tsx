@@ -22,7 +22,7 @@ const NOTES = [
   {
     icon: Scale,
     title: 'Checked against official sources',
-    text: 'Rates, slabs and limits come from the official notifications and tax tables, each with the date it was last checked and a link to it.',
+    text: 'Rates, slabs and limits come from official notifications and tax tables, prices from the providers’ own pages, and the roofing rule from the building code, each with the date it was last checked and a link.',
   },
   {
     icon: Link2,
@@ -67,7 +67,7 @@ export default function CalculatorsPage() {
       <Breadcrumbs items={crumbs} />
       <PageHeader
         title="Calculators"
-        description="Tax, pay and price calculators that look and work the same way. Pick one, change the example to your own figures, and switch freely: each keeps what you typed."
+        description="Tax, pay, roofing and AI cost calculators that look and work the same way. Pick one, change the example to your own figures, and switch freely: each keeps what you typed."
       />
 
       <div className="mt-8">
@@ -88,8 +88,8 @@ export default function CalculatorsPage() {
           ))}
         </ul>
         <p className="mt-6 max-w-prose text-sm leading-6 text-fg-subtle">
-          These calculators are guides, not tax, legal or financial advice. Toolyana is not
-          connected with any government or tax authority.
+          These calculators are guides, not tax, legal, financial or building advice. Toolyana is
+          not connected with any government, tax authority, code body or AI provider.
         </p>
       </section>
 

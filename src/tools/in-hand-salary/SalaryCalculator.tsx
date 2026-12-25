@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { BreakdownBar, type BarSegment, type BarTone } from '@/components/calculator/BreakdownBar';
+import { CalculatorLink } from '@/components/calculator/CalculatorLink';
 import { CompareTable } from '@/components/calculator/CompareTable';
 import { LiveSummary } from '@/components/calculator/LiveSummary';
 import { ResultActions } from '@/components/calculator/ResultActions';
@@ -595,6 +596,15 @@ function MoreFields({
             onChange={(govEmployer) => update({ govEmployer })}
             label="My employer is a Central or State Government"
           />
+        )}
+        {state.npsPercent !== '' && state.npsPercent > 0 && state.govEmployer && (
+          <p className="text-sm leading-6 text-fg-muted">
+            In Central Government service? The{' '}
+            <CalculatorLink slug="8th-pay-commission-salary-calculator">
+              8th Pay Commission calculator
+            </CalculatorLink>{' '}
+            projects how the next pay revision could change your pay.
+          </p>
         )}
       </div>
       <MoneyField

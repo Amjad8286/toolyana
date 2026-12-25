@@ -35,9 +35,9 @@ export interface SuiteItem {
 
 /** The hub page's title and description, as search results show them. */
 export const HUB_META = {
-  title: 'Calculators: GST, Pay, Tax and More in One Place',
+  title: 'Calculators: GST, Salary, Tax, Roof Pitch & LLM Cost',
   description:
-    'GST, in-hand salary, 8th Pay Commission and US tips and overtime calculators in one place. Switch freely and keep your figures. Nothing leaves your device.',
+    'GST, in-hand salary, 8th Pay Commission, US tips and overtime, roof pitch and LLM cost calculators in one place. Switch freely, and nothing leaves your device.',
 };
 
 export const isInSuite = (slug: string) => SUITE.some((c) => c.slug === slug);

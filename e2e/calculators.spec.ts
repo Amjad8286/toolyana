@@ -522,6 +522,66 @@ test('8th CPC: a copied link carries the inputs', async ({ page }) => {
   await expect(other).toHaveURL(new RegExp(`/tools/${PAY}/$`));
 });
 
+const GOV = 'My employer is a Central or State Government';
+
+test('the 8th CPC and salary calculators link to each other’s pages', async ({ page }) => {
+  await page.goto(`/tools/${PAY}/`);
+  await payReady(page);
+  await page
+    .locator('#pay-result')
+    .getByRole('link', { name: 'in-hand salary calculator' })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/tools/${SALARY}/$`));
+  await salaryReady(page);
+
+  // Only for someone who says their employer is a government.
+  await page.locator('summary', { hasText: 'More options' }).click();
+  const toPay = page.getByRole('link', { name: '8th Pay Commission calculator' });
+  await page.locator('#sal-nps').fill('14');
+  await expect(toPay).toBeHidden();
+  await page.getByLabel(GOV).check();
+  await toPay.click();
+  await expect(page).toHaveURL(new RegExp(`/tools/${PAY}/$`));
+});
+
+test('in the hub, a link to another calculator opens it in place, and both keep their figures', async ({
+  page,
+}) => {
+  await page.goto(`/calculators/?tool=${PAY}`);
+  await payReady(page);
+  await page.evaluate(() => Object.assign(window, { samePage: true }));
+  const pay = panel(page, PAY);
+  await pay.locator('#pay-cell').selectOption('0');
+  await pay.locator('#pay-basic').fill('56100');
+  await expect(page.locator('#pay-result')).toContainText('₹1,44,177');
+
+  await page
+    .locator('#pay-result')
+    .getByRole('link', { name: 'in-hand salary calculator' })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/calculators/\\?tool=${SALARY}$`));
+  await expect(page.locator(`#hub-${SALARY}`)).toBeFocused();
+  await expect(pay).toBeHidden();
+  await salaryReady(page);
+
+  const salary = panel(page, SALARY);
+  await salary.locator('summary', { hasText: 'More options' }).click();
+  await salary.locator('#sal-nps').fill('14');
+  await salary.getByLabel(GOV).check();
+  // From the keyboard, the same.
+  await salary.getByRole('link', { name: '8th Pay Commission calculator' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`\\?tool=${PAY}$`));
+  await expect(page.locator(`#hub-${PAY}`)).toBeFocused();
+  await expect(pay.locator('#pay-basic')).toHaveValue('56,100');
+  await expect(page.locator('#pay-result')).toContainText('₹1,44,177');
+
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`\\?tool=${SALARY}$`));
+  await expect(salary.locator('#sal-nps')).toHaveValue('14');
+  expect(await page.evaluate(() => 'samePage' in window)).toBe(true);
+});
+
 test('LLM: the worked examples, Batch, and a long Haiku prompt', async ({ page }) => {
   await page.goto(`/tools/${LLM}/`);
   await llmReady(page);
@@ -906,13 +966,26 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(colorScheme, () => {
     test.use({ colorScheme });
 
-    test('axe finds no WCAG A or AA problem in the hub', async ({ page }) => {
+    test('axe finds no WCAG A or AA problem in the hub, with every calculator opened', async ({
+      page,
+    }) => {
       await page.goto('/calculators/');
       await ready(page);
       expect(await problems(page)).toEqual([]);
-      await hubLink(page, /8th Pay Commission/).click();
-      await expect(page.locator(`#hub-${PAY}`)).toBeVisible();
-      expect(await problems(page)).toEqual([]);
+      // Each stays in the page once opened, so this also finds clashes between them.
+      const opened: [RegExp, string, string][] = [
+        [/in-hand salary/i, SALARY, '#sal-ctc'],
+        [/tips and overtime/i, TIPS, '#tips-magi'],
+        [/8th Pay Commission/, PAY, '#pay-factor'],
+        [/roof pitch/i, ROOF, '#roof-pitch'],
+        [/LLM/, LLM, '#llm-model'],
+      ];
+      for (const [name, slug, field] of opened) {
+        await hubLink(page, name).click();
+        await expect(page.locator(`#hub-${slug}`)).toBeVisible();
+        await waitForHydration(page, field);
+        expect(await problems(page), slug).toEqual([]);
+      }
     });
 
     test('axe finds no WCAG A or AA problem in the GST calculator, opened up', async ({ page }) => {

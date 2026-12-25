@@ -8,6 +8,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 /** A string found only in each tool's own code. The converter's two presets share its panel. */
 const MARKERS: Record<string, string> = {
+  'gst-calculator': 'Paise left over from rounding each tax',
+  'in-hand-salary-calculator': 'Enter your yearly CTC to see your in-hand pay',
   'no-tax-on-tips-overtime-calculator': 'Check you qualify',
   '8th-pay-commission-salary-calculator': 'Where things stand on',
   'llm-token-cost-calculator': 'Count the tokens in a prompt',
@@ -72,3 +74,33 @@ for (const slug of Object.keys(MARKERS)) {
     expect(files, 'WebAssembly and tokenizer files').toEqual([]);
   });
 }
+
+/** The calculators of the suite: the hub loads each one's code only when it is opened. */
+const SUITE = [
+  'gst-calculator',
+  'in-hand-salary-calculator',
+  'no-tax-on-tips-overtime-calculator',
+  '8th-pay-commission-salary-calculator',
+  'roof-pitch-calculator',
+  'llm-token-cost-calculator',
+];
+
+test('/calculators/ loads only the calculator it shows, and the next when it is opened', async ({
+  page,
+  baseURL,
+}) => {
+  const origin = new URL(baseURL!).origin;
+  const { scripts } = await firstLoad(page, '/calculators/', origin);
+  const loaded = (slug: string) => scripts.some((s) => s.body.includes(MARKERS[slug]!));
+  expect(SUITE.filter(loaded)).toEqual(['gst-calculator']);
+
+  // Opening another adds its code, and only its code.
+  await page
+    .getByRole('navigation', { name: 'Calculators' })
+    .getByRole('link', { name: /roof pitch/i })
+    .click();
+  await expect(page.locator('#roof-pitch')).toBeVisible();
+  await expect
+    .poll(() => SUITE.filter(loaded))
+    .toEqual(['gst-calculator', 'roof-pitch-calculator']);
+});

@@ -3,7 +3,15 @@ import { ICONS } from '@/components/icons/registry';
 import { CONTINUE_TOOLS } from '@/components/image-workspace/continue-tools';
 import { HUB_META, SUITE, suiteItems } from './calculators';
 import { categories } from './categories';
-import { isNew, liveCategories, popularTools, toolIndex, tools } from './tools';
+import {
+  getTool,
+  isNew,
+  liveCategories,
+  popularTools,
+  relatedTools,
+  toolIndex,
+  tools,
+} from './tools';
 
 const iso = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -55,6 +63,29 @@ describe('tool registry', () => {
     ]);
   });
 
+  it('relates tools of the same category first, its region first, then the most popular', () => {
+    const related = (slug: string) => relatedTools(getTool(slug)!).map((t) => t.slug);
+    expect(related('gst-calculator')).toEqual([
+      'in-hand-salary-calculator',
+      '8th-pay-commission-salary-calculator',
+      'no-tax-on-tips-overtime-calculator',
+      'image-compressor',
+    ]);
+    // Alone in its category: the most popular tools instead.
+    expect(related('roof-pitch-calculator')).toEqual([
+      'no-tax-on-tips-overtime-calculator',
+      'gst-calculator',
+      'in-hand-salary-calculator',
+      '8th-pay-commission-salary-calculator',
+    ]);
+    expect(related('image-resizer')).toEqual([
+      'image-compressor',
+      'image-converter',
+      'image-cropper',
+      'image-rotator',
+    ]);
+  });
+
   it('keeps titles and descriptions to the lengths search results show', () => {
     for (const t of tools) {
       expect(t.title.length, t.slug).toBeLessThanOrEqual(60);
@@ -78,6 +109,20 @@ describe('tool registry', () => {
     expect(HUB_META.title.length).toBeLessThanOrEqual(60);
     expect(HUB_META.description.length).toBeGreaterThanOrEqual(140);
     expect(HUB_META.description.length).toBeLessThanOrEqual(160);
+  });
+
+  it('names every calculator of the suite in the hub’s description', () => {
+    const words: Record<string, RegExp> = {
+      'gst-calculator': /GST/,
+      'in-hand-salary-calculator': /in-hand salary/,
+      '8th-pay-commission-salary-calculator': /8th Pay Commission/,
+      'no-tax-on-tips-overtime-calculator': /tips and overtime/,
+      'roof-pitch-calculator': /roof pitch/,
+      'llm-token-cost-calculator': /LLM/,
+    };
+    expect(Object.keys(words).sort()).toEqual(SUITE.map((c) => c.slug).sort());
+    for (const [slug, word] of Object.entries(words))
+      expect(HUB_META.description, slug).toMatch(word);
   });
 
   it('sends "Continue with" results only to image tools that exist', () => {

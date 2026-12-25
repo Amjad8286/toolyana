@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } fr
 import { ToolIcon } from '@/components/icons/ToolIcon';
 import { cx } from '@/components/ui/cx';
 import type { SuiteItem } from '@/data/calculators';
+import { HubOpener, hubPath, isPlainClick } from './CalculatorLink';
 import { CALCULATORS } from './registry';
 import { CalculatorHeadings } from './Shell';
 
@@ -23,8 +24,6 @@ function subscribe(onChange: () => void) {
 const getRequested = () => new URLSearchParams(window.location.search).get('tool');
 // The HTML is built for /calculators/ with no query string: the first calculator.
 const getServerRequested = () => null;
-
-const hubPath = (slug: string) => `/calculators/?tool=${slug}`;
 
 /**
  * Every calculator in one workspace: a rail grouped by country and field on wide screens, a
@@ -79,10 +78,9 @@ export function CalculatorHub({
     if (top < 0) workspace.current?.scrollIntoView({ block: 'start' });
   }, [active.slug]);
 
-  function open(e: MouseEvent<HTMLAnchorElement>, slug: string) {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    if (slug === active.slug) return;
+  // Opens a calculator in place: from the rail, the chips, or a link inside a calculator.
+  function open(slug: string) {
+    if (slug === active.slug || !items.some((i) => i.slug === slug)) return;
     window.history.pushState(null, '', hubPath(slug));
     focusNext.current = true;
     for (const listener of listeners) listener();
@@ -91,7 +89,11 @@ export function CalculatorHub({
   const link = (item: SuiteItem) => ({
     href: hubPath(item.slug),
     'aria-current': item.slug === active.slug ? ('page' as const) : undefined,
-    onClick: (e: MouseEvent<HTMLAnchorElement>) => open(e, item.slug),
+    onClick: (e: MouseEvent<HTMLAnchorElement>) => {
+      if (!isPlainClick(e)) return;
+      e.preventDefault();
+      open(item.slug);
+    },
   });
 
   return (
@@ -143,42 +145,44 @@ export function CalculatorHub({
       </nav>
 
       <div ref={workspace} data-hub-workspace className="mt-6 min-w-0 scroll-mt-20 xl:mt-0">
-        {items
-          .filter((item) => opened.includes(item.slug))
-          .map((item) => {
-            const Calculator = CALCULATORS[item.slug];
-            const shown = item.slug === active.slug;
-            return (
-              <section key={item.slug} hidden={!shown} aria-labelledby={`hub-${item.slug}`}>
-                <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-                  <div className="min-w-0">
-                    <h2
-                      id={`hub-${item.slug}`}
-                      tabIndex={-1}
-                      className="text-2xl font-bold tracking-tight text-fg outline-none"
+        <HubOpener value={open}>
+          {items
+            .filter((item) => opened.includes(item.slug))
+            .map((item) => {
+              const Calculator = CALCULATORS[item.slug];
+              const shown = item.slug === active.slug;
+              return (
+                <section key={item.slug} hidden={!shown} aria-labelledby={`hub-${item.slug}`}>
+                  <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+                    <div className="min-w-0">
+                      <h2
+                        id={`hub-${item.slug}`}
+                        tabIndex={-1}
+                        className="text-2xl font-bold tracking-tight text-fg outline-none"
+                      >
+                        {item.name}
+                      </h2>
+                      <p className="mt-1 max-w-2xl text-fg-muted">{item.summary}</p>
+                    </div>
+                    <Link
+                      href={`/tools/${item.slug}/`}
+                      className={cx(
+                        'inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent hover:underline',
+                      )}
                     >
-                      {item.name}
-                    </h2>
-                    <p className="mt-1 max-w-2xl text-fg-muted">{item.summary}</p>
+                      Open on its own page
+                      <ArrowUpRight aria-hidden="true" className="size-4" />
+                    </Link>
                   </div>
-                  <Link
-                    href={`/tools/${item.slug}/`}
-                    className={cx(
-                      'inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-accent hover:underline',
-                    )}
-                  >
-                    Open on its own page
-                    <ArrowUpRight aria-hidden="true" className="size-4" />
-                  </Link>
-                </div>
-                {Calculator && (
-                  <CalculatorHeadings level={3}>
-                    <Calculator />
-                  </CalculatorHeadings>
-                )}
-              </section>
-            );
-          })}
+                  {Calculator && (
+                    <CalculatorHeadings level={3}>
+                      <Calculator />
+                    </CalculatorHeadings>
+                  )}
+                </section>
+              );
+            })}
+        </HubOpener>
       </div>
     </div>
   );

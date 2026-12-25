@@ -47,6 +47,7 @@ export default async function ToolPage({ params }: Props) {
   if (!tool) notFound();
 
   const category = getCategory(tool.category)!;
+  const related = relatedTools(tool);
   const path = `/tools/${tool.slug}/`;
   const crumbs = [
     { name: 'Home', href: '/' },
@@ -141,7 +142,10 @@ export default async function ToolPage({ params }: Props) {
         </article>
 
         <aside className="min-w-0 space-y-8">
-          <RelatedTools tools={relatedTools(tool)} />
+          <RelatedTools
+            tools={related}
+            title={related.some((t) => t.category === tool.category) ? undefined : 'Popular tools'}
+          />
           {/* Only the ad sticks: the whole column would be taller than the screen. */}
           <AdSlot
             slot="tool-sidebar"

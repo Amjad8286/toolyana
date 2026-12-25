@@ -46,9 +46,17 @@ export const getTool = (slug: string) => tools.find((t) => t.slug === slug);
 
 export const toolsInCategory = (category: string) => tools.filter((t) => t.category === category);
 
+/**
+ * Tools to suggest beside one: those of its category, its own region first, then the most popular
+ * of the rest, so a tool alone in its category still gets useful neighbours.
+ */
 export const relatedTools = (tool: Tool, limit = 4) => {
-  const same = tools.filter((t) => t.slug !== tool.slug && t.category === tool.category);
-  const others = tools.filter((t) => t.slug !== tool.slug && t.category !== tool.category);
+  const same = tools
+    .filter((t) => t.slug !== tool.slug && t.category === tool.category)
+    .sort((a, b) => Number(b.region === tool.region) - Number(a.region === tool.region));
+  const others = tools
+    .filter((t) => t.slug !== tool.slug && t.category !== tool.category)
+    .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
   return [...same, ...others].slice(0, limit);
 };
 

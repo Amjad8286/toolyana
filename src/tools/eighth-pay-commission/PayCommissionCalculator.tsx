@@ -1,8 +1,8 @@
 'use client';
 
 import { ChevronDown } from 'lucide-react';
-import Link from 'next/link';
 import { useSyncExternalStore, type ReactNode } from 'react';
+import { CalculatorLink } from '@/components/calculator/CalculatorLink';
 import { CompareTable } from '@/components/calculator/CompareTable';
 import { LiveSummary } from '@/components/calculator/LiveSummary';
 import { ResultActions } from '@/components/calculator/ResultActions';
@@ -631,13 +631,7 @@ function Breakdown({ result }: { result: PayResult }) {
       <Gain amount={result.gain} inHand={result.gainInHand} />
       <p className="text-sm leading-6 text-fg-muted">
         For the income tax on this pay, try the{' '}
-        <Link
-          href="/tools/in-hand-salary-calculator/"
-          className="font-medium text-accent underline underline-offset-2 hover:no-underline"
-        >
-          in-hand salary calculator
-        </Link>
-        .
+        <CalculatorLink slug="in-hand-salary-calculator">in-hand salary calculator</CalculatorLink>.
       </p>
     </div>
   );

@@ -6,6 +6,11 @@
  * Checked against ICC's page for the 2024 IRC, chapter 9 (ICC's site turns away automated
  * readers, so the wording was confirmed from its indexed text and from building departments'
  * pages that quote it).
+ *
+ * To update for a new edition: read its chapter 9 (R905.1.1 and R905.2.2, or wherever the rules
+ * have moved), then change the values, `edition`, `section` and the source here. The page copy
+ * quotes the section and the 2 and 4 in 12 figures: the FAQ in `meta.ts` and the guidance in
+ * `RoofPitchCalculator.tsx`.
  */
 
 export const CHECKED = '2026-12-25';
