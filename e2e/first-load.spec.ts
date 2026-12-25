@@ -11,6 +11,7 @@ const MARKERS: Record<string, string> = {
   'no-tax-on-tips-overtime-calculator': 'Check you qualify',
   '8th-pay-commission-salary-calculator': 'Where things stand on',
   'llm-token-cost-calculator': 'Count the tokens in a prompt',
+  'roof-pitch-calculator': 'Common roof pitches',
   'image-resizer': 'Use 300 for print',
   'image-compressor': 'Largest file size',
   'image-converter': 'At 90%, most photos look the same',

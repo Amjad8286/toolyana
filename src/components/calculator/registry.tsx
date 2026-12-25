@@ -36,6 +36,11 @@ export const CALCULATORS: Record<string, ComponentType> = {
       ),
     },
   ),
+  'roof-pitch-calculator': dynamic(() => import('@/tools/roof-pitch/RoofPitchCalculator'), {
+    loading: () => (
+      <CalculatorSkeleton className="min-h-[191rem] md:min-h-[166.5rem] lg:min-h-[100rem]" />
+    ),
+  }),
   'llm-token-cost-calculator': dynamic(() => import('@/tools/llm-cost/LlmCostCalculator'), {
     loading: () => (
       <CalculatorSkeleton className="min-h-[195.5rem] md:min-h-[166.5rem] lg:min-h-[94rem]" />

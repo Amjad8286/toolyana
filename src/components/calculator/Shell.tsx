@@ -49,13 +49,37 @@ export function CalculatorRoot({ id, children }: { id: string; children: ReactNo
   );
 }
 
-export function CalculatorLayout({ inputs, result }: { inputs: ReactNode; result: ReactNode }) {
+export function CalculatorLayout({
+  inputs,
+  result,
+  after,
+}: {
+  inputs: ReactNode;
+  result: ReactNode;
+  /** More to use with the result in view, such as a reference table: under the inputs on wide
+   *  screens, after the result on a phone. */
+  after?: ReactNode;
+}) {
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:items-start">
+    <div
+      className={cx(
+        'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:items-start',
+        // The second row takes what the result is taller by, so `after` sits right under the inputs.
+        after !== undefined && 'lg:grid-rows-[auto_1fr]',
+      )}
+    >
       <div className="min-w-0 space-y-6">{inputs}</div>
       {/* Sticky beside the inputs while they are the longer column. A card taller than the screen
           isn't given its own scroll bar: it moves with the page, so nothing scrolls inside it. */}
-      <div className="min-w-0 lg:sticky lg:top-20 print:static">{result}</div>
+      <div
+        className={cx(
+          'min-w-0 lg:sticky lg:top-20 print:static',
+          after !== undefined && 'lg:col-start-2 lg:row-span-2 lg:row-start-1',
+        )}
+      >
+        {result}
+      </div>
+      {after !== undefined && <div className="min-w-0 lg:col-start-1 lg:row-start-2">{after}</div>}
     </div>
   );
 }

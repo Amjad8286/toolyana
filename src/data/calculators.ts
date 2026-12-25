@@ -19,6 +19,7 @@ export const SUITE: readonly { slug: string; short: string; group: CalculatorGro
     short: 'Tips and overtime',
     group: 'United States',
   },
+  { slug: 'roof-pitch-calculator', short: 'Roof pitch', group: 'Building' },
   { slug: 'llm-token-cost-calculator', short: 'LLM token cost', group: 'Developer' },
 ];
 

@@ -10,6 +10,7 @@ import imageWatermark from '@/tools/image-watermark/meta';
 import inHandSalary from '@/tools/in-hand-salary/meta';
 import llmCost from '@/tools/llm-cost/meta';
 import photoEditor from '@/tools/photo-editor/meta';
+import roofPitch from '@/tools/roof-pitch/meta';
 import tipsOvertimeDeduction from '@/tools/tips-overtime-deduction/meta';
 import webpToJpg from '@/tools/webp-to-jpg/meta';
 import { categories, getCategory } from './categories';
@@ -28,6 +29,7 @@ export const tools: Tool[] = [
   inHandSalary,
   tipsOvertimeDeduction,
   eighthPayCommission,
+  roofPitch,
   llmCost,
   imageResizer,
   imageCompressor,

@@ -13,7 +13,8 @@ describe('sitemap', () => {
     expect(urls).toContain('https://toolyana.com/tools/llm-token-cost-calculator/');
     expect(urls).toContain('https://toolyana.com/category/developer/');
     expect(urls).not.toContain('https://toolyana.com/category/pdf/');
-    expect(urls).not.toContain('https://toolyana.com/category/construction/');
+    expect(urls).toContain('https://toolyana.com/tools/roof-pitch-calculator/');
+    expect(urls).toContain('https://toolyana.com/category/construction/');
     expect(urls.some((u) => /\/(account|pricing|signin|signup)\//.test(u))).toBe(false);
   });
 });

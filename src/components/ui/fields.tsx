@@ -96,6 +96,8 @@ interface TextFieldProps extends Omit<
   info?: ReactNode;
   /** A decorative icon inside the field, on the left (a search glass). */
   icon?: ReactNode;
+  /** A unit inside the field, on the right ("ft", "in 12"). */
+  suffix?: string;
   /** Keep the label for screen readers only, when the icon and placeholder make it obvious. */
   hideLabel?: boolean;
 }
@@ -110,6 +112,7 @@ export function TextField({
   error,
   info,
   icon,
+  suffix,
   hideLabel,
   className, // sizes the wrapper (label + input), not the input
   ...props
@@ -137,11 +140,20 @@ export function TextField({
           className={fieldInputClass(
             Boolean(error),
             hasIcon && 'pl-10',
+            suffix && 'pr-16',
             // The browser's own clear button clashes with the design; Esc still clears.
             type === 'search' && '[&::-webkit-search-cancel-button]:appearance-none',
           )}
           {...props}
         />
+        {suffix && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-fg-subtle"
+          >
+            {suffix}
+          </span>
+        )}
       </div>
       <FieldError id={id} error={error} />
       <FieldHint id={id} hint={hint} />

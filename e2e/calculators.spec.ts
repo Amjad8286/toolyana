@@ -14,12 +14,16 @@ const PAY = '8th-pay-commission-salary-calculator';
 const TIPS = 'no-tax-on-tips-overtime-calculator';
 const SALARY = 'in-hand-salary-calculator';
 const LLM = 'llm-token-cost-calculator';
+const ROOF = 'roof-pitch-calculator';
 
 const ready = (page: Page) => waitForHydration(page, '#gst-amount');
 const salaryReady = (page: Page) => waitForHydration(page, '#sal-ctc');
 const tipsReady = (page: Page) => waitForHydration(page, '#tips-magi');
 const payReady = (page: Page) => waitForHydration(page, '#pay-factor');
 const llmReady = (page: Page) => waitForHydration(page, '#llm-model');
+const roofReady = (page: Page) => waitForHydration(page, '#roof-pitch');
+/** The big figure at the top of a result card. */
+const headline = (page: Page, id: string) => page.locator(`#${id} > p`).first();
 /** A count in the token counter: the figure under its label. */
 const stat = (page: Page, label: string) =>
   page.locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]');
@@ -290,6 +294,10 @@ test('typed figures never leave the page or reach its address', async ({
   await page.locator('#sal-ctc').pressSequentially('73914');
   await page.getByRole('radio', { name: 'Old regime' }).click();
   await page.locator('#sal-rent').fill('73914');
+  await hubLink(page, /Roof pitch/i).click();
+  await panel(page, ROOF).locator('#roof-pitch').fill('73914');
+  await panel(page, ROOF).getByRole('radio', { name: 'Rise and run', exact: true }).click();
+  await panel(page, ROOF).locator('#roof-rise').fill(`73914'`);
   await hubLink(page, /LLM token/i).click();
   await panel(page, LLM).locator('#llm-text').fill('Prompt 73914');
   await expect(panel(page, LLM).getByText('Exact for this text')).toBeVisible();
@@ -629,6 +637,219 @@ test('LLM: a copied link carries the numbers, never the text', async ({ page }) 
   await expect(other).toHaveURL(new RegExp(`/tools/${LLM}/$`));
 });
 
+test('roof: the worked examples, 6 in 12 and the 30 × 40 ft gable', async ({ page }) => {
+  await page.goto(`/tools/${ROOF}/`);
+  await roofReady(page);
+  const result = page.locator('#roof-result');
+  await expect(headline(page, 'roof-result')).toHaveText('6 in 12');
+  await expect(result).toContainText('26.57° · 50% slope');
+  await expect(result).toContainText('1.1180');
+  await expect(result).toContainText('17.89 ft');
+  await expect(result).toContainText('17 ft 10 5/8 in: a line length');
+  await expect(result).toContainText('1,502.6 sq ft');
+  await expect(result).toContainText('16.5 squares');
+
+  // A single slope covers the whole width: one rafter, 34.66 ft.
+  await page.locator('summary', { hasText: 'Building size' }).click();
+  await page.getByRole('radio', { name: 'Single slope' }).click();
+  await expect(result).toContainText('34.66 ft');
+  await expect(result).toContainText('1,455.7 sq ft');
+});
+
+test('roof: every way in keeps the slope, and lengths read as typed', async ({ page }) => {
+  await page.goto(`/tools/${ROOF}/`);
+  await roofReady(page);
+  const known = (name: string) => page.getByRole('radio', { name, exact: true });
+  const pitch = headline(page, 'roof-result');
+
+  await known('Angle').click();
+  await expect(page.locator('#roof-angle')).toHaveValue('26.5651');
+  await known('Slope %').click();
+  await expect(page.locator('#roof-slope')).toHaveValue('50');
+  await known('Rise and run').click();
+  await expect(page.locator('#roof-rise')).toHaveValue('6');
+  await expect(page.locator('#roof-run')).toHaveValue('12');
+  await known('Rafter and run').click();
+  await expect(page.locator('#roof-rafter-run')).toHaveValue('15');
+  await expect(page.locator('#roof-rafter')).toHaveValue('16.7705');
+  await expect(pitch).toHaveText('6 in 12');
+
+  // A rafter of 16' 9" over 15 ft of run.
+  await page.locator('#roof-rafter').fill(`16' 9"`);
+  await expect(page.getByText('Reads as 16 ft 9 in.')).toBeVisible();
+  await expect(pitch).toHaveText('5.96 in 12');
+
+  // Feet and inches, typed or pasted with curly marks.
+  await known('Rise and run').click();
+  await page.locator('#roof-rise').fill(`7' 6"`);
+  await page.locator('#roof-run').fill('15 ft');
+  await expect(page.getByText('Reads as 7 ft 6 in.')).toBeVisible();
+  await expect(pitch).toHaveText('6 in 12');
+  await page.locator('#roof-rise').fill('7’ 6”');
+  await expect(pitch).toHaveText('6 in 12');
+  await page.locator('#roof-rise').fill('7 1/2');
+  await expect(page.getByText('Reads as 7 1/2 in.')).toBeVisible();
+  await expect(pitch).toHaveText('0.5 in 12');
+  await page.locator('#roof-rise').fill('-6');
+  await expect(page.getByText('A length can’t be negative.')).toBeVisible();
+});
+
+test('roof: a pitch in the table fills in the calculator', async ({ page }) => {
+  await page.goto(`/tools/${ROOF}/`);
+  await roofReady(page);
+  await page.getByRole('radio', { name: 'Angle', exact: true }).click();
+  await page.getByRole('button', { name: 'Use 8 in 12' }).click();
+  await expect(page.locator('#roof-pitch')).toHaveValue('8');
+  await expect(headline(page, 'roof-result')).toHaveText('8 in 12');
+  await expect(page.locator('#roof-result')).toContainText('33.69°');
+  await expect(page.locator('#roof-result')).toContainText('19.23 ft');
+  await expect(page.getByRole('button', { name: 'Use 8 in 12 (in use)' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+});
+
+test('roof: in metres, the same roof', async ({ page }) => {
+  await page.goto(`/tools/${ROOF}/`);
+  await roofReady(page);
+  const result = page.locator('#roof-result');
+  await page.getByRole('radio', { name: 'Metres' }).click();
+  await page.locator('summary', { hasText: 'Building size' }).click();
+  await expect(page.locator('#roof-width')).toHaveValue('9.144');
+  await expect(page.locator('#roof-length')).toHaveValue('12.192');
+  await expect(page.locator('#roof-overhang')).toHaveValue('30.48');
+  await expect(result).toContainText('5.45 m');
+  await expect(result).toContainText('139.6 m²');
+  await page.locator('#roof-width').fill('9 m 50 cm');
+  await expect(page.getByText('Reads as 9.5 m.')).toBeVisible();
+  await page.getByRole('radio', { name: 'Feet and inches' }).click();
+  await expect(page.locator('#roof-width')).toHaveValue('31.168');
+});
+
+test('roof: 90° is refused, and a flat roof is called flat', async ({ page }) => {
+  await page.goto(`/tools/${ROOF}/`);
+  await roofReady(page);
+  await page.getByRole('radio', { name: 'Angle', exact: true }).click();
+  await page.locator('#roof-angle').fill('90');
+  await expect(
+    page.getByText('Enter an angle below 90°: at 90° a roof would be a wall.'),
+  ).toBeVisible();
+  await expect(page.locator('#roof-result')).toContainText(
+    'Fix the highlighted field to see the pitch.',
+  );
+  await page.locator('#roof-angle').fill('0');
+  await expect(headline(page, 'roof-result')).toHaveText('0 in 12');
+  await expect(page.locator('#roof-result')).toContainText('Flat roof');
+});
+
+test('roof: a copied link carries plain numbers, never what was typed', async ({ page }) => {
+  await recordClipboard(page);
+  await page.goto(`/tools/${ROOF}/`);
+  await roofReady(page);
+  await page.getByRole('radio', { name: 'Rise and run', exact: true }).click();
+  await page.locator('#roof-rise').fill(`7' 6"`);
+  await page.locator('#roof-run').fill(`15'`);
+  await expect(headline(page, 'roof-result')).toHaveText('6 in 12');
+
+  const link = await copyLink(page);
+  expect(link).toMatch(new RegExp(`/tools/${ROOF}/#c=roof&v=1&`));
+  expect(link).toContain('rise=90&run=180');
+  expect(decodeURIComponent(link)).not.toMatch(/['"’”]/);
+
+  const other = await page.context().newPage();
+  await other.goto(link);
+  await waitForHydration(other, '#roof-rise');
+  await expect(other.locator('#roof-rise')).toHaveValue('90');
+  await expect(other.locator('#roof-run')).toHaveValue('180');
+  await expect(headline(other, 'roof-result')).toHaveText('6 in 12');
+  await expect(other).toHaveURL(new RegExp(`/tools/${ROOF}/$`));
+});
+
+test.describe('roof: the phone level', () => {
+  test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'Only Chromium emulates a phone with motion sensors here.',
+  );
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('the form keeps its place when the button appears', async ({ page }) => {
+    // The page is built without the button, which only a touch screen with sensors shows.
+    await page.addInitScript(() => {
+      const w = window as unknown as { shift: number };
+      w.shift = 0;
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries() as (PerformanceEntry & {
+          value: number;
+          hadRecentInput: boolean;
+        })[])
+          if (!e.hadRecentInput) w.shift += e.value;
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+    // Scripts arrive late, as on a phone's connection, so the built page is on screen first.
+    await page.route('**/_next/static/**/*.js', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await route.continue();
+    });
+    await page.goto(`/tools/${ROOF}/`);
+    await roofReady(page);
+    await expect(page.getByRole('button', { name: 'Measure with your phone' })).toBeVisible();
+    await page.waitForTimeout(500);
+    const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
+    expect(shift).toBeLessThan(0.005);
+  });
+
+  test('says so when motion access isn’t allowed', async ({ page }) => {
+    // Chromium asks for motion access the way Safari on iOS does, and says no without the grant.
+    await page.goto(`/tools/${ROOF}/`);
+    await roofReady(page);
+    await page.getByRole('button', { name: 'Measure with your phone' }).click();
+    await expect(page.getByText('Motion access wasn’t allowed')).toBeVisible();
+  });
+
+  test('reads the angle from the motion sensors, as an estimate', async ({ page, context }) => {
+    await context.grantPermissions(['accelerometer', 'gyroscope']);
+    await page.goto(`/tools/${ROOF}/`);
+    await roofReady(page);
+    await page.getByRole('button', { name: 'Measure with your phone' }).click();
+    const level = page.getByRole('group', { name: 'Measure with your phone' });
+    await expect(level).toBeFocused();
+    // The phone tipped 20° forward and 20° to the side: 27.99° from level.
+    await page.evaluate(() => {
+      window.setInterval(() => {
+        window.dispatchEvent(
+          new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 20, gamma: 20 }),
+        );
+      }, 50);
+    });
+    await expect(level.getByText('28.0°')).toBeVisible();
+    await expect(level.getByText('Steady')).toBeVisible();
+    expect(await problems(page)).toEqual([]);
+    // Long enough for the readings the tap averages: from 1.8 s to 0.3 s before it.
+    await page.waitForTimeout(1900);
+    await level.getByRole('button', { name: 'Use this angle' }).click();
+
+    await expect(page.locator('#roof-angle')).toHaveValue('28');
+    await expect(headline(page, 'roof-result')).toHaveText('6.38 in 12');
+    await expect(page.locator('#roof-result')).toContainText('Estimate: phone reading');
+    await expect(level.getByRole('status')).toContainText('Angle set to 28.0°, close to 6 in 12.');
+    await level.getByRole('button', { name: 'Use 6 in 12 instead' }).click();
+    await expect(page.locator('#roof-pitch')).toHaveValue('6');
+    await expect(page.locator('#roof-result')).toContainText('Estimate: phone reading');
+
+    // Typing over the reading takes the label away.
+    await page.locator('#roof-pitch').fill('7');
+    await expect(page.locator('#roof-result')).not.toContainText('Estimate: phone reading');
+    await level.getByRole('button', { name: 'Close the phone level' }).click();
+    await expect(page.getByRole('button', { name: 'Measure with your phone' })).toBeFocused();
+  });
+});
+
+test('roof: on a computer, the phone level isn’t offered', async ({ page }) => {
+  await page.goto(`/tools/${ROOF}/`);
+  await roofReady(page);
+  await expect(page.getByRole('button', { name: 'Measure with your phone' })).toHaveCount(0);
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -666,6 +887,7 @@ test.describe('at 320 px wide', () => {
     [`/tools/${TIPS}/`, tipsReady],
     [`/tools/${PAY}/`, payReady],
     [`/tools/${LLM}/`, llmReady],
+    [`/tools/${ROOF}/`, roofReady],
   ];
   for (const [path, isReady] of pages) {
     test(`${path} doesn't scroll sideways`, async ({ page }) => {
@@ -804,6 +1026,30 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.locator('#llm-write').fill('10');
       await page.locator('#llm-model').selectOption('gemini-3.8-flash');
       await expect(page.locator('#llm-result')).toContainText('charges for storage');
+      expect(await problems(page)).toEqual([]);
+    });
+
+    test('axe finds no WCAG A or AA problem in the roof calculator, opened up', async ({
+      page,
+    }) => {
+      await page.goto(`/tools/${ROOF}/`);
+      await roofReady(page);
+      await page.locator('summary', { hasText: 'Building size' }).click();
+      await page.locator('summary', { hasText: 'How we worked this out' }).click();
+      expect(await problems(page)).toEqual([]);
+
+      // Rise and run with an error, then a steep roof in metres, then a flat one.
+      await page.getByRole('radio', { name: 'Rise and run', exact: true }).click();
+      await page.locator('#roof-run').fill('0');
+      await expect(page.getByText('Enter a run above zero.')).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+      await page.locator('#roof-run').fill('12');
+      await page.locator('#roof-rise').fill('14');
+      await page.getByRole('radio', { name: 'Metres' }).click();
+      await expect(page.locator('#roof-result')).toContainText('Steep roof');
+      expect(await problems(page)).toEqual([]);
+      await page.locator('#roof-rise').fill('0');
+      await expect(page.locator('#roof-result')).toContainText('Flat roof');
       expect(await problems(page)).toEqual([]);
     });
   });
