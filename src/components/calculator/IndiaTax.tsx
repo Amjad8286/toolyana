@@ -171,7 +171,7 @@ export function incomeTaxSteps(tax: IncomeTax): Step[] {
   if (tax.rebate > 0) {
     steps.push({
       label: tax.rebateRelief
-        ? 'Rebate, section 156 (earlier 87A): tax limited to the income over ₹12 lakh'
+        ? `Rebate, section 156 (earlier 87A): tax limited to the income over ₹${tax.rebateLine / 100_000} lakh`
         : 'Rebate, section 156 (earlier 87A)',
       working: `${both} − ${exact(tax.rebate)}`,
       result: exact(tax.afterRebate),
@@ -199,7 +199,7 @@ export function incomeTaxSteps(tax: IncomeTax): Step[] {
   if (tax.cess > 0) {
     steps.push({
       label: 'Health and education cess',
-      working: `4% of ${exact(tax.afterRebate + tax.surcharge)}`,
+      working: `${tax.cessPercent}% of ${exact(tax.afterRebate + tax.surcharge)}`,
       result: exact(tax.cess),
     });
   }

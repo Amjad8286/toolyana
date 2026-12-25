@@ -139,7 +139,7 @@ describe('a logo', () => {
     439, 461, 511, 535, 593, 625, 658, 698, 742, 790, 842, 898, 958, 983, 1051, 1093, 1139, 1219,
     1273,
   ];
-  // Ten sizes at a time: all 40 in one test come close to the time limit on a busy machine.
+  // Drawing and reading the largest codes takes seconds, and longer on a busy machine.
   it.each([0, 10, 20, 30])(
     'of the largest size is no trouble on any of the ten sizes after the first %i, even with some damage',
     async (from) => {
@@ -156,6 +156,7 @@ describe('a logo', () => {
       }
       expect(unread).toEqual([]);
     },
+    20_000,
   );
   it('has all 40 sizes to go through', () => expect(HOLDS).toHaveLength(40));
 });

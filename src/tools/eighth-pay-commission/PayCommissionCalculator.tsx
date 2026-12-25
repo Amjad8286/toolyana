@@ -49,8 +49,8 @@ import {
 import {
   CHECKED,
   DA_KNOWN_UNTIL,
-  FACTOR_PRESETS,
   LEVELS,
+  OFFICIAL,
   SOURCES,
   STATUS,
   TA_CITIES,
@@ -58,8 +58,10 @@ import {
   type LevelKey,
   type SourceKey,
 } from './rates';
+import { followFactor, presetsFor, stageOf } from './official';
 import { EXAMPLE, PAY_ID, SCHEMA } from './state';
 import { factorLabel, inr, monthName, payText } from './summary';
+import { ADJECTIVE, badge, factorText, hraHint, presetHint, startHint, statusText } from './words';
 
 const SLUG = '8th-pay-commission-salary-calculator';
 
@@ -83,7 +85,13 @@ const FIELD_NAMES: Partial<Record<keyof PayInput, string>> = {
   hraAfter: 'HRA after the revision',
 };
 
-const MORE_OPTIONS: (keyof PayInput)[] = ['daAssumption', 'newDa', 'hraAfter'];
+/** Once the new HRA is known, there is nothing to choose about it. */
+const NEW_HRA = OFFICIAL?.hra ?? null;
+const MORE_OPTIONS: (keyof PayInput)[] = [
+  'daAssumption',
+  'newDa',
+  ...(NEW_HRA ? [] : (['hraAfter'] as const)),
+];
 
 const SCHEME_NAME = { nps: 'NPS', ups: 'UPS', gpf: 'GPF' } as const;
 
@@ -97,11 +105,13 @@ const ASSUMED_FROM = monthName(
   })(),
 );
 
-const factorText = (factor: number) => formatNumber(factor, { maxDecimals: 3 });
-
 export default function PayCommissionCalculator() {
   const calc = useCalculatorState({ id: PAY_ID, example: EXAMPLE, schema: SCHEMA });
-  const { state, update } = calc;
+  const { state } = calc;
+  const update: Update = (patch) =>
+    calc.update((s) =>
+      followFactor(s, { ...s, ...(typeof patch === 'function' ? patch(s) : patch) }),
+    );
 
   // "Now" is the visitor's own date; the HTML is built with the checked date's.
   const today = useSyncExternalStore(
@@ -114,6 +124,7 @@ export default function PayCommissionCalculator() {
   const errors: PayErrors = outcome.status === 'invalid' ? outcome.errors : {};
   const employee = state.mode === 'employee';
 
+  const note = badge(result?.isOfficial ?? false);
   const headlineLabel = employee ? 'New basic pay' : 'New basic pension';
   const headlineValue = result
     ? inr(result.mode === 'employee' ? result.newBasic : result.newPension)
@@ -197,7 +208,7 @@ export default function PayCommissionCalculator() {
                   onChange={(from) => update({ from })}
                   options={MONTHS.map((m) => ({ value: m, label: monthName(m) }))}
                   error={errors.from}
-                  hint="1 January 2026 is the expected start."
+                  hint={startHint()}
                 />
                 <SelectField
                   id="pay-to"
@@ -217,10 +228,7 @@ export default function PayCommissionCalculator() {
                   label={
                     <>
                       Include HRA in the arrears
-                      <span className="block text-xs text-fg-subtle">
-                        Under the 7th CPC, the new HRA was paid from 1 July 2017, not backdated to
-                        2016.
-                      </span>
+                      <span className="block text-xs text-fg-subtle">{hraHint()}</span>
                     </>
                   }
                 />
@@ -248,7 +256,7 @@ export default function PayCommissionCalculator() {
                 error={errors.newDa}
                 hint="It restarts at 0% when new pay comes in, as it did in 2016."
               />
-              {employee && (
+              {employee && !NEW_HRA && (
                 <SelectField
                   id="pay-hra-after"
                   label="HRA after the revision"
@@ -270,11 +278,11 @@ export default function PayCommissionCalculator() {
             label={headlineLabel}
             value={headlineValue}
             ready={result !== null}
-            badges={<Badge tone="warning">Projection</Badge>}
+            badges={<Badge tone={note.tone}>{note.text}</Badge>}
             aside={
               result && (
                 <>
-                  a month at a fitment factor of {factorLabel(result.factor)} · now{' '}
+                  a month at a fitment factor of {factorLabel(result)} · now{' '}
                   {inr(result.mode === 'employee' ? result.basic : result.pension)}
                 </>
               )
@@ -311,7 +319,7 @@ export default function PayCommissionCalculator() {
       <LiveSummary
         message={
           result
-            ? `${headlineLabel} ${headlineValue}, a projection. Arrears ${inr(result.arrears)}.`
+            ? `${headlineLabel} ${headlineValue}. ${note.text}. Arrears ${inr(result.arrears)}.`
             : outcome.status === 'invalid'
               ? 'Check the highlighted field.'
               : ''
@@ -324,11 +332,7 @@ export default function PayCommissionCalculator() {
 function StatusBox() {
   return (
     <Alert tone="info" title={`Where things stand on ${formatDate(STATUS.asOf)}`}>
-      The 8th Pay Commission was set up on {formatDate(STATUS.constituted)} and has{' '}
-      {STATUS.reportMonths} months to report, so its report is due around May 2027. No fitment
-      factor, pay matrix or start date has been announced. 1 January 2026 is the expected start,
-      going by the 6th and 7th Pay Commissions, not a decided date. Every new figure here is a
-      projection.
+      {statusText()}
     </Alert>
   );
 }
@@ -343,7 +347,7 @@ function sourcesFor(state: PayInput) {
   } else {
     keys.push('dr60', 'dr63');
   }
-  return keys.map((key) => SOURCES[key]);
+  return [...(OFFICIAL ? [OFFICIAL.source] : []), ...keys.map((key) => SOURCES[key])];
 }
 
 function EmployeeFields({
@@ -472,7 +476,8 @@ function FactorFields({
   result: PayResult | null;
 }) {
   const factor = state.factor === '' ? null : state.factor;
-  const preset = FACTOR_PRESETS.find((p) => p.value === factor);
+  const presets = presetsFor(state);
+  const preset = presets.find((p) => p.value === factor);
   const low = result?.lowFactor ?? null;
   return (
     <div className="space-y-3">
@@ -502,7 +507,7 @@ function FactorFields({
         label="Presets"
         value={preset ? String(preset.value) : ''}
         onChange={(value) => update({ factor: Number(value) })}
-        options={FACTOR_PRESETS.map((p) => ({
+        options={presets.map((p) => ({
           value: String(p.value),
           label: (
             <span className="flex flex-col items-start leading-tight">
@@ -512,7 +517,7 @@ function FactorFields({
           ),
           ariaLabel: `${factorText(p.value)}, ${p.tag}`,
         }))}
-        hint="None is official. 2.57 is what the 7th CPC used; 1.83 is a reported broker estimate and 3.833 a reported staff-side demand. The rest are round scenarios."
+        hint={presetHint(state)}
       />
       {result && low && (
         <Alert tone="warning">
@@ -529,12 +534,18 @@ function FactorFields({
 const pct = (n: number) => `${formatNumber(n)}%`;
 
 function Explanation({ result }: { result: PayResult }) {
-  const factor = factorText(result.factor);
+  const at =
+    OFFICIAL && result.isOfficial
+      ? `At the ${ADJECTIVE[stageOf(OFFICIAL)]} fitment factor of ${factorText(result.factor)}`
+      : `At a fitment factor of ${factorText(result.factor)}`;
   if (result.mode === 'employee') {
     const more = result.gain >= 0;
     return (
       <>
-        At a fitment factor of {factor}, your basic pay of {inr(result.basic)} becomes{' '}
+        {at}, your basic pay of {inr(result.basic)}{' '}
+        {result.newBasic === result.multiplied
+          ? 'becomes'
+          : `comes to ${inr(result.multiplied)}, and the new pay matrix makes it`}{' '}
         {inr(result.newBasic)}. DA{' '}
         {result.newDa === 0 ? 'restarts at 0%' : `starts again at ${pct(result.newDa)}`}, so your
         gross pay goes from {inr(result.now.gross)} to {inr(result.projected.gross)} a month:{' '}
@@ -548,10 +559,9 @@ function Explanation({ result }: { result: PayResult }) {
   const more = result.gain >= 0;
   return (
     <>
-      At a fitment factor of {factor}, your basic pension of {inr(result.pension)} becomes{' '}
-      {inr(result.newPension)}. With dearness relief{' '}
-      {result.newDa === 0 ? 'back at 0%' : `at ${pct(result.newDa)}`}, your pension goes from{' '}
-      {inr(result.now.total)} to {inr(result.projected.total)} a month:{' '}
+      {at}, your basic pension of {inr(result.pension)} becomes {inr(result.newPension)}. With
+      dearness relief {result.newDa === 0 ? 'back at 0%' : `at ${pct(result.newDa)}`}, your pension
+      goes from {inr(result.now.total)} to {inr(result.projected.total)} a month:{' '}
       <strong className="font-semibold text-fg">
         {inr(Math.abs(result.gain))} {more ? 'more' : 'less'}
       </strong>
@@ -746,15 +756,24 @@ function Arrears({ result }: { result: PayResult }) {
       />
       <p className="text-xs leading-5 text-fg-subtle">
         {result.mode === 'employee'
-          ? 'Your real new pay will be the matching or next higher cell of the new pay matrix, once there is one. NPS and income tax are taken from arrears too.'
+          ? `${matrixNote(result.inMatrix)}NPS and income tax are taken from arrears too.`
           : 'Income tax is taken from arrears too.'}
       </p>
     </div>
   );
 }
 
+/** What the new pay matrix does to a result, where it isn't in it. */
+function matrixNote(inMatrix: boolean): string {
+  if (inMatrix) return '';
+  return OFFICIAL?.matrix
+    ? 'With a factor for comparison, new pay is pay × factor, without a cell of the new pay matrix. '
+    : 'Your real new pay will be the matching or next higher cell of the new pay matrix, once there is one. ';
+}
+
 function MonthTable({ result }: { result: PayResult }) {
-  const newPay = result.months[0]?.newPay ?? 0;
+  const first = result.months[0]!.newPay;
+  const last = result.months.at(-1)!.newPay;
   return (
     <details className="group mt-3 rounded-control border border-line">
       <summary className="flex min-h-11 list-none items-center justify-between gap-3 rounded-control px-4 py-2 text-sm font-semibold text-fg transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none [&::-webkit-details-marker]:hidden">
@@ -769,7 +788,10 @@ function MonthTable({ result }: { result: PayResult }) {
       </summary>
       <div className="border-t border-line px-3 py-3 sm:px-4">
         <p className="mb-2 text-xs leading-5 text-fg-subtle">
-          New pay counted: {inr(newPay)} a month throughout.
+          New pay counted:{' '}
+          {first === last || !NEW_HRA
+            ? `${inr(last)} a month throughout.`
+            : `${inr(first)} a month at first, and ${inr(last)} from ${monthName(NEW_HRA.from.slice(0, 7))}, when the new HRA starts.`}
           {result.assumedMonths > 0 &&
             ` * ${result.mode === 'employee' ? 'DA' : 'Relief'} you assumed: not ordered yet.`}
         </p>
@@ -846,7 +868,9 @@ function Formula({ result }: { result: PayResult }) {
     const { now, projected } = result;
     steps.push({
       label: 'New basic pay',
-      working: `${inr(result.basic)} × ${factor}, to the rupee`,
+      working: !result.inMatrix
+        ? `${inr(result.basic)} × ${factor}, to the rupee`
+        : `${inr(result.basic)} × ${factor} = ${inr(result.multiplied)}, then the ${result.newBasic < result.multiplied ? 'last' : 'next'} cell in Level ${result.level}`,
       result: inr(result.newBasic),
     });
     steps.push({
@@ -893,12 +917,14 @@ function Formula({ result }: { result: PayResult }) {
       result: inr(result.now.dr),
     });
   }
-  const seen = new Set<number>();
+  const seen = new Set<string>();
   for (const m of result.months) {
-    if (seen.has(m.percent) || m.arrears === 0) continue;
-    seen.add(m.percent);
+    // Months with the same DA differ when the new HRA starts between them.
+    const kind = `${m.percent} ${m.newPay}`;
+    if (seen.has(kind) || m.arrears === 0) continue;
+    seen.add(kind);
     steps.push({
-      label: `Arrears for a month at ${pct(m.percent)} ${result.mode === 'employee' ? 'DA' : 'relief'}${m.assumed ? ' (assumed)' : ''}`,
+      label: `Arrears for a month at ${pct(m.percent)} ${result.mode === 'employee' ? 'DA' : 'relief'}${m.assumed ? ' (assumed)' : ''}${m.newPay !== result.months[0]!.newPay ? ', with the new HRA' : ''}`,
       working: `${inr(m.newPay)} − ${inr(m.oldPay)}`,
       result: inr(m.arrears),
     });

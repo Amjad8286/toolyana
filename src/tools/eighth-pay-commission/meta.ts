@@ -1,4 +1,6 @@
 import type { Tool } from '@/data/types';
+import { officialCopy } from './copy';
+import { OFFICIAL } from './rates';
 
 const meta = {
   slug: '8th-pay-commission-salary-calculator',
@@ -68,6 +70,8 @@ const meta = {
   ],
   disclaimer:
     'A projection, not an official figure: the 8th Pay Commission has not reported, and no fitment factor, pay matrix or start date has been announced. DA, dearness relief, HRA and Transport Allowance today come from the government’s orders; DA from 2027, HRA after the revision and the factor are your assumptions. This site is not connected with the Government of India.',
+  // Once there are official figures, the texts above give way to those of their stage.
+  ...(OFFICIAL && officialCopy(OFFICIAL)),
 } satisfies Tool;
 
 export default meta;

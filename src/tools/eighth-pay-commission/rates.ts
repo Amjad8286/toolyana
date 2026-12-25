@@ -6,8 +6,8 @@ import type { Dated } from '@/lib/calculator/effective';
  * and Pensioners' Welfare's own orders on 25 December 2026.
  *
  * Every 8th CPC figure (fitment factor, new DA, HRA after the revision) is a visitor's choice,
- * never a fact: nothing has been announced. When the Commission reports, add its factor and pay
- * matrix here and change the status text. For a new DA or dearness relief order, close the last
+ * never a fact, for as long as `OFFICIAL` is null. When the Commission reports, fill it in: the
+ * README has a checklist for that day. For a new DA or dearness relief order, close the last
  * entry with `effectiveTo` and add one; `DA_KNOWN_UNTIL` moves on by itself.
  */
 
@@ -192,7 +192,7 @@ export type CityClass = 'X' | 'Y' | 'Z';
  * crosses 25%, and to 30, 20 and 10% when it crosses 50%; never less than ₹5,400, ₹3,600 and
  * ₹1,800. In force from 1 July 2017.
  */
-export const HRA = {
+export const HRA: HraRule & { from: string } = {
   steps: [
     { daFrom: 0, rates: { X: 24, Y: 16, Z: 8 } },
     { daFrom: 25, rates: { X: 27, Y: 18, Z: 9 } },
@@ -200,7 +200,7 @@ export const HRA = {
   ],
   floor: { X: 5_400, Y: 3_600, Z: 1_800 },
   from: '2017-07-01',
-} as const;
+};
 
 /** The eight X-class cities (the annexure to the HRA order). */
 export const X_CITIES = [
@@ -250,6 +250,44 @@ export const TA_CITIES = [
   'Kolkata',
 ] as const;
 
+/** HRA as a share of basic pay, in steps by the DA, and never below the floor. */
+export interface HraRule {
+  steps: readonly { daFrom: number; rates: Readonly<Record<CityClass, number>> }[];
+  floor: Readonly<Record<CityClass, number>>;
+}
+
+/**
+ * What the 8th Pay Commission's report says, and then what the government makes of it. The dates
+ * decide what the page calls the figures: a report alone is a recommendation, never final. When
+ * the government approves other figures than the Commission's, put those in.
+ */
+export interface Official {
+  /** The day of the report, YYYY-MM-DD. */
+  reported: string;
+  /** The day the Cabinet approved it. */
+  approved?: string;
+  /** The day the pay rules were notified in the Gazette. */
+  notified?: string;
+  /** The document the figures are read from: the report, the Cabinet's note, then the rules. */
+  source: { label: string; href: string };
+  /** The fitment factor: one for everybody, or one for each of today's levels. */
+  factor: number | Readonly<Record<LevelKey, number>>;
+  /** For pensions, or null when the report doesn't say. */
+  pensionFactor: number | null;
+  /**
+   * The cells of the new pay matrix for each of today's levels, from the lowest, or null when there
+   * is none. When levels are merged, each of them gets the same cells.
+   */
+  matrix: Readonly<Record<LevelKey, readonly number[]>> | null;
+  /** The new HRA and the day it starts, or null when it isn't given. */
+  hra: (HraRule & { from: string }) | null;
+  /** The day the new pay counts from, or null when it isn't given. */
+  startsOn: string | null;
+}
+
+/** Null until the Commission reports. Never put an estimate or a press report here. */
+export const OFFICIAL: Official | null = null;
+
 export type PensionScheme = 'nps' | 'ups' | 'gpf';
 
 /**
@@ -263,13 +301,19 @@ export const PENSION = {
   gpf: { percent: 6, withDa: false, rounding: 'nearest' },
 } as const;
 
-export type FactorKind = 'estimate' | 'scenario' | 'history' | 'demand';
+export type FactorKind = 'estimate' | 'scenario' | 'history' | 'demand' | 'official';
+
+export interface FactorPreset {
+  value: number;
+  kind: FactorKind;
+  tag: string;
+}
 
 /**
- * Fitment factor presets. None is official: 2.57 is what the 7th CPC used; 1.83 is a reported
+ * Fitment factors to compare. None is official: 2.57 is what the 7th CPC used; 1.83 is a reported
  * analysts' estimate and 3.833 a reported staff-side demand; the rest are round scenarios.
  */
-export const FACTOR_PRESETS: readonly { value: number; kind: FactorKind; tag: string }[] = [
+export const FACTOR_PRESETS: readonly FactorPreset[] = [
   { value: 1.83, kind: 'estimate', tag: 'Broker estimate' },
   { value: 1.92, kind: 'scenario', tag: 'Scenario' },
   { value: 2.28, kind: 'scenario', tag: 'Scenario' },

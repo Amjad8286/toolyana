@@ -186,7 +186,7 @@ Every rate, slab, cap and price is in the tool's `rates.ts` (or, when several ca
 | US tax (tips and overtime, car loan interest, senior deduction) | Federal tax brackets, standard deduction, the extra at 65       | Each year, when the IRS publishes the year's Revenue Procedure (usually October or November). The Schedule 1-A limits are fixed in the law for 2025 to 2028                   | `src/lib/us-tax/rates.ts`                  |
 | Trump Account                                                   | The $5,000 and $2,500 yearly limits                             | They rise with inflation from 2028. Look for the IRS figures in late 2027. The rules on investments and employer money are still proposed, so check for final regulations too | `src/tools/trump-account/rates.ts`         |
 | 8th Pay Commission                                              | DA and dearness relief                                          | Twice a year, for January and July. Each order comes out a few months later                                                                                                   | `src/tools/eighth-pay-commission/rates.ts` |
-| 8th Pay Commission                                              | The status box, fitment factor and pay matrix                   | When the Commission reports (due around May 2027)                                                                                                                             | `src/tools/eighth-pay-commission/rates.ts` |
+| 8th Pay Commission                                              | Official figures: factor, pay matrix, HRA, dates                | When the Commission reports (due around May 2027), and again at the approval and the rules. See [the day it reports](#the-day-the-8th-pay-commission-reports)                 | `src/tools/eighth-pay-commission/rates.ts` |
 | LLM cost                                                        | Prices and context windows                                      | Any time. Check the providers' pages at least every 45 days                                                                                                                   | `src/tools/llm-cost/rates.ts`              |
 | Roof pitch                                                      | The IRC rule quoted                                             | With each edition of the IRC (every three years; the next is 2027)                                                                                                            | `src/tools/roof-pitch/rates.ts`            |
 
@@ -215,7 +215,31 @@ The Budget usually comes on 1 February and proposes rates for the tax year that 
 
 1. Check the set against the Act, as amendments can change the Bill.
 2. Give the current entry in `TAX_YEARS` its `effectiveTo` (31 March, if it isn't there), add the new set after it with its `effectiveFrom`, and put `PROPOSED` back to `null`. A switch for the tax year appears on the income tax page by itself.
-3. On or after 1 April, move `CHECKED` on, which makes the new year the one the pages open with. Update the year and the figures in the `meta.ts` of the income tax and salary calculators, and in the examples of their tests.
+3. On or after 1 April, move `CHECKED` on, which makes the new year the one the pages open with. Update the year and the figures in the `meta.ts` of the income tax and salary calculators, and in the examples of their tests. Limits are also quoted in the help texts and notes beside the fields: search for `₹` in `src/components/calculator/IndiaTax.tsx`, `IncomeTaxCalculator.tsx` and `SalaryCalculator.tsx`.
+
+### The day the 8th Pay Commission reports
+
+Everything official goes into one entry, `OFFICIAL` in `src/tools/eighth-pay-commission/rates.ts`. It is `null` until then. Once it is filled in, the calculator opens with the official factor and uses the new pay matrix and HRA. The status box, badge, presets, copied text, page title, description, answers and disclaimer change with it, and the other factors stay for comparison.
+
+The dates in the entry decide what the figures are called. A report alone is "recommended, not final". With `approved` it is "approved, rules to come", and with `notified` it is "official".
+
+**When the report is out:**
+
+1. Read the report itself, on [doe.gov.in](https://doe.gov.in/) or the [Commission's site](https://8cpc.gov.in/), not a news story. Until it is published, only the date is known: leave the entry `null` and write into `statusText()` (`words.ts`) that the report has been handed in.
+2. Fill in `OFFICIAL`:
+   - `reported` and `source`: the date and a link to the document;
+   - `factor`: one number, or one for each level when they differ;
+   - `pensionFactor`, `matrix`, `hra` and `startsOn`: `null` for what the report doesn't give;
+   - `matrix` has today's levels as its keys. When levels are merged, give each of them the same cells.
+3. In `official.test.ts`, add an example from the report, such as one level's old and new pay. The test "the real entry" also checks the entry for slips: dates in order, factors in range, cells that rise.
+4. Check how the report fixes new pay. The calculator takes the first cell that is not below basic pay × factor, as the 2016 rules did. If the new way is different, change `cellFor()` in `official.ts` and its use in `logic.ts`.
+5. Set `CHECKED` in `rates.ts` and `updated` in `meta.ts`. Read the page from top to bottom: `copy.ts` has the texts.
+6. The browser tests for this calculator open its example, whose factor changes. Update their figures in `e2e/calculators.spec.ts`.
+7. Run all the checks and deploy.
+
+**When the Cabinet approves it:** add `approved` and change `source`. The government can approve other figures than the Commission's, as it can add to or take from any part. Put in what was approved.
+
+**When the rules are notified:** add `notified`, link to the Gazette, and compare every figure with the rules. Add the new HRA if it comes in an order of its own. DA on the new pay is one figure that the visitor sets. Once orders give it for each half-year, the calculator needs it month by month, like today's DA.
 
 ## Testing
 

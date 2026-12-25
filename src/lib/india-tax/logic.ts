@@ -55,7 +55,9 @@ export interface IncomeTax {
   gains: GainLine[];
   gainsTax: number;
   rebate: number;
-  /** Above ₹12 lakh in the new regime, the tax was limited to the income over it. */
+  /** The regime's highest income with a full rebate, rupees: ₹12 lakh in the new one. */
+  rebateLine: number;
+  /** Just above that line in the new regime, the tax was limited to the income over it. */
   rebateRelief: boolean;
   /** Slab tax and tax on gains, less the rebate. */
   afterRebate: number;
@@ -65,6 +67,7 @@ export interface IncomeTax {
   /** After marginal relief. */
   surcharge: number;
   surchargeRelief: number;
+  cessPercent: number;
   cess: number;
   /** Tax, surcharge and cess before rounding. */
   exact: number;
@@ -191,6 +194,7 @@ function beforeSurcharge(
     gains: onGains,
     gainsTax,
     rebate,
+    rebateLine: incomeUpTo,
     rebateRelief,
     afterRebate: slab + gainsTax - rebate,
   };
@@ -271,12 +275,14 @@ export function incomeTax(
     gains: t.gains,
     gainsTax: t.gainsTax,
     rebate: t.rebate,
+    rebateLine: t.rebateLine,
     rebateRelief: t.rebateRelief,
     afterRebate: t.afterRebate,
     surchargeRate: t.surchargeRate,
     gainsSurchargeRate: t.gainsSurchargeRate,
     surcharge: t.surcharge,
     surchargeRelief: t.surchargeRelief,
+    cessPercent: rules.cessPercent,
     cess,
     exact,
     total: roundToTen(exact),

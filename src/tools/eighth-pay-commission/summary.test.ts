@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { calculatePay, type PayInput, type PayResult } from './logic';
 import { EXAMPLE } from './state';
 import { monthName, payText } from './summary';
+
+// These are about the calculator without official figures. official.test.ts has the others.
+vi.mock('./rates', async (original) => ({
+  ...(await original<typeof import('./rates')>()),
+  OFFICIAL: null,
+}));
 
 function result(input: Partial<PayInput> = {}): PayResult {
   const outcome = calculatePay({ ...EXAMPLE, ...input }, '2026-12-25');

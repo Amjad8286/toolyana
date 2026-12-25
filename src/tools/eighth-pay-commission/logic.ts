@@ -1,30 +1,32 @@
 import { inForce } from '@/lib/calculator/effective';
 import { formatMoney } from '@/lib/calculator/format';
 import { HUNDRED_PERCENT, mulDivCeil, mulDivRound, rateToMilli } from '@/lib/calculator/money';
+import { cellFor, officialFactor, presetsFor } from './official';
 import {
   DA,
   DEFAULT_DA_ASSUMPTION,
   DR,
-  FACTOR_PRESETS,
   FIRST_MONTH,
   HRA,
   LAST_MONTH,
   LEVELS,
   MAX_BASIC,
   MAX_PENSION,
+  OFFICIAL,
   PENSION,
   TA,
   type CityClass,
+  type HraRule,
   type LevelKey,
   type PensionScheme,
   type TaChoice,
 } from './rates';
 
 /**
- * A projection of pay under the 8th Pay Commission from today's 7th CPC pay: the new basic pay or
- * pension for a fitment factor, pay now and projected, and arrears month by month with the DA in
- * force in each month. Amounts are whole rupees, and every percentage is worked exactly in
- * integers and rounded the way its order says.
+ * Pay under the 8th Pay Commission from today's 7th CPC pay: the new basic pay or pension for a
+ * fitment factor (by the official figures, once there are any), pay now and projected, and arrears
+ * month by month with the DA in force in each month. Amounts are whole rupees, and every percentage
+ * is worked exactly in integers and rounded the way its order says.
  */
 
 export type { CityClass, LevelKey, PensionScheme, TaChoice };
@@ -110,6 +112,8 @@ export interface FactorView {
 
 interface Common {
   factor: number;
+  /** The factor is the official one for this person. */
+  isOfficial: boolean;
   from: string;
   to: string;
   months: MonthRow[];
@@ -130,7 +134,11 @@ export interface EmployeeResult extends Common {
   level: LevelKey;
   cell: number;
   basic: number;
+  /** Basic pay × the factor. */
+  multiplied: number;
+  /** The same, or its cell in the new pay matrix. */
   newBasic: number;
+  inMatrix: boolean;
   city: CityClass;
   taChoice: TaChoice;
   scheme: PensionScheme;
@@ -204,9 +212,9 @@ export const daAmount = (basic: number, percent: number) => percentOf(basic, per
 export const drAmount = (pension: number, percent: number) =>
   mulDivCeil(pension, rateToMilli(percent), HUNDRED_PERCENT);
 
-function hraRate(city: CityClass, daPercent: number): number {
-  let rate: number = HRA.steps[0].rates[city];
-  for (const step of HRA.steps) if (daPercent >= step.daFrom) rate = step.rates[city];
+function hraRate(city: CityClass, daPercent: number, rule: HraRule = HRA): number {
+  let rate = rule.steps[0]!.rates[city];
+  for (const step of rule.steps) if (daPercent >= step.daFrom) rate = step.rates[city];
   return rate;
 }
 
@@ -256,9 +264,24 @@ export function monthList(from: string, to: string): string[] {
 /** The months a visitor can choose: January 2026 to December 2028. */
 export const MONTHS = monthList(FIRST_MONTH, LAST_MONTH);
 
-/** Three factors to set side by side: the chosen one and the presets around it. */
-export function factorViews(factor: number, presets: readonly number[]): number[] {
-  const sorted = [...presets].sort((a, b) => a - b);
+/**
+ * Three factors to set side by side: the chosen one and the presets around it. `always` is one of
+ * them in any case.
+ */
+export function factorViews(
+  factor: number,
+  presets: readonly number[],
+  always: number | null = null,
+): number[] {
+  const views = around(
+    factor,
+    [...presets].sort((a, b) => a - b),
+  );
+  if (always === null || views.includes(always)) return views;
+  return always < factor ? [always, ...views.slice(1)] : [...views.slice(0, -1), always];
+}
+
+function around(factor: number, sorted: readonly number[]): number[] {
   const at = sorted.indexOf(factor);
   if (at >= 0) {
     const start = Math.max(0, Math.min(at - 1, sorted.length - 3));
@@ -270,8 +293,6 @@ export function factorViews(factor: number, presets: readonly number[]): number[
   if (above.length === 0) return [...below.slice(-2), factor];
   return [below.at(-1)!, factor, above[0]!];
 }
-
-const PRESET_VALUES = FACTOR_PRESETS.map((p) => p.value);
 
 /** The DA or relief in force today, or the last one ordered once today is past it. */
 function dearnessToday(kind: 'da' | 'dr', today: string): { percent: number; latest: boolean } {
@@ -339,7 +360,10 @@ interface Settings {
 }
 
 function employeeAt(input: PayInput, basic: number, s: Settings, today: string) {
-  const newBasic = times(basic, s.factor);
+  const multiplied = times(basic, s.factor);
+  // The new matrix is made for the official factor. With another one it would mean nothing.
+  const cells = s.factor === officialFactor(input) ? OFFICIAL?.matrix?.[input.level] : undefined;
+  const newBasic = cells ? cellFor(cells, multiplied) : multiplied;
   const daNow = dearnessToday('da', today);
   const taBase = taFor(input.level, basic, input.ta);
   const other = num(input.otherDeductions);
@@ -368,21 +392,28 @@ function employeeAt(input: PayInput, basic: number, s: Settings, today: string) 
 
   const nowRate = hraRate(input.city, daNow.percent);
   const now = line(basic, daNow.percent, nowRate, hraFor(basic, input.city, daNow.percent));
+  const newRule = OFFICIAL?.hra ?? null;
   const newRate =
-    input.hraAfter === 'keep' ? hraRate(input.city, MAX_DA) : hraRate(input.city, s.newDa);
-  const newHra = Math.max(HRA.floor[input.city], percentOf(newBasic, newRate));
+    !newRule && input.hraAfter === 'keep'
+      ? hraRate(input.city, MAX_DA)
+      : hraRate(input.city, s.newDa, newRule ?? HRA);
+  const newHra = Math.max((newRule ?? HRA).floor[input.city], percentOf(newBasic, newRate));
   const projected = line(newBasic, s.newDa, newRate, newHra);
 
-  const newPay = newBasic + projected.da + (input.includeHra ? newHra : 0);
   const months = s.months.map((month): MonthRow => {
     const { percent, assumed } = dearnessOn(`${month}-01`, 'da', s.daAssumption);
     const hra = input.includeHra ? hraFor(basic, input.city, percent) : 0;
     const oldPay = basic + daAmount(basic, percent) + hra;
+    // Until the new HRA starts, the old one goes on.
+    const hraThen = newRule && month < newRule.from.slice(0, 7) ? hra : newHra;
+    const newPay = newBasic + projected.da + (input.includeHra ? hraThen : 0);
     return { month, percent, assumed, oldPay, newPay, arrears: Math.max(0, newPay - oldPay) };
   });
   const todayPay = basic + now.da;
   return {
+    multiplied,
     newBasic,
+    inMatrix: cells !== undefined,
     daNow,
     now,
     projected,
@@ -451,8 +482,15 @@ export function calculatePay(input: PayInput, today: string): PayOutcome {
     daAssumption: num(input.daAssumption, DEFAULT_DA_ASSUMPTION),
     newDa: num(input.newDa),
   };
+  const official = officialFactor(input);
+  const factors = factorViews(
+    s.factor,
+    presetsFor(input).map((p) => p.value),
+    official,
+  );
   const common = {
     factor: s.factor,
+    isOfficial: s.factor === official,
     from: input.from,
     to: input.to,
     daAssumption: s.daAssumption,
@@ -463,7 +501,7 @@ export function calculatePay(input: PayInput, today: string): PayOutcome {
   if (employee) {
     const basic = input.cell === 0 ? Number(input.basic) : MATRIX[input.level][input.cell - 1]!;
     const main = employeeAt(input, basic, s, today);
-    const views = factorViews(s.factor, PRESET_VALUES).map((factor): FactorView => {
+    const views = factors.map((factor): FactorView => {
       const at = factor === s.factor ? main : employeeAt(input, basic, { ...s, factor }, today);
       return {
         factor,
@@ -481,7 +519,9 @@ export function calculatePay(input: PayInput, today: string): PayOutcome {
         level: input.level,
         cell: input.cell,
         basic,
+        multiplied: main.multiplied,
         newBasic: main.newBasic,
+        inMatrix: main.inMatrix,
         city: input.city,
         taChoice: input.ta,
         scheme: input.scheme,
@@ -503,7 +543,7 @@ export function calculatePay(input: PayInput, today: string): PayOutcome {
 
   const pension = Number(input.pension);
   const main = pensionerAt(input, pension, s, today);
-  const views = factorViews(s.factor, PRESET_VALUES).map((factor): FactorView => {
+  const views = factors.map((factor): FactorView => {
     const at = factor === s.factor ? main : pensionerAt(input, pension, { ...s, factor }, today);
     return {
       factor,
