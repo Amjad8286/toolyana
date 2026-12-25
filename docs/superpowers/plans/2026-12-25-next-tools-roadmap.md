@@ -169,6 +169,21 @@ The DA order for January 2027 will need the usual rate update before then.
 
 If it passes, it becomes one more tool in the image workspace, `/tools/background-remover/`, with a button that gives the download size before anything loads, and batch, ZIP and "Continue with" like the others. The better model can be an opt-in. If it fails, drop it and report the results.
 
+**Result, 25 December 2026: dropped.** The small model meets 1 and 2, and fails 3.
+
+| Check                                                     | Small model (U²-Net-P)                            | Large model (IS-Net, not compressed) |
+| --------------------------------------------------------- | ------------------------------------------------- | ------------------------------------ |
+| Download, compressed                                      | about 8 MB in all                                 | 179 MB for the model alone           |
+| 12-megapixel photo on a laptop (M-series Mac, one thread) | under 2 s                                         | about 20 s                           |
+| The same with the processor slowed four times             | about 6 s                                         | not run                              |
+| Clean edges                                               | 6 clear passes, 4 doubtful, 8 fails, in 18 photos | 3 fails in the 8 photos tried        |
+
+- The two photos that are missing (pets) couldn't change it: 4 fails were allowed, and there were 8.
+- Typical fails of the small model: half a dress gone, a black hat gone against a dark wood, a table kept with the person, lights left around the hair. Moving the mask's edge onto the photo's own edges didn't help with these. Products alone did no better: 2 clear passes in 6.
+- `@imgly/background-removal` was not tried, because its licence (AGPL) rules it out.
+
+Worth another look when there is a better model of up to about 20 MB under MIT, BSD or Apache-2.0. Keep the same three checks.
+
 ---
 
 ## Site-wide changes the new tools force
