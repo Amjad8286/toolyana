@@ -155,6 +155,8 @@ interface SelectFieldProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   options: { value: T; label: string }[];
+  /** Puts the options under headings (`<optgroup>`), in this order. */
+  groups?: { label: string; values: readonly T[] }[];
   hint?: ReactNode;
   error?: string;
   info?: ReactNode;
@@ -166,10 +168,16 @@ export function SelectField<T extends string>({
   value,
   onChange,
   options,
+  groups,
   hint,
   error,
   info,
 }: SelectFieldProps<T>) {
+  const option = (o: { value: T; label: string }) => (
+    <option key={o.value} value={o.value}>
+      {o.label}
+    </option>
+  );
   return (
     <div>
       <FieldLabel id={id} label={label} info={info} />
@@ -182,11 +190,13 @@ export function SelectField<T extends string>({
           aria-describedby={describedBy(id, { error, hint })}
           className={fieldInputClass(Boolean(error), 'appearance-none pr-10')}
         >
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
+          {groups
+            ? groups.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {options.filter((o) => g.values.includes(o.value)).map(option)}
+                </optgroup>
+              ))
+            : options.map(option)}
         </select>
         <ChevronDown
           aria-hidden="true"

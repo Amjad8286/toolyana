@@ -8,6 +8,7 @@ import imageResizer from '@/tools/image-resizer/meta';
 import imageRotator from '@/tools/image-rotator/meta';
 import imageWatermark from '@/tools/image-watermark/meta';
 import inHandSalary from '@/tools/in-hand-salary/meta';
+import llmCost from '@/tools/llm-cost/meta';
 import photoEditor from '@/tools/photo-editor/meta';
 import tipsOvertimeDeduction from '@/tools/tips-overtime-deduction/meta';
 import webpToJpg from '@/tools/webp-to-jpg/meta';
@@ -27,6 +28,7 @@ export const tools: Tool[] = [
   inHandSalary,
   tipsOvertimeDeduction,
   eighthPayCommission,
+  llmCost,
   imageResizer,
   imageCompressor,
   imageConverter,

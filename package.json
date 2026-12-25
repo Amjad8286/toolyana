@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node scripts/tokenizer-data.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/tokenizer-data.mjs",
     "build": "next build",
     "start": "npx serve@latest out",
     "lint": "eslint .",
@@ -25,6 +27,7 @@
     "@next/mdx": "^16.5.1",
     "client-zip": "^2.6.0",
     "gifenc": "^1.0.3",
+    "gpt-tokenizer": "^4.1.2",
     "heic-to": "^1.6.7",
     "lucide-react": "^1.95.0",
     "next": "^16.5.1",

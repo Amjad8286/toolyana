@@ -36,4 +36,9 @@ export const CALCULATORS: Record<string, ComponentType> = {
       ),
     },
   ),
+  'llm-token-cost-calculator': dynamic(() => import('@/tools/llm-cost/LlmCostCalculator'), {
+    loading: () => (
+      <CalculatorSkeleton className="min-h-[195.5rem] md:min-h-[166.5rem] lg:min-h-[94rem]" />
+    ),
+  }),
 };

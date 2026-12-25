@@ -6,6 +6,10 @@
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The token counter's data, named by gpt-tokenizer's version, so a file never changes in place.
+/tokenizers/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # Licence texts: some hold characters such as © that need the charset to show correctly.
 /licenses/*.txt
   Content-Type: text/plain; charset=utf-8

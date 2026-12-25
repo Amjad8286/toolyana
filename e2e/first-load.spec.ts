@@ -2,13 +2,15 @@ import { expect, test, type Page } from '@playwright/test';
 
 /**
  * What a tool page downloads before anything is done on it: its own tool's code, and nothing
- * that only some visitors need. "No codec, ZIP or crop code in the first page load."
+ * that only some visitors need. "No codec, ZIP or crop code in the first page load", and none of
+ * the token counter's tokenizer until its box is used.
  */
 
 /** A string found only in each tool's own code. The converter's two presets share its panel. */
 const MARKERS: Record<string, string> = {
   'no-tax-on-tips-overtime-calculator': 'Check you qualify',
   '8th-pay-commission-salary-calculator': 'Where things stand on',
+  'llm-token-cost-calculator': 'Count the tokens in a prompt',
   'image-resizer': 'Use 300 for print',
   'image-compressor': 'Largest file size',
   'image-converter': 'At 90%, most photos look the same',
@@ -29,6 +31,7 @@ const LAZY: Record<string, string> = {
   'the GIF encoder': 'First frame must include a { palette } option',
   'the HEIC decoder': 'libheif',
   'a WebAssembly codec': '.wasm',
+  'the tokenizer': 'Harmony chat format requires dedicated special tokens',
 };
 
 async function firstLoad(page: Page, path: string, origin: string) {
@@ -44,18 +47,20 @@ async function firstLoad(page: Page, path: string, origin: string) {
       ),
     );
   });
-  const wasm: string[] = [];
+  const files: string[] = [];
   page.on('request', (request) => {
-    if (new URL(request.url()).pathname.endsWith('.wasm')) wasm.push(request.url());
+    const { pathname } = new URL(request.url());
+    if (pathname.endsWith('.wasm') || pathname.startsWith('/tokenizers/'))
+      files.push(request.url());
   });
   await page.goto(path, { waitUntil: 'networkidle' });
   await Promise.all(pending);
-  return { scripts, wasm };
+  return { scripts, files };
 }
 
 for (const slug of Object.keys(MARKERS)) {
   test(`/tools/${slug}/ loads only its own tool`, async ({ page, baseURL }) => {
-    const { scripts, wasm } = await firstLoad(page, `/tools/${slug}/`, new URL(baseURL!).origin);
+    const { scripts, files } = await firstLoad(page, `/tools/${slug}/`, new URL(baseURL!).origin);
     const found = (marker: string) =>
       scripts.filter((s) => s.body.includes(marker)).map((s) => s.url.replace(baseURL!, ''));
 
@@ -63,6 +68,6 @@ for (const slug of Object.keys(MARKERS)) {
     for (const [other, marker] of Object.entries(MARKERS))
       if (marker !== MARKERS[slug]) expect(found(marker), `${other}'s code`).toEqual([]);
     for (const [what, marker] of Object.entries(LAZY)) expect(found(marker), what).toEqual([]);
-    expect(wasm, 'WebAssembly files').toEqual([]);
+    expect(files, 'WebAssembly and tokenizer files').toEqual([]);
   });
 }

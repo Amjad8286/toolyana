@@ -13,11 +13,16 @@ const GST = 'gst-calculator';
 const PAY = '8th-pay-commission-salary-calculator';
 const TIPS = 'no-tax-on-tips-overtime-calculator';
 const SALARY = 'in-hand-salary-calculator';
+const LLM = 'llm-token-cost-calculator';
 
 const ready = (page: Page) => waitForHydration(page, '#gst-amount');
 const salaryReady = (page: Page) => waitForHydration(page, '#sal-ctc');
 const tipsReady = (page: Page) => waitForHydration(page, '#tips-magi');
 const payReady = (page: Page) => waitForHydration(page, '#pay-factor');
+const llmReady = (page: Page) => waitForHydration(page, '#llm-model');
+/** A count in the token counter: the figure under its label. */
+const stat = (page: Page, label: string) =>
+  page.locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]');
 const panel = (page: Page, slug: string) => page.locator(`section[aria-labelledby="hub-${slug}"]`);
 /** A calculator's link in the hub: the rail on wide screens, a chip on narrow ones. */
 const hubLink = (page: Page, name: RegExp) =>
@@ -285,6 +290,10 @@ test('typed figures never leave the page or reach its address', async ({
   await page.locator('#sal-ctc').pressSequentially('73914');
   await page.getByRole('radio', { name: 'Old regime' }).click();
   await page.locator('#sal-rent').fill('73914');
+  await hubLink(page, /LLM token/i).click();
+  await panel(page, LLM).locator('#llm-text').fill('Prompt 73914');
+  await expect(panel(page, LLM).getByText('Exact for this text')).toBeVisible();
+  await panel(page, LLM).locator('#llm-input').fill('73914');
   await hubLink(page, /GST/).click();
   // Long enough for anything the typing set off (prefetches, timers) to go out.
   await page.waitForTimeout(1500);
@@ -505,6 +514,121 @@ test('8th CPC: a copied link carries the inputs', async ({ page }) => {
   await expect(other).toHaveURL(new RegExp(`/tools/${PAY}/$`));
 });
 
+test('LLM: the worked examples, Batch, and a long Haiku prompt', async ({ page }) => {
+  await page.goto(`/tools/${LLM}/`);
+  await llmReady(page);
+  const result = page.locator('#llm-result');
+  // Claude Sonnet 5.6: 10,000 input (80% from the cache), 1,000 output, 1,000 a day for 30 days.
+  await expect(result).toContainText('$444');
+  await expect(result).toContainText('$0.0148 a request');
+  const batch = page.getByRole('checkbox', { name: /Use the Batch API/ });
+  await batch.check();
+  await expect(result).toContainText('$0.0074 a request');
+  await expect(result).toContainText('$222');
+  await batch.uncheck();
+
+  // Claude Haiku 5.5: 120,000 uncached input and 1,000 output, at the rates over 100,000.
+  await page.locator('#llm-model').selectOption('claude-haiku-5-5');
+  await page.locator('#llm-input').fill('120000');
+  await page.locator('#llm-cached').fill('0');
+  await expect(result).toContainText('$0.0625 a request');
+  await expect(result).toContainText('$1,875');
+  await expect(result).toContainText('long-prompt rates for all of it');
+});
+
+test('LLM: the counter loads on focus and counts in the browser', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const sent = watchRequests(context, new URL(baseURL!).origin, ['Hello, world', 'Hello%2C']);
+  const tokenizer: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/tokenizers/')) tokenizer.push(r.url());
+  });
+  await page.goto(`/tools/${LLM}/`, { waitUntil: 'networkidle' });
+  await llmReady(page);
+  expect(tokenizer, 'nothing of the tokenizer before the box is used').toEqual([]);
+
+  const loaded = page.waitForResponse((r) => r.url().includes('/tokenizers/o200k_base-'));
+  await page.locator('#llm-text').focus();
+  expect((await loaded).ok()).toBe(true);
+  await page.locator('#llm-text').fill('Hello, world!');
+  // tiktoken's o200k_base: "Hello", ",", " world", "!". Claude: 4 × 1.3 ≈ 5.
+  await expect(stat(page, 'o200k_base tokens')).toHaveText('4');
+  await expect(stat(page, 'Characters')).toHaveText('13');
+  await expect(stat(page, 'Words')).toHaveText('2');
+  await expect(page.getByText('Rough estimate', { exact: true })).toBeVisible();
+  await expect(page.locator('#llm-input')).toHaveValue('5');
+
+  await page.locator('#llm-model').selectOption('gpt-6.2-sol');
+  await expect(page.locator('#llm-input')).toHaveValue('4');
+  await expect(page.getByText('Estimate', { exact: true })).toBeVisible();
+  // Gemini: 13 characters ÷ 4 ≈ 3.
+  await page.locator('#llm-model').selectOption('gemini-4-neon');
+  await expect(page.locator('#llm-input')).toHaveValue('3');
+
+  // A typed number wins until the count is asked for again.
+  await page.locator('#llm-input').fill('2500');
+  await page.locator('#llm-text').fill('Hello, world! Hello, world!');
+  await expect(page.locator('#llm-input')).toHaveValue('7');
+  await page.locator('#llm-input').fill('2500');
+  await page.getByRole('button', { name: 'Use the text’s 7' }).click();
+  await expect(page.locator('#llm-input')).toHaveValue('7');
+
+  await page.locator('#llm-model').selectOption('gpt-6-luna');
+  await page.getByRole('checkbox', { name: /Show where the tokens split/ }).check();
+  await expect(page.getByText('Each shade is one token')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await expect(page.locator('#llm-text')).toHaveValue('');
+  await expect(page.getByText('Exact for this text')).toBeHidden();
+  await page.waitForTimeout(1000);
+  expect(sent).toEqual([]);
+});
+
+test('LLM: opening a file counts it on this device', async ({ page }) => {
+  await page.goto(`/tools/${LLM}/`);
+  await llmReady(page);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Open a file' }).click();
+  await (
+    await chooser
+  ).setFiles({ name: 'notes.md', mimeType: 'text/markdown', buffer: Buffer.from('Hello, world!') });
+  await expect(page.getByText('Counting notes.md, opened on this device.')).toBeVisible();
+  await expect(page.locator('#llm-text')).toHaveValue('Hello, world!');
+  await expect(stat(page, 'o200k_base tokens')).toHaveText('4');
+  await expect(page.locator('#llm-input')).toHaveValue('5');
+});
+
+test('LLM: a copied link carries the numbers, never the text', async ({ page }) => {
+  await recordClipboard(page);
+  await page.goto(`/tools/${LLM}/`);
+  await llmReady(page);
+  await page.locator('#llm-text').fill('A secret prompt');
+  await expect(stat(page, 'o200k_base tokens')).toHaveText(/\d/);
+  await page.locator('#llm-model').selectOption('gpt-6.2-sol');
+  await page.locator('#llm-input').fill('300000');
+  await page.locator('#llm-output').fill('2000');
+  await page.locator('#llm-cached').fill('0');
+  // Over 272,000 input tokens: $4 input and $15 output a million, for the whole request.
+  await expect(page.locator('#llm-result')).toContainText('$1.23 a request');
+  await expect(page.locator('#llm-result')).toContainText('$36,900');
+
+  const link = await copyLink(page);
+  expect(link).toMatch(new RegExp(`/tools/${LLM}/#c=llm&v=1&`));
+  expect(decodeURIComponent(link)).not.toContain('secret');
+
+  const other = await page.context().newPage();
+  await other.goto(link);
+  await llmReady(other);
+  await expect(other.locator('#llm-model')).toHaveValue('gpt-6.2-sol');
+  await expect(other.locator('#llm-input')).toHaveValue('300000');
+  await expect(other.locator('#llm-text')).toHaveValue('');
+  await expect(other.locator('#llm-result')).toContainText('$36,900');
+  await expect(other).toHaveURL(new RegExp(`/tools/${LLM}/$`));
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -541,6 +665,7 @@ test.describe('at 320 px wide', () => {
     [`/tools/${SALARY}/`, salaryReady],
     [`/tools/${TIPS}/`, tipsReady],
     [`/tools/${PAY}/`, payReady],
+    [`/tools/${LLM}/`, llmReady],
   ];
   for (const [path, isReady] of pages) {
     test(`${path} doesn't scroll sideways`, async ({ page }) => {
@@ -653,6 +778,32 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.getByRole('radio', { name: 'A pensioner' }).click();
       await page.locator('#pay-pension').fill('20000');
       await expect(page.locator('#pay-result')).toContainText('₹51,400');
+      expect(await problems(page)).toEqual([]);
+    });
+
+    test('axe finds no WCAG A or AA problem in the LLM calculator, opened up', async ({ page }) => {
+      await page.goto(`/tools/${LLM}/`);
+      await llmReady(page);
+      await page.locator('summary', { hasText: 'Cache writes and rupees' }).click();
+      await page.locator('summary', { hasText: 'How we worked this out' }).click();
+      await page.locator('#llm-inr').fill('88.5');
+      await expect(page.locator('#llm-result')).toContainText('to the dollar');
+      expect(await problems(page)).toEqual([]);
+
+      // Counted text with its token split, a long prompt, an error and the storage note.
+      await page.locator('#llm-model').selectOption('gpt-6.2-sol');
+      await page.locator('#llm-text').fill('Hello, world! '.repeat(20));
+      await page.getByRole('checkbox', { name: /Show where the tokens split/ }).check();
+      await expect(page.getByText('Each shade is one token')).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+      await page.locator('#llm-input').fill('300000');
+      await expect(page.locator('#llm-result')).toContainText('long-prompt rates');
+      await page.locator('#llm-write').fill('30');
+      await expect(page.getByText('Reads and writes together')).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+      await page.locator('#llm-write').fill('10');
+      await page.locator('#llm-model').selectOption('gemini-3.8-flash');
+      await expect(page.locator('#llm-result')).toContainText('charges for storage');
       expect(await problems(page)).toEqual([]);
     });
   });
