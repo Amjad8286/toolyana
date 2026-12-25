@@ -1,6 +1,6 @@
 # Toolyana
 
-Free, fast and private online tools: calculators for tax, pay, roofing and AI costs, image tools and PDF tools. Live at [toolyana.com](https://toolyana.com).
+Free, fast and private online tools: calculators for tax, pay, roofing and AI costs, image and PDF tools, QR codes and barcodes. Live at [toolyana.com](https://toolyana.com).
 
 **Stack:** Next.js 16 (App Router, static export) · React 19 · TypeScript (strict) · Tailwind CSS v4 · MDX blog · lucide-react icons · Cloudflare Pages
 
@@ -33,8 +33,10 @@ Free, fast and private online tools: calculators for tax, pay, roofing and AI co
 | JPG to PDF                                | `/tools/jpg-to-pdf`                             | Global |
 | PDF to JPG                                | `/tools/pdf-to-jpg`                             | Global |
 | Compress PDF                              | `/tools/compress-pdf`                           | Global |
+| QR Code Generator                         | `/tools/qr-code-generator`                      | Global |
+| Barcode Generator                         | `/tools/barcode-generator`                      | Global |
 
-The eleven calculators are also together at `/calculators/`: see [Calculators](#calculators). The image tools work on many images at once, entirely in the browser: see [Image tools](#image-tools). So do the [PDF tools](#pdf-tools).
+The eleven calculators are also together at `/calculators/`: see [Calculators](#calculators). The image tools work on many images at once, entirely in the browser: see [Image tools](#image-tools). So do the [PDF tools](#pdf-tools). [QR codes and barcodes](#qr-codes-and-barcodes) are made there too.
 
 ## Getting started
 
@@ -81,6 +83,7 @@ src/
     files/                what the image and PDF tools share: drop zone, picker, hand-over between tools
     image-workspace/      the shared batch workspace of the image tools (see Image tools)
     pdf-workspace/        the shared workspace of the PDF tools (see PDF tools)
+    codes/                the panel, picture and buttons that QR codes and barcodes share
     seo/JsonLd.tsx        structured data
     ToolRenderer.tsx      maps tool slugs to code-split client components
   tools/<tool>/           meta.ts (page copy), Component.tsx ('use client'), logic.ts, logic.test.ts
@@ -89,6 +92,7 @@ src/
     files/                worker pool, file names, downloads, ZIP: shared by the image and PDF tools
     image/                the image engine: workers, decoding, operations, encoders, limits
     pdf/                  the PDF engine: reading, copying pages, writing, page pictures
+    codes/                the encoders behind QR codes and barcodes, and their pictures as SVG and PNG
   config/site.ts          site name and URL, the AdSense and accounts switches
   content/blog/           MDX post bodies
 public/                   ads.txt, _headers, favicons, og image, brand/ logo files, licenses/ texts
@@ -146,6 +150,20 @@ The same rule holds: no file, file name, page or password leaves the device. `e2
 **Updating the libraries.** `npm install <library>@latest`, then `npm test`. The tests read results back with PDF.js, never with pdf-lib, and stop at anything that needs a decision: a new folder or font inside PDF.js, or a licence text that changed (copy it into `public/licenses/`). PDF.js also ships Liberation Sans, under the GPL, and QuickJS, which runs scripts inside forms. `pdfjs-assets.mjs` leaves both out. Then run the PDF specs in `e2e/`.
 
 The test PDFs in `src/lib/pdf/fixtures/` are made by `make.py`, with libraries the site doesn't use.
+
+## QR codes and barcodes
+
+The same rule holds: nothing typed into a code, and no logo, leaves the device.
+
+**How it fits together**
+
+- [bwip-js](https://github.com/metafloor/bwip-js) works out the squares and the bars, and nothing else of it is used. The pages import its encoder file directly, once as `?qr` and once as `?bars`, so that each page loads only its own kinds (22 and 36 KB). The library doesn't document that file, so `package.json` pins its version.
+- `src/lib/codes/drawing.ts` turns a code into shapes. The picture on the page, the SVG and the PNG are all drawn from them, so what is saved is what was shown. Both files carry their real size.
+- `src/tools/qr-code/`: `content.ts` writes each kind of content (link, Wi-Fi, contact, email, phone, UPI, GS1 Digital Link) the way phones read it, `matrix.ts` picks the size and how much of the code can be repaired, and `colors.ts` warns about colours that scanners can't tell apart.
+- `src/tools/barcode/`: `kinds.ts` holds the sizes of the [GS1 General Specifications](https://ref.gs1.org/standards/genspecs/), and `draw.ts` draws to them. `logic.ts` and `gs1.ts` read what was typed, say in plain words what is wrong, and offer a fix. The digits under the bars are outlines of Roboto (`glyphs.ts`), so they look the same in every program.
+- Neither tool issues product numbers, and their pages say so: those come from GS1.
+
+**Updating bwip-js.** Change its version in `package.json` and on the licences page, then run `npm test`. The tests make every kind of code and read it back with two decoders that share no code with it, ZXing and jsQR. GS1 publishes a new release of its specifications each January: check the sizes in `kinds.ts` against tables 5.12.3.1 and 5.12.3.2.
 
 ## Calculators
 
@@ -207,7 +225,7 @@ The Budget usually comes on 1 February and proposes rates for the tax year that 
 - The first run writes test images into `e2e/.fixtures/` (git-ignored). Change `VERSION` in `e2e/fixtures.ts` to make them again. The HEIC fixtures are synthetic, so test a real iPhone photo by hand.
 - Besides each tool's own flows, the specs check that nothing leaves the browser (`privacy`), what the first load fetches (`first-load`), accessibility with axe plus the contrast of sliders, chosen options and tick boxes (`accessibility`), keyboard use (`keyboard`), layout shift while a batch runs (`layout-shift`, Chromium only), memory and the iPhone canvas limit (`memory`), and a connection lost before the first file (`offline`).
 
-**Check by hand on a real iPhone.** Playwright's WebKit is not Safari on iOS. Before a release that touches the image or PDF tools, check these in Safari on an iPhone:
+**Check by hand on a real iPhone.** Playwright's WebKit is not Safari on iOS. Before a release that touches the image, PDF or code tools, check these in Safari on an iPhone:
 
 1. Pick HEIC photos from the Photos library. Note whether they arrive as `.HEIC` or as JPG copies that iOS made. Either way, the results should be upright, including portrait photos, and carry no location.
 2. A panorama or a 48-megapixel photo: it is processed, or it gets the "too large for your browser" message with a size to try. It is never a blank image.
@@ -225,6 +243,8 @@ The Budget usually comes on 1 February and proposes rates for the tax year that 
 14. Open a finished PDF in a new tab, share it, and download it. It should open in Files.
 15. PDF to JPG at 300 DPI with a PDF of 50 pages or more. The bar keeps moving and the tab doesn't reload. Share should offer Save Images.
 16. Compress PDF with a long scan at Medium. It should end up less than half the size and stay readable, and Cancel should stop it at once.
+17. Make a Wi-Fi, a contact and a UPI code, and scan each from the screen with another phone's camera. It should offer to join the network, save the contact, and show the right name and amount in a UPI app.
+18. In both code tools, Copy image and paste it into Notes, then Share it. Print an EAN-13 at 100%: with its empty edges it should be 37.3 mm wide, and a shop scanner or a scanning app should read it.
 
 ## Design system
 

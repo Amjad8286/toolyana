@@ -28,6 +28,8 @@ const registry: Record<string, ComponentType> = {
   'jpg-to-pdf': dynamic(() => import('@/tools/jpg-to-pdf/JpgToPdf')),
   'pdf-to-jpg': dynamic(() => import('@/tools/pdf-to-jpg/PdfToJpg')),
   'compress-pdf': dynamic(() => import('@/tools/compress-pdf/CompressPdf')),
+  'qr-code-generator': dynamic(() => import('@/tools/qr-code/QrCodeGenerator')),
+  'barcode-generator': dynamic(() => import('@/tools/barcode/BarcodeGenerator')),
 };
 
 export default function ToolRenderer({ slug }: { slug: string }) {

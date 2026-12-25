@@ -2,11 +2,11 @@ import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixturePath } from './fixtures';
-import { chooseFiles, waitForWorkspace } from './helpers';
+import { chooseFiles, waitForHydration, waitForWorkspace } from './helpers';
 import { choosePdf, choosePdfs, pdfPath, ready, reason, scannedPdf } from './pdf-helpers';
 
 /**
- * Every image and PDF tool, scanned with axe for WCAG 2.2 A and AA problems when empty, with files
+ * Every image, PDF and code tool, scanned with axe for WCAG 2.2 A and AA problems when empty, with files
  * and with results, in light and dark. Automated checks find only some problems: keyboard use and
  * focus have their own tests (keyboard.spec.ts).
  */
@@ -37,11 +37,73 @@ const TOOLS: Record<string, (page: Page) => Promise<void>> = {
   },
 };
 
-/** Each PDF tool, taken through what it can show. `scan` checks the page as it is then. */
-const PDF_TOOLS: Record<
-  string,
-  (page: Page, scan: (state: string) => Promise<void>) => Promise<void>
-> = {
+/** Takes a tool through what it can show. `scan` checks the page as it is then. */
+type Visit = (page: Page, scan: (state: string) => Promise<void>) => Promise<void>;
+
+const CODE_TOOLS: Record<string, Visit> = {
+  async 'qr-code-generator'(page, scan) {
+    await waitForHydration(page, '#qr-link-url');
+    const types = page.getByRole('radiogroup', { name: 'Type', exact: true }).getByRole('radio');
+    const count = await types.count();
+    expect(count).toBe(8);
+    for (let i = 1; i < count; i++) {
+      await types.nth(i).click();
+      await scan(`type ${i + 1}`);
+    }
+    await page.getByLabel('Product number (GTIN)').fill('9506000134351');
+    await page.getByLabel('Your web address').fill('hello');
+    await page.getByLabel('Your web address').blur();
+    await scan('with mistakes');
+    await types.first().click();
+    await page.getByLabel('Web address', { exact: true }).fill('example.com/menu');
+    await page.getByRole('region', { name: 'Tool' }).locator('summary').first().click();
+    await page.getByLabel('Squares', { exact: true }).fill('#fbbf24');
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Choose a logo' }).click();
+    await (await chooser).setFiles(fixturePath('logo.svg'));
+    await expect(page.getByRole('radiogroup', { name: 'Logo size' })).toBeVisible();
+    await expect(page.getByText(/^These two colours are too close/)).toBeVisible();
+    await scan('with a logo and colours that don’t scan');
+    await page.getByRole('button', { name: 'Use black on white' }).click();
+  },
+  async 'barcode-generator'(page, scan) {
+    await waitForHydration(page, '#barcode-text');
+    const field = page.locator('#barcode-text');
+    const types = page.getByRole('radiogroup', { name: 'Barcode type' }).getByRole('radio');
+    const count = await types.count();
+    expect(count).toBe(6);
+    for (let i = 1; i < count; i++) {
+      await types.nth(i).click();
+      await scan(`type ${i + 1}`);
+    }
+    await page.getByRole('radio', { name: 'EAN-13' }).click();
+    await field.fill('9506000134351');
+    await expect(page.getByRole('button', { name: 'Change it to 2' })).toBeVisible();
+    await page.getByRole('region', { name: 'Tool' }).locator('summary').first().click();
+    await page.locator('#barcode-height').fill('2');
+    await scan('with mistakes');
+    await page.getByRole('radio', { name: 'Many from a list' }).click();
+    const lines = Array.from({ length: 7 }, (_, i) => `wrong ${i}`);
+    await page.locator('#barcode-list').fill(['9506000134352', ...lines].join('\n'));
+    await expect(page.getByText('7 lines can’t be used')).toBeVisible();
+    await scan('a list with problems');
+    await page.getByRole('radio', { name: 'Code 128', exact: true }).click();
+    const codes = Array.from({ length: 1000 }, (_, i) => `BOX-${i}`);
+    await page.locator('#barcode-list').fill(codes.join('\n'));
+    // Held at its first file, or it would be over before the scan is.
+    await page.evaluate(() => {
+      HTMLCanvasElement.prototype.toBlob = () => {};
+      if ('OffscreenCanvas' in window)
+        OffscreenCanvas.prototype.convertToBlob = () => new Promise(() => {});
+    });
+    await page.getByRole('button', { name: 'Download 1,000 PNGs' }).click();
+    await expect(page.getByRole('progressbar')).toBeVisible();
+    await scan('while it makes a list');
+    await page.getByRole('button', { name: 'Stop' }).click();
+  },
+};
+
+const PDF_TOOLS: Record<string, Visit> = {
   async 'merge-pdf'(page, scan) {
     const ten = await readFile(pdfPath('ten.pdf'));
     const cut = { name: 'cut.pdf', mimeType: 'application/pdf', buffer: ten.subarray(0, 3000) };
@@ -287,7 +349,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       });
     }
 
-    for (const [slug, visit] of Object.entries(PDF_TOOLS)) {
+    for (const [slug, visit] of Object.entries({ ...PDF_TOOLS, ...CODE_TOOLS })) {
       test(`${slug} has no WCAG problems axe can find, whatever it shows`, async ({ page }) => {
         const scan = async (state: string) => {
           // From the top, so that no control is half under the sticky header, and once whatever

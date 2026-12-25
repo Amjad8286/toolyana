@@ -1,6 +1,7 @@
 import {
   ArrowRightLeft,
   BadgeDollarSign,
+  Barcode,
   Braces,
   BriefcaseBusiness,
   Calculator,
@@ -19,6 +20,7 @@ import {
   IndianRupee,
   Landmark,
   PiggyBank,
+  QrCode,
   ReceiptIndianRupee,
   RotateCw,
   Scaling,
@@ -39,6 +41,7 @@ import {
 export const ICONS = {
   'arrow-right-left': ArrowRightLeft,
   'badge-dollar-sign': BadgeDollarSign,
+  barcode: Barcode,
   braces: Braces,
   'briefcase-business': BriefcaseBusiness,
   calculator: Calculator,
@@ -57,6 +60,7 @@ export const ICONS = {
   'indian-rupee': IndianRupee,
   landmark: Landmark,
   'piggy-bank': PiggyBank,
+  'qr-code': QrCode,
   'receipt-indian-rupee': ReceiptIndianRupee,
   'rotate-cw': RotateCw,
   scaling: Scaling,

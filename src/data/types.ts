@@ -1,6 +1,7 @@
 import type { IconName } from '@/components/icons/registry';
 
-export type CategorySlug = 'finance' | 'image' | 'pdf' | 'construction' | 'developer';
+export type CategorySlug =
+  'finance' | 'image' | 'pdf' | 'qr-barcode' | 'construction' | 'developer';
 export type Region = 'US' | 'IN' | 'Global';
 /** Every tool is free today; 'pro' is reserved for the future paid plan (off on the live site). */
 export type ToolTier = 'free' | 'pro';

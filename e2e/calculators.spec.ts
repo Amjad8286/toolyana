@@ -8,7 +8,7 @@ import {
   problems,
   recordClipboard,
 } from './calculator-helpers';
-import { waitForHydration, watchRequests } from './helpers';
+import { expectAtBottom, waitForHydration, watchRequests } from './helpers';
 
 /**
  * The calculator suite. The hub switches in place and keeps what was typed; Back, Forward and
@@ -894,6 +894,7 @@ test.describe('on a phone', () => {
     const bar = page.locator('[data-sticky-actions]').filter({ hasText: 'See details' });
     await expect(bar).toBeVisible();
     await expect(bar).toContainText('₹11,800');
+    await expectAtBottom(page, bar);
     await page.locator('#gst-amount').fill('4321');
     await expect(bar).toContainText('₹5,098.78');
     await bar.getByRole('button', { name: 'See details' }).click();

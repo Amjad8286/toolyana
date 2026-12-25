@@ -129,11 +129,7 @@ export function ToolDirectory({
             label="Search"
             type="search"
             icon={<Search />}
-            placeholder={
-              locked
-                ? `Search ${locked.shortName.toLowerCase()} tools`
-                : 'Search tools, e.g. “resize”'
-            }
+            placeholder={locked ? `Search in ${locked.name}` : 'Search tools, e.g. “resize”'}
             value={state.q}
             onChange={(q) => update({ q })}
             onKeyDown={(e) => {

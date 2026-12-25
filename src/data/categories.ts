@@ -31,6 +31,15 @@ export const categories: Category[] = [
     applicationCategory: 'UtilitiesApplication',
   },
   {
+    slug: 'qr-barcode',
+    name: 'QR & Barcodes',
+    shortName: 'QR & barcodes',
+    description:
+      'Make QR codes and barcodes that scan, at the right size for print. Nothing you type is sent anywhere.',
+    icon: 'qr-code',
+    applicationCategory: 'UtilitiesApplication',
+  },
+  {
     slug: 'construction',
     name: 'Building Calculators',
     shortName: 'Building',

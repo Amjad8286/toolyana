@@ -7,7 +7,7 @@ import { pageMetadata } from '@/lib/seo';
 export const metadata = pageMetadata({
   title: 'All Free Online Tools',
   description:
-    'Browse every free Toolyana tool: tax and salary calculators, image tools and PDF tools.',
+    'Browse every free Toolyana tool: tax and salary calculators, image and PDF tools, QR codes and barcodes.',
   path: '/tools/',
 });
 

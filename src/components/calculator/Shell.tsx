@@ -318,6 +318,24 @@ export interface Step {
   result: ReactNode;
 }
 
+/** More about a result, closed until opened. */
+export function ResultDetails({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group rounded-control border border-line">
+      <summary className="flex min-h-11 list-none items-center justify-between gap-3 rounded-control px-4 py-2 text-sm font-semibold text-fg transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 shrink-0 text-fg-subtle transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+        />
+      </summary>
+      <div className="space-y-3 border-t border-line px-4 py-4 text-sm leading-6 text-fg-muted">
+        {children}
+      </div>
+    </details>
+  );
+}
+
 /** "How we worked this out": the real formula with the visitor's own numbers, step by step. */
 export function FormulaDetails({
   steps,
@@ -328,27 +346,18 @@ export function FormulaDetails({
   children?: ReactNode;
 }) {
   return (
-    <details className="group rounded-control border border-line">
-      <summary className="flex min-h-11 list-none items-center justify-between gap-3 rounded-control px-4 py-2 text-sm font-semibold text-fg transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none [&::-webkit-details-marker]:hidden">
-        How we worked this out
-        <ChevronDown
-          aria-hidden="true"
-          className="size-4 shrink-0 text-fg-subtle transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
-        />
-      </summary>
-      <div className="space-y-3 border-t border-line px-4 py-4 text-sm leading-6 text-fg-muted">
-        <ol className="space-y-3">
-          {steps.map((step, i) => (
-            <li key={i}>
-              <p className="font-medium text-fg">{step.label}</p>
-              <p className="tabular-nums">
-                {step.working} = <span className="font-semibold text-fg">{step.result}</span>
-              </p>
-            </li>
-          ))}
-        </ol>
-        {children}
-      </div>
-    </details>
+    <ResultDetails title="How we worked this out">
+      <ol className="space-y-3">
+        {steps.map((step, i) => (
+          <li key={i}>
+            <p className="font-medium text-fg">{step.label}</p>
+            <p className="tabular-nums">
+              {step.working} = <span className="font-semibold text-fg">{step.result}</span>
+            </p>
+          </li>
+        ))}
+      </ol>
+      {children}
+    </ResultDetails>
   );
 }

@@ -54,6 +54,7 @@ describe('tool registry', () => {
       ['finance', 9],
       ['image', 9],
       ['pdf', 5],
+      ['qr-barcode', 2],
       ['construction', 1],
       ['developer', 1],
     ]);

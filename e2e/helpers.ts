@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
-import type { BrowserContext, Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { readImageInfo } from '../src/lib/image/sniff';
 
 /** What the button that opens the file picker is called. */
@@ -99,6 +99,17 @@ export const scrollsSideways = (page: Page) =>
     const { scrollWidth, clientWidth } = document.documentElement;
     return scrollWidth > clientWidth;
   });
+
+/** Checks that a bar ends where the screen does, with nothing of the page showing under it. */
+export async function expectAtBottom(page: Page, bar: Locator) {
+  const { height } = page.viewportSize()!;
+  await expect
+    .poll(async () => {
+      const box = await bar.boundingBox();
+      return box && Math.round(box.y + box.height);
+    }, 'where the bar ends')
+    .toBe(height);
+}
 
 /** RGBA, 0–255. */
 export type Rgba = [number, number, number, number];

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
+import { saveBoth } from './code-helpers';
 import { fixturePath } from './fixtures';
 import { chooseFiles, download, watchRequests } from './helpers';
 import { choosePdf, choosePdfs, pdfPath, read, scannedPdf } from './pdf-helpers';
@@ -335,3 +336,39 @@ for (const [slug, tool] of Object.entries(PDF_TOOLS))
     }
     expect(problems).toEqual([]);
   });
+
+test('what is typed into a QR code or a barcode goes nowhere, and both work offline', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const problems = watchRequests(context, new URL(baseURL!).origin, ['qx7', 'QX7', '9506000134']);
+  await page.goto('/tools/qr-code-generator/', { waitUntil: 'networkidle' });
+  await page.getByLabel('Web address', { exact: true }).fill('qx7.example/private');
+  await page.locator('summary', { hasText: 'Colours and logo' }).first().click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose a logo' }).click();
+  await (await chooser).setFiles(await asFiles([['logo.svg', 'qx7-mark.svg']]));
+  await expect(page.getByText('qx7-mark.svg')).toBeVisible();
+  await context.setOffline(true);
+  expect((await saveBoth(page)).reads).toBe('QRCode: https://qx7.example/private');
+  await page.getByRole('radio', { name: 'Wi-Fi', exact: true }).click();
+  await page.getByLabel('Network name', { exact: true }).fill('qx7-home');
+  await page.getByLabel('Password', { exact: true }).fill('qx7-secret');
+  expect((await saveBoth(page)).reads).toBe('QRCode: WIFI:T:WPA;S:qx7-home;P:qx7-secret;;');
+  await context.setOffline(false);
+
+  await page.goto('/tools/barcode-generator/', { waitUntil: 'networkidle' });
+  await page.getByRole('radio', { name: 'Many from a list' }).click();
+  await page.waitForLoadState('networkidle');
+  await context.setOffline(true);
+  await page.locator('#barcode-list').fill('9506000134352\n9506000134369');
+  const { bytes } = await download(page, 'Download 2 PNGs');
+  expect(Object.keys(unzipSync(bytes))).toEqual(['9506000134352.png', '9506000134369.png']);
+  await page.getByRole('radio', { name: 'One barcode' }).click();
+  await page.getByRole('radio', { name: 'Code 128', exact: true }).click();
+  await page.locator('#barcode-text').fill('QX7-STOCK');
+  expect((await saveBoth(page)).reads).toBe('Code128: QX7-STOCK');
+
+  expect(problems).toEqual([]);
+});

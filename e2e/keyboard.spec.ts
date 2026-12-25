@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixturePath } from './fixtures';
-import { chooseFiles, waitForWorkspace } from './helpers';
+import { chooseFiles, waitForHydration, waitForWorkspace } from './helpers';
 import { choosePdfs, pdfPath, ready } from './pdf-helpers';
 
 /** Presses Tab until `target` has the focus, as a keyboard user would reach it. */
@@ -179,6 +179,29 @@ test.describe('on a phone-sized screen', () => {
     await expect(page.getByRole('button', { name: 'Save 14 pages as JPG' })).toBeEnabled();
     await page.getByRole('button', { name: 'Add more' }).focus();
     expectAllInSight(await tabStops(page), 8);
+  });
+
+  test('nor in the code tools, with their options open and a mistake to fix', async ({ page }) => {
+    await page.goto('/tools/qr-code-generator/');
+    await waitForHydration(page, '#qr-link-url');
+    await page.getByRole('radio', { name: 'Product code' }).click();
+    await page.getByLabel('Product number (GTIN)').fill('9506000134352');
+    await page.getByLabel('Your web address').fill('id.example.com');
+    const tool = page.getByRole('region', { name: 'Tool' });
+    await tool.locator('summary', { hasText: 'Colours and logo' }).click();
+    await page.getByLabel('Squares', { exact: true }).fill('#fbbf24');
+    await page.getByRole('radio', { name: 'Product code' }).focus();
+    expectAllInSight(await tabStops(page), 14);
+
+    await page.goto('/tools/barcode-generator/');
+    await waitForHydration(page, '#barcode-text');
+    await page.getByRole('radio', { name: 'GS1-128' }).click();
+    await page.locator('#barcode-text').fill('(01)09506000134351');
+    await expect(page.getByRole('button', { name: 'Change it to 2' })).toBeVisible();
+    await tool.locator('summary', { hasText: 'Size' }).click();
+    await page.locator('#barcode-bar').fill('0.6');
+    await page.getByRole('radio', { name: 'GS1-128' }).focus();
+    expectAllInSight(await tabStops(page), 14);
   });
 
   test('in the photo editor, none hides behind the preview that stays in view', async ({

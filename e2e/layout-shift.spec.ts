@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fixturePath } from './fixtures';
-import { chooseFiles } from './helpers';
+import { chooseFiles, waitForHydration } from './helpers';
 import { choosePdfs, longPdf, scannedPdf } from './pdf-helpers';
 
 /**
@@ -144,5 +144,40 @@ for (const [screen, use] of Object.entries(SCREENS)) {
         const { total, shifts } = await shiftsAfter(page, clicked);
         expect(total, shifts).toBeLessThan(0.02);
       });
+
+    test('and so does the barcode page, when a mistake shows late and while a list runs', async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'Only Chromium reports layout shifts.');
+      await recordShifts(page);
+      await page.goto('/tools/barcode-generator/');
+      await waitForHydration(page, '#barcode-text');
+      const typed = await settled(page);
+      const field = page.locator('#barcode-text');
+      await field.fill('9506000134351');
+      // It comes 0.8 seconds after the last key, so the visitor's typing doesn't excuse it.
+      await expect(page.getByRole('button', { name: 'Change it to 2' })).toBeVisible();
+      await page.waitForTimeout(300);
+      const late = await shiftsAfter(page, typed);
+      expect(late.total, late.shifts).toBeLessThan(0.05);
+
+      await page.getByRole('radio', { name: 'Code 128', exact: true }).click();
+      await page.getByRole('radio', { name: 'Many from a list' }).click();
+      const codes = Array.from({ length: 1000 }, (_, i) => `BOX-${i}`);
+      await page.locator('#barcode-list').fill(codes.join('\n'));
+      const button = page.getByRole('button', { name: 'Download 1,000 PNGs' });
+      await expect(button).toBeEnabled();
+      const clicked = await settled(page);
+      await button.click();
+      await expect(page.getByText('1,000 barcodes saved in code-128-barcodes.zip.')).toBeVisible({
+        timeout: 60_000,
+      });
+      const finished = await page.evaluate(() => performance.now());
+      expect(finished - clicked, 'time it took').toBeGreaterThan(500);
+      await page.waitForTimeout(500);
+      const { total, shifts } = await shiftsAfter(page, clicked);
+      expect(total, shifts).toBeLessThan(0.02);
+    });
   });
 }

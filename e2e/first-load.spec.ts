@@ -33,6 +33,14 @@ const MARKERS: Record<string, string> = {
   'jpg-to-pdf': 'Each page is turned to suit its image',
   'pdf-to-jpg': 'Crisper text and lines, in larger files.',
   'compress-pdf': 'Pictures stay sharp, in print too.',
+  'qr-code-generator': 'This is too long for a QR code.',
+  'barcode-generator': 'This looks like GS1-128',
+};
+
+/** One library draws QR codes and barcodes. Each page loads the part for its own kinds only. */
+const ENCODERS: Record<string, string> = {
+  'qr-code-generator': 'bwipp.qrcodeNoValidSymbol',
+  'barcode-generator': 'bwipp.ean13badLength',
 };
 
 /** Code that loads only when a file needs it. */
@@ -83,6 +91,8 @@ for (const slug of Object.keys(MARKERS)) {
     expect(found(MARKERS[slug]!), 'its own code').not.toEqual([]);
     for (const [other, marker] of Object.entries(MARKERS))
       if (marker !== MARKERS[slug]) expect(found(marker), `${other}'s code`).toEqual([]);
+    for (const [owner, marker] of Object.entries(ENCODERS))
+      expect(found(marker), `${owner}'s encoder`).toHaveLength(owner === slug ? 1 : 0);
     for (const [what, marker] of Object.entries(LAZY)) expect(found(marker), what).toEqual([]);
     expect(files, 'WebAssembly, tokenizer and PDF.js files').toEqual([]);
   });

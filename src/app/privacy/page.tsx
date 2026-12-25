@@ -19,8 +19,8 @@ export default function PrivacyPage() {
       <h2>Files and numbers you enter</h2>
       <p>
         Our tools run in your browser. Images, PDFs and other files you open are processed on your
-        device and are not uploaded to our servers. Values you type into calculators are not sent to
-        us.
+        device and are not uploaded to our servers. What you type into calculators, QR codes and
+        barcodes is not sent to us.
       </p>
 
       <h2>Saved on your device</h2>

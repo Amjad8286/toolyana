@@ -1,3 +1,4 @@
+import barcode from '@/tools/barcode/meta';
 import carLoanInterest from '@/tools/car-loan-interest/meta';
 import compressPdf from '@/tools/compress-pdf/meta';
 import eighthPayCommission from '@/tools/eighth-pay-commission/meta';
@@ -17,6 +18,7 @@ import jpgToPdf from '@/tools/jpg-to-pdf/meta';
 import mergePdf from '@/tools/merge-pdf/meta';
 import pdfToJpg from '@/tools/pdf-to-jpg/meta';
 import photoEditor from '@/tools/photo-editor/meta';
+import qrCode from '@/tools/qr-code/meta';
 import roofPitch from '@/tools/roof-pitch/meta';
 import seniorDeduction from '@/tools/senior-deduction/meta';
 import splitPdf from '@/tools/split-pdf/meta';
@@ -60,6 +62,8 @@ export const tools: Tool[] = [
   jpgToPdf,
   pdfToJpg,
   compressPdf,
+  qrCode,
+  barcode,
 ];
 
 export const getTool = (slug: string) => tools.find((t) => t.slug === slug);

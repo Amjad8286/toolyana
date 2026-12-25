@@ -16,7 +16,8 @@ export function Hero({ popular }: { popular: { slug: string; name: string }[] })
           Free online tools that <span className="text-accent">just work</span>
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-pretty text-fg-muted sm:text-xl">
-          Calculators, image and PDF tools that run in your browser. Nothing is uploaded.
+          Calculators, image and PDF tools, QR codes and barcodes, all in your browser. Nothing is
+          uploaded.
         </p>
         <div className="mx-auto mt-8 max-w-2xl">
           <SearchTrigger variant="hero" />

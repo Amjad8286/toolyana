@@ -16,7 +16,7 @@ import { getTool, liveCategories, popularTools, toIndexItem, toolIndex } from '@
 import { pageMetadata } from '@/lib/seo';
 
 export const metadata = pageMetadata({
-  title: `${SITE.name}: Free Online Calculators, Image & PDF Tools`,
+  title: `${SITE.name}: Free Online Calculators, Image, PDF & QR Tools`,
   description: SITE.description,
   path: '/',
 });

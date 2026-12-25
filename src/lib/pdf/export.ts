@@ -1,4 +1,5 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import { withDpi } from '@/lib/files/density';
 import { CancelledError } from '@/lib/files/pool';
 import { drawStepped } from '@/lib/image/canvas';
 import { fitWithin } from '@/lib/image/geometry';
@@ -11,7 +12,6 @@ import {
 } from '@/lib/image/limits';
 import type { Size } from '@/lib/image/types';
 import { emptyCanvas, saveCanvas } from './canvas';
-import { withDpi } from './density';
 import { PdfError } from './errors';
 import { showDocument } from './pdfjs';
 import type { PdfSource } from './protocol';

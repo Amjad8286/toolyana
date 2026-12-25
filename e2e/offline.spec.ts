@@ -91,3 +91,26 @@ for (const { slug, add, one, button, run, done = 'Your PDF is ready' } of [
       expect.stringContaining('/_next/static/'),
     );
   });
+
+test('a list of barcodes says when a lost connection stops it, and recovers', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/tools/barcode-generator/', { waitUntil: 'networkidle' });
+  // Before the list was opened, which is when the code that packs the files loads.
+  await context.setOffline(true);
+  await page.getByRole('radio', { name: 'Many from a list' }).click();
+  await page.locator('#barcode-list').fill('9506000134352\n9506000134369');
+  const run = page.getByRole('button', { name: 'Download 2 PNGs' });
+  await run.click();
+  const message = page.getByText(
+    'The files couldn’t be made. Check your connection, then try again.',
+  );
+  await expect(message).toBeVisible();
+
+  await context.setOffline(false);
+  const saved = page.waitForEvent('download');
+  await run.click();
+  expect((await saved).suggestedFilename()).toBe('ean-13-barcodes.zip');
+  await expect(message).toBeHidden();
+});

@@ -5,7 +5,7 @@ import { pageMetadata } from '@/lib/seo';
 export const metadata = pageMetadata({
   title: 'Open-source licences',
   description:
-    'The open-source libraries that Toolyana’s image and PDF tools use in your browser, with their licences and where to find their source code.',
+    'The open-source libraries that Toolyana’s image, PDF, QR code and barcode tools use in your browser, with their licences and where to find their source code.',
   path: '/licenses/',
 });
 
@@ -122,6 +122,26 @@ const PDF_LIBRARIES: Library[] = [
   },
 ];
 
+const CODE_LIBRARIES: Library[] = [
+  {
+    name: 'bwip-js 4.11.4',
+    source: 'https://github.com/metafloor/bwip-js',
+    use: 'Works out the squares of QR codes and the bars of barcodes.',
+    licence: (
+      <>
+        Copyright (c) 2011-2026 Mark Warren. It is made from Barcode Writer in Pure PostScript,
+        Copyright (c) 2004-2024 Terry Burton. MIT License: {text('bwip-js.txt', 'licence text')}.
+      </>
+    ),
+  },
+  {
+    name: 'Roboto',
+    source: 'https://github.com/googlefonts/roboto-2',
+    use: 'Gives the digits and letters under barcodes their shapes.',
+    licence: <>Copyright 2011 Google Inc. {text('Apache-2.0.txt', 'Apache License 2.0')}.</>,
+  },
+];
+
 const SHARED_LIBRARIES: Library[] = [
   {
     name: 'client-zip',
@@ -149,9 +169,9 @@ export default function LicensesPage() {
   return (
     <PageShell title="Open-source licences" updated="25 December 2026">
       <p>
-        The image and PDF tools are built with the open-source libraries below. Like the rest of
-        each tool, they run in your browser and are served from this site. Thank you to everyone who
-        makes them.
+        The image, PDF, QR code and barcode tools are built with the open-source libraries below.
+        Like the rest of each tool, they run in your browser and are served from this site. Thank
+        you to everyone who makes them.
       </p>
 
       <h2>HEIC photos: heic-to, libheif and libde265</h2>
@@ -175,7 +195,10 @@ export default function LicensesPage() {
       <h2>PDF tools</h2>
       <Libraries list={PDF_LIBRARIES} />
 
-      <h2>Image and PDF tools</h2>
+      <h2>QR codes and barcodes</h2>
+      <Libraries list={CODE_LIBRARIES} />
+
+      <h2>Image, PDF and barcode tools</h2>
       <Libraries list={SHARED_LIBRARIES} />
     </PageShell>
   );
