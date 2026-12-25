@@ -10,7 +10,7 @@ export const metadata = pageMetadata({
 
 export default function PrivacyPage() {
   return (
-    <PageShell title="Privacy Policy" updated="23 December 2026">
+    <PageShell title="Privacy Policy" updated="25 December 2026">
       <p>
         This policy explains what information {SITE.name} (&quot;we&quot;, &quot;us&quot;) collects
         when you use {SITE.url} and how it is used.
@@ -34,8 +34,32 @@ export default function PrivacyPage() {
       <h2>Information collected automatically</h2>
       <p>
         Like most websites, our hosting provider (Cloudflare) processes standard request data such
-        as IP address, browser type and pages visited, for security and to measure traffic. We may
-        use privacy-friendly analytics to understand which tools are popular.
+        as IP address, browser type and pages visited, for security and to measure traffic.
+      </p>
+
+      <h2>Analytics</h2>
+      <p>
+        We use Google Analytics, loaded through Google Tag Manager, to count visits and see which
+        tools are used. It sets cookies in your browser and sends Google the address of each page
+        you view, the page you came from, your browser and device type, and an approximate location
+        worked out from your IP address. It never receives the files you open or the values you type
+        into a tool.
+      </p>
+      <p>
+        A link made with a calculator&apos;s Copy link button carries its figures after the # in the
+        address. The calculator fills them in and takes them out of the address before analytics
+        loads, so they are not sent with the page address.
+      </p>
+      <p>
+        You can stop Google Analytics from collecting data about your visits with the{' '}
+        <a href="https://tools.google.com/dlpage/gaoptout" rel="noopener">
+          Google Analytics opt-out browser add-on
+        </a>
+        . Learn how Google uses this data in{' '}
+        <a href="https://policies.google.com/technologies/partner-sites" rel="noopener">
+          How Google uses information from sites that use its services
+        </a>
+        .
       </p>
 
       <h2>Cookies and advertising</h2>

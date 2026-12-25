@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { decodeState, encodeState, type Schema } from '@/lib/calculator/hash-state';
+import {
+  decodeState,
+  encodeState,
+  LINK_CLEARED_EVENT,
+  type Schema,
+} from '@/lib/calculator/hash-state';
 
 function subscribeHash(onChange: () => void) {
   window.addEventListener('hashchange', onChange);
@@ -67,10 +72,12 @@ export function useCalculatorState<S extends object>({
     }
   }
 
-  // Then take the hash out of the address bar (the inputs are on screen now).
+  // Then take the hash out of the address bar (the inputs are on screen now), and say so:
+  // analytics waits for this before it loads.
   useEffect(() => {
     if (linksApplied === 0) return;
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    window.dispatchEvent(new Event(LINK_CLEARED_EVENT));
   }, [linksApplied]);
 
   const update = useCallback((patch: Partial<S> | ((current: S) => Partial<S>)) => {

@@ -17,6 +17,13 @@ export const SITE = {
 export const ADSENSE_CLIENT: string = process.env.NEXT_PUBLIC_ADSENSE_CLIENT ?? '';
 export const ADS_ENABLED = ADSENSE_CLIENT.startsWith('ca-pub-');
 
+/**
+ * The Google Tag Manager container behind the site's analytics. It loads on the live site only
+ * (SITE.url's host), so development, the e2e server and preview deployments are never counted:
+ * see src/lib/analytics.ts.
+ */
+export const GTM_ID = 'GTM-PSNSKV7B';
+
 export type AccountsMode = 'off' | 'preview';
 
 /**

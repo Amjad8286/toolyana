@@ -7,6 +7,13 @@
  * between fields, characters a number never contains. Free text is never put in a hash.
  */
 
+/**
+ * Fired on window once a calculator has read a link's hash and taken it out of the address bar.
+ * Analytics waits for it (src/components/analytics/TagManager.tsx), so the figures in a link
+ * never reach it.
+ */
+export const LINK_CLEARED_EVENT = 'toolyana:calculator-link-cleared';
+
 export interface Codec<T> {
   encode(value: T): string;
   /** The value, or undefined when the text is not a valid one. */

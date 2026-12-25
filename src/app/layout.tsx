@@ -4,6 +4,7 @@ import Script from 'next/script';
 import type { ReactNode } from 'react';
 import { LazyAccountProvider } from '@/components/account/lazy';
 import { PreviewBanner } from '@/components/account/PreviewBanner';
+import { TagManager } from '@/components/analytics/TagManager';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SearchHost } from '@/components/search/SearchHost';
@@ -69,6 +70,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {/* Accounts are off on the live site: the provider and its code exist only in preview builds. */}
         {LazyAccountProvider ? <LazyAccountProvider>{page}</LazyAccountProvider> : page}
         <SearchHost />
+        {/* Analytics: the live site only, and never while a calculator link is in the address. */}
+        <TagManager />
         {ADS_ENABLED && (
           <Script
             async
