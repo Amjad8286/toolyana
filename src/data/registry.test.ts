@@ -53,6 +53,7 @@ describe('tool registry', () => {
     expect(liveCategories().map((c) => [c.slug, c.count])).toEqual([
       ['finance', 9],
       ['image', 9],
+      ['pdf', 3],
       ['construction', 1],
       ['developer', 1],
     ]);
@@ -137,12 +138,13 @@ describe('tool registry', () => {
     expect(new Set(SUITE.map((c) => c.group))).toEqual(new Set(CALCULATOR_GROUPS));
   });
 
-  it('sends "Continue with" results only to image tools that exist', () => {
+  it('sends "Continue with" results only to tools that exist and take images', () => {
     for (const target of CONTINUE_TOOLS) {
       const tool = tools.find((t) => t.slug === target.id);
-      expect(tool?.category, target.id).toBe('image');
+      expect(tool?.category, target.id).toBe(target.outside ? 'pdf' : 'image');
       expect(target.icon).toBe(tool?.icon);
     }
+    expect(CONTINUE_TOOLS.filter((t) => t.outside).map((t) => t.id)).toEqual(['jpg-to-pdf']);
   });
 
   it('marks tools as new for 30 days after launch', () => {

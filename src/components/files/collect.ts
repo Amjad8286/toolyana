@@ -1,14 +1,21 @@
-import type { Incoming } from './session';
-
 /**
  * Files from the picker, a drop (folders included) or a paste. Browser only. Nothing is read
  * here beyond the folder listing: the files stay where they are until the engine opens them.
  */
 
+/**
+ * A file the visitor added. One from inside a dropped folder is skipped quietly if it is not the
+ * kind the tool takes.
+ */
+export interface Incoming {
+  file: File;
+  fromFolder: boolean;
+}
+
 /** Folders deeper than this are not opened (a dropped home folder, a link loop). */
 const MAX_DEPTH = 16;
 
-/** Hidden files such as .DS_Store are never images. */
+/** Hidden files such as .DS_Store are never what the visitor meant. */
 const isHidden = (name: string) => name.startsWith('.');
 
 /** A directory's entries; readEntries returns them in batches until an empty one. */
@@ -46,7 +53,7 @@ export function hasFiles(data: DataTransfer | null): boolean {
 
 /**
  * The files in a drop. Call it during the drop event: the browser empties the DataTransfer
- * afterwards. Files found inside folders are marked, so non-images among them are skipped quietly.
+ * afterwards. Files found inside folders are marked, so others among them are skipped quietly.
  */
 export function collectDrop(data: DataTransfer): Promise<Incoming[]> {
   const direct: File[] = [];
@@ -87,6 +94,3 @@ export function isEditable(target: EventTarget | null): boolean {
     !['checkbox', 'radio', 'button', 'range', 'color', 'file'].includes(target.type)
   );
 }
-
-/** The picker's filter: every image type, plus extensions some systems don't map to image types. */
-export const ACCEPT = 'image/*,.heic,.heif,.avif,.webp,.svg,.bmp';

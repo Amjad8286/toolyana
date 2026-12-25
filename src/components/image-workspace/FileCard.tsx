@@ -7,10 +7,11 @@ import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { cx } from '@/components/ui/cx';
 import { TickBox } from '@/components/ui/fields';
+import { formatBytes } from '@/lib/files/bytes';
 import { errorMessage, missedTarget } from '@/lib/image/errors';
 import { FORMATS, INPUT_LABELS } from '@/lib/image/formats';
 import { kilobytes } from '@/lib/image/words';
-import { formatBytes, savedPercent, type WorkspaceItem } from './session';
+import { savedPercent, type WorkspaceItem } from './session';
 import type { ViewMode } from './store';
 
 const n = (value: number) => value.toLocaleString('en-US');

@@ -5,7 +5,7 @@ export interface ZipEntry {
 }
 
 /**
- * One ZIP of the given files. Images are already compressed, so they are stored as they are:
+ * One ZIP of the given files. Images and PDFs are already compressed, so they are stored as they are:
  * compressing again would cost time and save nothing. client-zip loads only when called.
  */
 export async function zipFiles(entries: readonly ZipEntry[]): Promise<Blob> {

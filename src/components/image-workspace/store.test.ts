@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { takeFiles } from '@/components/files/handoff';
 import { ImageError } from '@/lib/image/errors';
 
 const { engine, pngBytes } = vi.hoisted(() => {
@@ -45,6 +46,7 @@ vi.mock('@/lib/image/engine', () => ({
 const {
   addFiles,
   getSession,
+  leaveResults,
   readyItem,
   resetItemSettings,
   retryLoads,
@@ -142,5 +144,21 @@ describe('sendResults', () => {
     await added('idle', {}, ['c.png']);
     expect(sendResults('idle', 'nowhere')).toBe(0);
     expect(getSession('nowhere')).toBeNull();
+    expect(leaveResults('idle', 'nowhere')).toBe(0);
+    expect(takeFiles('nowhere')).toBeNull();
+  });
+
+  it('leaves them for a tool with a workspace of its own, which takes them once', async () => {
+    await added('photos', {}, ['a.png', 'b.png']);
+    run('photos', build);
+    await vi.waitFor(() =>
+      expect(items('photos').map((i) => i.job.status)).toEqual(['done', 'done']),
+    );
+    expect(leaveResults('photos', 'jpg-to-pdf')).toBe(2);
+    expect(items('photos').every((i) => i.result!.downloaded)).toBe(true);
+    const left = takeFiles('jpg-to-pdf')!;
+    expect(left.map(({ file }) => file.name)).toEqual(['a-done.png', 'b-done.png']);
+    expect(takeFiles('jpg-to-pdf')).toBeNull();
+    expect(getSession('jpg-to-pdf')).toBeNull();
   });
 });

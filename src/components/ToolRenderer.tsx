@@ -23,6 +23,9 @@ const registry: Record<string, ComponentType> = {
   'photo-editor': dynamic(() => import('@/tools/photo-editor/PhotoEditor')),
   'heic-to-jpg': dynamic(() => import('@/tools/heic-to-jpg/HeicToJpg')),
   'webp-to-jpg': dynamic(() => import('@/tools/webp-to-jpg/WebpToJpg')),
+  'merge-pdf': dynamic(() => import('@/tools/merge-pdf/MergePdf')),
+  'split-pdf': dynamic(() => import('@/tools/split-pdf/SplitPdf')),
+  'jpg-to-pdf': dynamic(() => import('@/tools/jpg-to-pdf/JpgToPdf')),
 };
 
 export default function ToolRenderer({ slug }: { slug: string }) {

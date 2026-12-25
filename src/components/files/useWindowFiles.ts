@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { collectDrop, hasFiles, isEditable } from './collect';
-import type { Incoming } from './session';
+import { collectDrop, hasFiles, isEditable, type Incoming } from './collect';
 
 /**
  * Files dropped anywhere on the page, or pasted, go to the workspace while `accept` is true. A

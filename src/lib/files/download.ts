@@ -60,15 +60,22 @@ async function freeName(dir: DirectoryHandle, name: string): Promise<string> {
 }
 
 /**
- * Writes files into a folder the visitor picks, never overwriting a file already there.
+ * Writes files into a folder the visitor picks, never overwriting a file already there. The picker
+ * opens in the usual place for this kind of file, or where they last saved that kind.
  * Resolves to the number saved, or null if the visitor closed the picker.
  */
-export async function saveToFolder(files: readonly NamedBlob[]): Promise<number | null> {
+export async function saveToFolder(
+  files: readonly NamedBlob[],
+  place: { id: string; startIn: 'pictures' | 'documents' } = {
+    id: 'image-results',
+    startIn: 'pictures',
+  },
+): Promise<number | null> {
   const picker = (window as PickerWindow).showDirectoryPicker;
   if (!picker) return null;
   let dir: DirectoryHandle;
   try {
-    dir = await picker({ mode: 'readwrite', id: 'image-results', startIn: 'pictures' });
+    dir = await picker({ mode: 'readwrite', ...place });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return null;
     throw error;

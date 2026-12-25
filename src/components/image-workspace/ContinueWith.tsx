@@ -2,11 +2,11 @@ import { useId } from 'react';
 import { ICONS } from '@/components/icons/registry';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { CONTINUE_TOOLS } from './continue-tools';
-import { sendResults } from './store';
+import { leaveResults, sendResults } from './store';
 
 /**
- * Sends the finished results to another image tool, which opens with them ready: no new upload,
- * and no page reload, since the files stay in the workspace store. Shown, unavailable, while the
+ * Sends the finished results to another tool, which opens with them ready: no new upload, and no
+ * page reload, since the files stay in memory. Shown, unavailable, while the
  * batch runs: its place is kept, so nothing under it moves when the batch ends.
  */
 export function ContinueWith({
@@ -35,7 +35,10 @@ export function ContinueWith({
               <Icon aria-hidden="true" />
               {t.label}
               {/* Read as "Resize these 2 images", whether or not the browser adds a space. */}
-              <span className="sr-only"> {these}</span>
+              <span className="sr-only">
+                {' '}
+                {t.joiner} {these}
+              </span>
             </>
           );
           return (
@@ -45,7 +48,7 @@ export function ContinueWith({
                   href={`/tools/${t.id}/`}
                   size="sm"
                   variant="outline"
-                  onClick={() => sendResults(from, t.id)}
+                  onClick={() => (t.outside ? leaveResults : sendResults)(from, t.id)}
                 >
                   {label}
                 </ButtonLink>

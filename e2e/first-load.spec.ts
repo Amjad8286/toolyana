@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 /**
  * What a tool page downloads before anything is done on it: its own tool's code, and nothing
- * that only some visitors need. "No codec, ZIP or crop code in the first page load", and none of
- * the token counter's tokenizer until its box is used.
+ * that only some visitors need. "No codec, ZIP or crop code in the first page load", none of the
+ * token counter's tokenizer until its box is used, and no PDF library until a file is added.
  */
 
 /** A string found only in each tool's own code. The converter's two presets share its panel. */
@@ -28,6 +28,9 @@ const MARKERS: Record<string, string> = {
   'image-rotator': 'Straighten a tilted photo',
   'image-watermark': 'Shadow, so it shows on light and dark parts',
   'photo-editor': 'Choose a look or move a slider',
+  'merge-pdf': 'Joined from top to bottom',
+  'split-pdf': 'Each range becomes a PDF of its own',
+  'jpg-to-pdf': 'Each page is turned to suit its image',
 };
 
 /** Code that loads only when a file needs it. */
@@ -40,6 +43,8 @@ const LAZY: Record<string, string> = {
   'the HEIC decoder': 'libheif',
   'a WebAssembly codec': '.wasm',
   'the tokenizer': 'Harmony chat format requires dedicated special tokens',
+  'the library that writes PDFs': 'PDFDocument.load',
+  'the library that draws PDFs': 'Rendering cancelled, page',
 };
 
 async function firstLoad(page: Page, path: string, origin: string) {
@@ -58,7 +63,7 @@ async function firstLoad(page: Page, path: string, origin: string) {
   const files: string[] = [];
   page.on('request', (request) => {
     const { pathname } = new URL(request.url());
-    if (pathname.endsWith('.wasm') || pathname.startsWith('/tokenizers/'))
+    if (pathname.endsWith('.wasm') || /^\/(tokenizers|pdfjs)\//.test(pathname))
       files.push(request.url());
   });
   await page.goto(path, { waitUntil: 'networkidle' });
@@ -76,7 +81,7 @@ for (const slug of Object.keys(MARKERS)) {
     for (const [other, marker] of Object.entries(MARKERS))
       if (marker !== MARKERS[slug]) expect(found(marker), `${other}'s code`).toEqual([]);
     for (const [what, marker] of Object.entries(LAZY)) expect(found(marker), what).toEqual([]);
-    expect(files, 'WebAssembly and tokenizer files').toEqual([]);
+    expect(files, 'WebAssembly, tokenizer and PDF.js files').toEqual([]);
   });
 }
 

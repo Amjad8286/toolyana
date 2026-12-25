@@ -10,6 +10,10 @@
 /tokenizers/*
   Cache-Control: public, max-age=31536000, immutable
 
+# PDF.js's own files, in a folder named by its version.
+/pdfjs/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # Licence texts: some hold characters such as © that need the charset to show correctly.
 /licenses/*.txt
   Content-Type: text/plain; charset=utf-8

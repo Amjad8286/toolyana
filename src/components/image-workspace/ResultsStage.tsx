@@ -14,6 +14,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
+import { formatBytes } from '@/lib/files/bytes';
 import {
   canSaveToFolder,
   canShareFiles,
@@ -21,17 +22,17 @@ import {
   saveToFolder,
   shareFiles,
   toFiles,
-} from '@/lib/image/download';
+} from '@/lib/files/download';
+import { zipFiles } from '@/lib/files/zip';
 import { errorMessage, missedTarget, noticeMessage } from '@/lib/image/errors';
 import { FORMATS, INPUT_LABELS } from '@/lib/image/formats';
 import type { JobDone } from '@/lib/image/types';
 import { kilobytes } from '@/lib/image/words';
-import { zipFiles } from '@/lib/image/zip';
 import { BeforeAfter } from './BeforeAfter';
 import { ContinueWith } from './ContinueWith';
 import { ViewToggle, gridClass } from './EditStage';
 import { ResultCard, dims } from './FileCard';
-import { formatBytes, savedPercent, summarize, type Summary, type WorkspaceItem } from './session';
+import { savedPercent, summarize, type Summary, type WorkspaceItem } from './session';
 import {
   backToEdit,
   cancelRun,

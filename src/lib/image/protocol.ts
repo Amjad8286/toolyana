@@ -61,13 +61,3 @@ export type WorkerResult =
   | { type: 'done'; result: PipelineResult }
   | { type: 'preview'; blob: Blob; width: number; height: number }
   | { type: 'error'; code: ErrorCode; suggestion?: Size };
-
-/** Page → worker. */
-export interface RequestMessage {
-  id: number;
-  request: WorkerRequest;
-}
-
-/** Worker → page: progress while working, then exactly one result. */
-export type ResponseMessage =
-  { id: number; progress: number } | { id: number; result: WorkerResult };

@@ -4,10 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "node scripts/tokenizer-data.mjs",
+    "predev": "npm run site-data",
     "dev": "next dev",
-    "prebuild": "node scripts/tokenizer-data.mjs",
+    "prebuild": "npm run site-data",
     "build": "next build",
+    "site-data": "node scripts/tokenizer-data.mjs && node scripts/pdfjs-assets.mjs",
     "start": "npx serve@latest out",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -18,6 +19,7 @@
     "deploy": "npm run build && wrangler pages deploy out --project-name toolyana"
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
     "@jsquash/avif": "^2.1.1",
     "@jsquash/jpeg": "^1.6.0",
     "@jsquash/oxipng": "^2.3.0",
@@ -31,6 +33,7 @@
     "heic-to": "^1.6.7",
     "lucide-react": "^1.95.0",
     "next": "^16.5.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "remark-gfm": "^4.0.1"

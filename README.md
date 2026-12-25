@@ -1,6 +1,6 @@
 # Toolyana
 
-Free, fast and private online tools: calculators for tax, pay, roofing and AI costs, and image tools. Live at [toolyana.com](https://toolyana.com).
+Free, fast and private online tools: calculators for tax, pay, roofing and AI costs, image tools and PDF tools. Live at [toolyana.com](https://toolyana.com).
 
 **Stack:** Next.js 16 (App Router, static export) · React 19 · TypeScript (strict) · Tailwind CSS v4 · MDX blog · lucide-react icons · Cloudflare Pages
 
@@ -28,8 +28,11 @@ Free, fast and private online tools: calculators for tax, pay, roofing and AI co
 | Image Rotator                             | `/tools/image-rotator`                          | Global |
 | Watermark                                 | `/tools/image-watermark`                        | Global |
 | Photo Editor                              | `/tools/photo-editor`                           | Global |
+| Merge PDF                                 | `/tools/merge-pdf`                              | Global |
+| Split PDF                                 | `/tools/split-pdf`                              | Global |
+| JPG to PDF                                | `/tools/jpg-to-pdf`                             | Global |
 
-The eleven calculators are also together at `/calculators/`: see [Calculators](#calculators). The image tools work on many images at once, entirely in the browser: see [Image tools](#image-tools).
+The eleven calculators are also together at `/calculators/`: see [Calculators](#calculators). The image tools work on many images at once, entirely in the browser: see [Image tools](#image-tools). So do the [PDF tools](#pdf-tools).
 
 ## Getting started
 
@@ -73,17 +76,22 @@ src/
     blog/                 PostCard
     icons/                icon registry (lucide-react) and ToolIcon
     ads/AdSlot.tsx        the only place AdSense code lives
+    files/                what the image and PDF tools share: drop zone, picker, hand-over between tools
     image-workspace/      the shared batch workspace of the image tools (see Image tools)
+    pdf-workspace/        the shared workspace of the PDF tools (see PDF tools)
     seo/JsonLd.tsx        structured data
     ToolRenderer.tsx      maps tool slugs to code-split client components
   tools/<tool>/           meta.ts (page copy), Component.tsx ('use client'), logic.ts, logic.test.ts
   data/                   tools.ts (registry), categories.ts, posts.ts, regions.ts, search-index.ts, types.ts
   lib/                    seo.ts, theme.ts, ads.ts, reading-time.ts, search/, directory/, personal/, account/
+    files/                worker pool, file names, downloads, ZIP: shared by the image and PDF tools
     image/                the image engine: workers, decoding, operations, encoders, limits
+    pdf/                  the PDF engine: reading, copying pages, writing, page pictures
   config/site.ts          site name and URL, the AdSense and accounts switches
   content/blog/           MDX post bodies
 public/                   ads.txt, _headers, favicons, og image, brand/ logo files, licenses/ texts
 e2e/                      Playwright tests, run against the static export
+scripts/                  pdfjs-assets.mjs and tokenizer-data.mjs copy library files to public/ before dev and build
 scripts/brand/            logo generator: geometry.mjs (shapes), build.mjs (writes the SVGs)
 ```
 
@@ -108,6 +116,28 @@ See [CLAUDE.md](CLAUDE.md#adding-a-tool): one folder in `src/tools` (with its `m
 **Codecs and licences.** JPG, PNG and WebP use the browser's own encoders where it has them. The jSquash builds of MozJPEG, libwebp, libavif with libaom, and oxipng (BSD, MIT and Apache-2.0 licences) do the rest: AVIF, smaller JPGs and PNGs in the compressor, and WebP in Safari. Browsers other than Safari open HEIC with heic-to (libheif and libde265), which is LGPL-3.0, so it stays in a chunk of its own that loads only for HEIC files. `gifenc` writes GIFs and `client-zip` makes ZIPs (both MIT). The [licences page](src/app/licenses/page.tsx) lists them all, with their texts in `public/licenses/`. Update both when you add or upgrade a codec.
 
 **Adding an image tool.** Write a `ToolDefinition` (`src/components/image-workspace/tool.ts`): its defaults, button labels, `validate`, a `buildJob` that turns settings into engine operations and output settings, an `Options` panel and, if it needs one, an `Editor` for the selected image. Then render `<ImageWorkspace tool={...} />` from the tool's component and register it like any other tool. A new kind of edit goes into `Operation` in `src/lib/image/types.ts` and the pipeline.
+
+## PDF tools
+
+The same rule holds: no file, file name, page or password leaves the device. `e2e/privacy.spec.ts` checks it for each tool.
+
+**How it fits together**
+
+- `src/components/pdf-workspace/` is the workspace the PDF tools share: drop zone, then the files with the options beside them, then the results. `workspace.ts` keeps the files outside React, runs one job at a time, and remembers the passwords typed in, in memory only, to try them on other files.
+- `src/lib/pdf/engine.ts` is the page's door to the work, which runs in a worker (`handler.ts`). It reads and writes with [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) (Cantoo's edition, which opens locked files). Copying pages is our own code, because pdf-lib's `copyPages` leaves pages that were not asked for hidden inside the new file:
+  - `copy.ts` follows links only to pages that are in the new file, and `resources.ts` keeps only the pictures and fonts a page uses. If a page can't be read well enough to tell, everything it might need is kept.
+  - `forms.ts` keeps form fields working and `layers.ts` keeps layers that were off, off. Signatures become a plain stamp. Bookmarks, attachments and tags for screen readers are not kept, and the page says so.
+  - `images.ts` puts a JPG or PNG into a PDF without encoding it again, and leaves out its camera details and location. Other images go through the image engine first.
+  - `write.ts` writes the file. pdf-lib's own writer gets slow with thousands of pages.
+- `src/lib/pdf/pdfjs.ts` and `thumbnails.ts` draw the small page pictures with [PDF.js](https://github.com/mozilla/pdf.js), which reads only the parts of a file it needs. Its worker, character maps, fonts and decoders are served from `/pdfjs/<version>/`, where `scripts/pdfjs-assets.mjs` puts them before `dev` and `build`.
+- Neither library is in the first page load. pdf-lib comes with the first file, PDF.js with the first page to draw.
+- Limits: 500 MB for a PDF and 50 MB for an image, with a warning above 500 MB in all.
+
+**Adding a PDF tool.** Write a `PdfTool` (`src/components/pdf-workspace/tool.ts`): its words, a `Workspace` with what reading a file gives, a `plan` that says what the button would do (or why it can't) and makes the files, and the `Files` and `Options` parts of the page. Then render `<PdfWorkspace tool={...} />` and register it like any other tool. An image tool's results reach a tool outside the image workspace through `src/components/files/handoff.ts`: see `outside` in `continue-tools.ts`.
+
+**Updating the libraries.** `npm install <library>@latest`, then `npm test`. The tests read results back with PDF.js, never with pdf-lib, and stop at anything that needs a decision: a new folder or font inside PDF.js, or a licence text that changed (copy it into `public/licenses/`). PDF.js also ships Liberation Sans, under the GPL, and QuickJS, which runs scripts inside forms. `pdfjs-assets.mjs` leaves both out. Then run the PDF specs in `e2e/`.
+
+The test PDFs in `src/lib/pdf/fixtures/` are made by `make.py`, with libraries the site doesn't use.
 
 ## Calculators
 
@@ -167,9 +197,9 @@ The Budget usually comes on 1 February and proposes rates for the tax year that 
 - `npm run test:e2e` runs Playwright against the static export, so run `npm run build` first. It serves `out/` on its own port, 4174, so a dev server can stay open. It runs Chromium, WebKit and Firefox (install them once with `npx playwright install chromium webkit firefox`). Add `--project=firefox` to run one. On macOS 27 Firefox can't find its own data folder and quits at once, so the config gives it one in the temp folder.
 - `.github/workflows/checks.yml` runs on pull requests and on pushes to `main`. It runs lint, the build, the typecheck and the unit tests, then the end-to-end tests in each browser on Linux. A failed browser uploads its report and traces as an artifact.
 - The first run writes test images into `e2e/.fixtures/` (git-ignored). Change `VERSION` in `e2e/fixtures.ts` to make them again. The HEIC fixtures are synthetic, so test a real iPhone photo by hand.
-- Besides each tool's own flows, the specs check that nothing leaves the browser (`privacy`), what the first load fetches (`first-load`), accessibility with axe plus the contrast of sliders, chosen options and tick boxes (`accessibility`), keyboard use (`keyboard`), layout shift while a batch runs (`layout-shift`, Chromium only), memory and the iPhone canvas limit (`memory`), and a connection lost before the first image (`offline`).
+- Besides each tool's own flows, the specs check that nothing leaves the browser (`privacy`), what the first load fetches (`first-load`), accessibility with axe plus the contrast of sliders, chosen options and tick boxes (`accessibility`), keyboard use (`keyboard`), layout shift while a batch runs (`layout-shift`, Chromium only), memory and the iPhone canvas limit (`memory`), and a connection lost before the first file (`offline`).
 
-**Check by hand on a real iPhone.** Playwright's WebKit is not Safari on iOS. Before a release that touches the image tools, check these in Safari on an iPhone:
+**Check by hand on a real iPhone.** Playwright's WebKit is not Safari on iOS. Before a release that touches the image or PDF tools, check these in Safari on an iPhone:
 
 1. Pick HEIC photos from the Photos library. Note whether they arrive as `.HEIC` or as JPG copies that iOS made. Either way, the results should be upright, including portrait photos, and carry no location.
 2. A panorama or a 48-megapixel photo: it is processed, or it gets the "too large for your browser" message with a size to try. It is never a blank image.
@@ -181,6 +211,10 @@ The Budget usually comes on 1 February and proposes rates for the tax year that 
 8. Switch to another app in the middle of a batch, then come back. The batch should carry on, or say plainly which files failed.
 9. After one batch, turn on Airplane mode and run another of the same kind. It should work.
 10. Dark mode, and a larger text size (Settings › Display › Text Size). Nothing should overlap or be cut off.
+11. Merge two PDFs from Files, one of them a scan of 50 MB or more. The page pictures appear, and the tab doesn't reload.
+12. Unlock a bank statement with its password. The keyboard shouldn't change the capitals or suggest words.
+13. Drag a PDF, then an image in JPG to PDF, by its grip with a finger. The page scrolls only near the top and bottom edges.
+14. Open a finished PDF in a new tab, share it, and download it. It should open in Files.
 
 ## Design system
 

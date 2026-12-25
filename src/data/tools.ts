@@ -12,6 +12,9 @@ import imageWatermark from '@/tools/image-watermark/meta';
 import inHandSalary from '@/tools/in-hand-salary/meta';
 import incomeTaxIndia from '@/tools/income-tax-india/meta';
 import llmCost from '@/tools/llm-cost/meta';
+import mergePdf from '@/tools/merge-pdf/meta';
+import splitPdf from '@/tools/split-pdf/meta';
+import jpgToPdf from '@/tools/jpg-to-pdf/meta';
 import photoEditor from '@/tools/photo-editor/meta';
 import roofPitch from '@/tools/roof-pitch/meta';
 import seniorDeduction from '@/tools/senior-deduction/meta';
@@ -50,6 +53,9 @@ export const tools: Tool[] = [
   photoEditor,
   heicToJpg,
   webpToJpg,
+  mergePdf,
+  splitPdf,
+  jpgToPdf,
 ];
 
 export const getTool = (slug: string) => tools.find((t) => t.slug === slug);

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JobState } from '@/lib/image/types';
 import {
-  claimName,
-  formatBytes,
   neighbourId,
   resultFiles,
   savedPercent,
@@ -80,24 +78,6 @@ describe('savedPercent', () => {
     expect(savedPercent(1000, 280)).toBe(72);
     expect(savedPercent(1000, 1080)).toBe(-8);
     expect(savedPercent(0, 10)).toBe(0);
-  });
-});
-
-describe('formatBytes', () => {
-  it('uses B, KB and MB', () => {
-    expect(formatBytes(512)).toBe('512 B');
-    expect(formatBytes(2048)).toBe('2 KB');
-    expect(formatBytes(1536 * 1024)).toBe('1.5 MB');
-    expect(formatBytes(150 * 1024 * 1024)).toBe('150 MB');
-  });
-});
-
-describe('claimName', () => {
-  it('keeps names stable once claimed, whatever order files finish in', () => {
-    const taken = new Set<string>();
-    expect(claimName(taken, 'photo-800x600.jpg')).toBe('photo-800x600.jpg');
-    expect(claimName(taken, 'Photo-800x600.jpg')).toBe('Photo-800x600-2.jpg');
-    expect(claimName(taken, 'photo-800x600.jpg')).toBe('photo-800x600-3.jpg');
   });
 });
 

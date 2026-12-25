@@ -1,14 +1,16 @@
 import { ImagePlus } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
-import { DropZone } from './DropZone';
+import type { Incoming } from '@/components/files/collect';
+import { DropZone } from '@/components/files/DropZone';
+import { useWindowFiles } from '@/components/files/useWindowFiles';
 import { EditStage } from './EditStage';
 import { ResultsStage } from './ResultsStage';
 import { liveMessage } from './live';
-import { settingsFor, type Incoming } from './session';
+import { settingsFor } from './session';
 import { addFiles, retry, run, undoClear, type ReadyItem } from './store';
 import type { ToolDefinition } from './tool';
 import { useSession } from './useSession';
-import { useWindowFiles } from './useWindowFiles';
+import { IMAGE_WORDS, removedMessage } from './words';
 
 type Stage = 'empty' | 'edit' | 'results';
 
@@ -53,11 +55,15 @@ export function ImageWorkspace<S>({ tool }: { tool: ToolDefinition<S> }) {
     <div className="relative">
       {stage === 'empty' && (
         <DropZone
+          words={IMAGE_WORDS}
           dragging={dragging}
           onFiles={onFiles}
           undo={
             session?.undo
-              ? { count: session.undo.items.length, onUndo: () => undoClear(tool.id) }
+              ? {
+                  message: removedMessage(session.undo.items.length),
+                  onUndo: () => undoClear(tool.id),
+                }
               : null
           }
         />

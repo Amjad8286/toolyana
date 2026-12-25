@@ -11,8 +11,9 @@ next-env.d.ts
 .claude/settings.local.json
 .playwright-mcp/
 
-# Written by scripts/tokenizer-data.mjs before each build
+# Written before each build by scripts/tokenizer-data.mjs and scripts/pdfjs-assets.mjs
 public/tokenizers/
+public/pdfjs/
 
 # Playwright
 e2e/.fixtures/

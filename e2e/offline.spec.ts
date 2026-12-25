@@ -1,6 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { fixturePath } from './fixtures';
 import { chooseFiles } from './helpers';
+import { choosePdfs, pdfPath, ready } from './pdf-helpers';
 
 /**
  * The image code loads only when the first image is added, so a connection lost before then
@@ -36,3 +37,40 @@ test('a connection lost before the first image is said plainly, and the tool rec
     expect.stringContaining('/_next/static/'),
   );
 });
+
+/** The same for the tools that make PDFs, whose libraries also wait for the first file. */
+for (const { slug, add, one, run } of [
+  {
+    slug: 'merge-pdf',
+    add: (page: Page) => choosePdfs(page, ['ten.pdf', 'three.pdf'].map(pdfPath)),
+    one: '2 PDFs',
+    run: 'Merge 2 PDFs, 13 pages',
+  },
+  {
+    slug: 'jpg-to-pdf',
+    add: (page: Page) => chooseFiles(page, [fixturePath('photo-01.jpg')]),
+    one: '1 image',
+    run: 'Make a PDF with 1 page',
+  },
+])
+  test(`${slug} says when a lost connection stops it, and recovers`, async ({ page, context }) => {
+    await page.goto(`/tools/${slug}/`);
+    await context.setOffline(true);
+    await add(page);
+    const alert = page.getByText(
+      `${one} couldn’t be opened because part of this tool didn’t load. Check your connection, then try again.`,
+    );
+    await expect(alert).toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Merge|Make a PDF)/ })).toBeDisabled();
+
+    await context.setOffline(false);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(alert).toBeHidden();
+    await expect(page.locator('section[aria-label="Tool"] img').first()).toBeVisible();
+    await page.getByRole('button', { name: run }).click();
+    await expect(ready(page)).toBeVisible();
+    // With its worker, rather than carrying on without.
+    expect(page.workers().map((worker) => worker.url())).toContainEqual(
+      expect.stringContaining('/_next/static/'),
+    );
+  });

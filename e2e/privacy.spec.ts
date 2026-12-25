@@ -3,6 +3,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { fixturePath } from './fixtures';
 import { chooseFiles, download, watchRequests } from './helpers';
+import { choosePdf, choosePdfs, pdfPath, read, ready } from './pdf-helpers';
 
 /**
  * The hard rule: image bytes, file names and details never leave the browser. Every request
@@ -223,3 +224,84 @@ test('the compressor’s codecs come from this site and keep working offline', a
   await runTwice(page, context, 'Compress 3 images', '3 images compressed');
   expect(problems).toEqual([]);
 });
+
+/** The test PDFs, under private names. The locked one opens with "open". */
+const asPdfs = (list: readonly (readonly [fixture: string, name: string])[]) =>
+  Promise.all(
+    list.map(async ([fixture, name]) => ({
+      name,
+      mimeType: 'application/pdf',
+      buffer: await readFile(pdfPath(fixture)),
+    })),
+  );
+
+/** How each PDF tool is used: what it is given, its button, and the pages it makes of that. */
+const PDF_TOOLS: Record<
+  string,
+  { add: (page: Page) => Promise<void>; run: string; pages: number }
+> = {
+  'merge-pdf': {
+    async add(page) {
+      await choosePdfs(
+        page,
+        await asPdfs([
+          ['ten.pdf', 'qx7-contract.pdf'],
+          ['locked-aes256.pdf', 'qx7-statement.pdf'],
+        ]),
+      );
+      // The second time, the tool still knows the password that opened it.
+      const password = page.getByLabel('Password for qx7-statement.pdf');
+      const run = page.getByRole('button', { name: 'Merge 2 PDFs, 13 pages' });
+      await expect(password.or(run).first()).toBeVisible();
+      if (await password.isVisible()) {
+        await password.fill('open');
+        await password.press('Enter');
+      }
+    },
+    run: 'Merge 2 PDFs, 13 pages',
+    pages: 13,
+  },
+  'split-pdf': {
+    async add(page) {
+      await choosePdf(page, (await asPdfs([['form.pdf', 'qx7-contract.pdf']]))[0]!);
+      await page.getByRole('option', { name: 'Page 1', exact: true }).click();
+    },
+    run: 'Take out 1 page',
+    pages: 1,
+  },
+  'jpg-to-pdf': {
+    async add(page) {
+      await chooseFiles(page, await asFiles(FILES));
+    },
+    run: 'Make a PDF with 5 pages',
+    pages: 5,
+  },
+};
+
+for (const [slug, { add, run, pages }] of Object.entries(PDF_TOOLS))
+  test(`${slug} sends nothing, passwords included, and works offline after the first use`, async ({
+    page,
+    context,
+    baseURL,
+    browserName,
+  }) => {
+    const names = [...stems, 'qx7-contract', 'qx7-statement'];
+    const problems = watchRequests(context, new URL(baseURL!).origin, names);
+    await oneWorkerInWebKit(page, browserName);
+    await page.goto(`/tools/${slug}/`);
+    for (const offline of [false, true]) {
+      await context.setOffline(offline);
+      await add(page);
+      // The page's own pictures too, which another library draws.
+      await expect(page.locator('section[aria-label="Tool"] img').first()).toBeVisible();
+      await page.getByRole('button', { name: run }).click();
+      await expect(ready(page)).toBeVisible();
+      await expect(
+        page.getByRole('list', { name: 'Results' }).locator('img').first(),
+      ).toBeVisible();
+      const { bytes } = await download(page, 'Download');
+      expect((await read(bytes)).numPages, offline ? 'offline' : 'online').toBe(pages);
+      await page.getByRole('button', { name: 'Start over' }).click();
+    }
+    expect(problems).toEqual([]);
+  });

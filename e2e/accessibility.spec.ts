@@ -1,11 +1,13 @@
+import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixturePath } from './fixtures';
 import { chooseFiles, waitForWorkspace } from './helpers';
+import { choosePdf, choosePdfs, pdfPath, ready, reason } from './pdf-helpers';
 
 /**
- * Every image tool, scanned with axe for WCAG 2.2 A and AA problems when empty, with images and
- * with results, in light and dark. Automated checks find only some problems: keyboard use and
+ * Every image and PDF tool, scanned with axe for WCAG 2.2 A and AA problems when empty, with files
+ * and with results, in light and dark. Automated checks find only some problems: keyboard use and
  * focus have their own tests (keyboard.spec.ts).
  */
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -32,6 +34,64 @@ const TOOLS: Record<string, (page: Page) => Promise<void>> = {
   'photo-editor': async (page) => {
     await page.getByRole('tab', { name: 'Effects', exact: true }).click();
     await page.getByRole('radio', { name: 'Sepia' }).click();
+  },
+};
+
+/** Each PDF tool, taken through what it can show. `scan` checks the page as it is then. */
+const PDF_TOOLS: Record<
+  string,
+  (page: Page, scan: (state: string) => Promise<void>) => Promise<void>
+> = {
+  async 'merge-pdf'(page, scan) {
+    const ten = await readFile(pdfPath('ten.pdf'));
+    const cut = { name: 'cut.pdf', mimeType: 'application/pdf', buffer: ten.subarray(0, 3000) };
+    const names = ['locked-aes256.pdf', 'signed.pdf', 'limits-aes256.pdf', 'ten.pdf'];
+    const files = names.map(async (name) => ({
+      name,
+      mimeType: 'application/pdf',
+      buffer: await readFile(pdfPath(name)),
+    }));
+    await choosePdfs(page, [...(await Promise.all(files)), cut]);
+    const password = page.getByLabel('Password for locked-aes256.pdf');
+    await password.fill('wrong');
+    await password.press('Enter');
+    await expect(page.getByText('That password doesn’t open it.')).toBeVisible();
+    await expect(reason(page, '“cut.pdf” can’t be used. Remove it to go on.')).toBeVisible();
+    await scan('with files to unlock and to remove');
+
+    await page.getByRole('button', { name: 'Remove cut.pdf' }).click();
+    await password.fill('open');
+    await password.press('Enter');
+    await page.getByRole('button', { name: 'Choose pages of ten.pdf' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Choose pages' });
+    await dialog.getByLabel('Pages to use', { exact: true }).fill('2-3, 12');
+    await expect(dialog.getByText('This PDF has 10 pages.')).toBeVisible();
+    await scan('choosing pages, with a mistake');
+    await dialog.getByRole('button', { name: 'Odd' }).click();
+    await dialog.getByRole('button', { name: 'Use 5 pages' }).click();
+    await scan('ready');
+    await page.getByRole('button', { name: /^Merge 4 PDFs/ }).click();
+    await expect(ready(page)).toBeVisible();
+  },
+  async 'split-pdf'(page, scan) {
+    await choosePdf(page, pdfPath('ten.pdf'));
+    await page.getByRole('option', { name: 'Page 2', exact: true }).click();
+    await scan('taking pages out');
+    await page.getByRole('radio', { name: 'By range' }).click();
+    await page.getByRole('option', { name: /^Page 4\b/ }).click();
+    await scan('by range');
+    await page.getByRole('radio', { name: 'Every few pages' }).click();
+    await scan('every few pages');
+    await page.getByRole('button', { name: 'Split into 10 PDFs' }).click();
+    await expect(page.getByRole('heading', { name: 'Your 10 PDFs are ready' })).toBeVisible();
+  },
+  async 'jpg-to-pdf'(page, scan) {
+    await chooseFiles(page, ['photo-01.jpg', 'corrupt.jpg', 'animated.gif'].map(fixturePath));
+    await expect(reason(page, '“corrupt.jpg” can’t be used. Remove it to go on.')).toBeVisible();
+    await scan('with an image to remove');
+    await page.getByRole('button', { name: 'Remove corrupt.jpg' }).click();
+    await page.getByRole('button', { name: 'Make a PDF with 2 pages' }).click();
+    await expect(ready(page)).toBeVisible();
   },
 };
 
@@ -193,8 +253,55 @@ for (const colorScheme of ['light', 'dark'] as const) {
       });
     }
 
+    for (const [slug, visit] of Object.entries(PDF_TOOLS)) {
+      test(`${slug} has no WCAG problems axe can find, whatever it shows`, async ({ page }) => {
+        const scan = async (state: string) => {
+          // From the top, so that no control is half under the sticky header, and once whatever
+          // was fading in has done so.
+          await page.evaluate(async () => {
+            window.scrollTo(0, 0);
+            const ending = document
+              .getAnimations()
+              .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+            await Promise.allSettled(ending.map((a) => a.finished));
+          });
+          expect(await problems(page), state).toEqual([]);
+        };
+        await page.goto(`/tools/${slug}/`);
+        await scan('empty');
+        await visit(page, scan);
+        await scan('done');
+      });
+    }
+
     // Axe doesn't measure controls against their background (WCAG 1.4.11), so these read the
     // pixels: a control and its state need 3:1 against what is around them to be seen at all.
+    test('a chosen page stands out from the others', async ({ page }) => {
+      await page.goto('/tools/split-pdf/');
+      await choosePdf(page, pdfPath('ten.pdf'));
+      const cell = page.getByRole('option', { name: 'Page 2', exact: true });
+      await cell.click();
+      await page.mouse.move(0, 0);
+      const shot = await shoot(page, cell, 6);
+      const box = (await cell.boundingBox())!;
+      const [x, y] = [box.x - shot.box.x, box.y - shot.box.y];
+      const middle = y + box.height / 2;
+      expect(
+        shot.strongest(shot.at(x - 4, middle), x - 2, middle, x + 2, middle),
+        'its edge',
+      ).toBeGreaterThanOrEqual(3);
+      // The round mark in its top right corner, against the cell, and the tick against the mark.
+      const mark = { x: x + box.width - 4 - 10, y: y + 4 + 10 };
+      const fill = shot.at(mark.x, mark.y - 7);
+      expect(contrast(fill, shot.at(mark.x - 14, mark.y - 7)), 'its mark').toBeGreaterThanOrEqual(
+        3,
+      );
+      expect(
+        shot.strongest(fill, mark.x - 5, mark.y, mark.x + 5, mark.y),
+        'its tick',
+      ).toBeGreaterThanOrEqual(3);
+    });
+
     test('a slider’s track and handle stand out from the panel', async ({ page }) => {
       await page.goto('/tools/photo-editor/');
       await chooseFiles(page, [fixturePath('photo-01.jpg')]);
