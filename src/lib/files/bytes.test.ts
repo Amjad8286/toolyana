@@ -16,6 +16,11 @@ describe('savedPercent', () => {
     expect(savedPercent(1000, 1080)).toBe(-8);
     expect(savedPercent(0, 10)).toBe(0);
   });
+
+  it('never says 100%, as something is always left', () => {
+    expect(savedPercent(7_717_015, 26_000)).toBe(99);
+    expect(savedPercent(1000, 0)).toBe(100);
+  });
 });
 
 describe('sizeChange', () => {

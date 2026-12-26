@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ICONS } from '@/components/icons/registry';
 import { CONTINUE_TOOLS } from '@/components/image-workspace/continue-tools';
+import { continueTools } from '@/components/pdf-workspace/continue-tools';
 import {
   CALCULATOR_GROUPS,
   HUB_META,
@@ -146,6 +147,20 @@ describe('tool registry', () => {
       expect(target.icon).toBe(tool?.icon);
     }
     expect(CONTINUE_TOOLS.filter((t) => t.outside).map((t) => t.id)).toEqual(['jpg-to-pdf']);
+  });
+
+  it('sends new PDFs only to tools that exist and take PDFs, and never back to the same one', () => {
+    const ids = (from: string, count: number) => continueTools(from, count).map(({ id }) => id);
+    expect(ids('jpg-to-pdf', 1)).toEqual(['merge-pdf', 'split-pdf', 'compress-pdf', 'pdf-to-jpg']);
+    expect(ids('merge-pdf', 1)).not.toContain('merge-pdf');
+    // Split PDF works on one file at a time.
+    expect(ids('split-pdf', 3)).toEqual(['merge-pdf', 'compress-pdf', 'pdf-to-jpg']);
+    expect(ids('compress-pdf', 2)).toEqual(['merge-pdf', 'pdf-to-jpg']);
+    for (const target of continueTools('jpg-to-pdf', 1)) {
+      const tool = tools.find((t) => t.slug === target.id);
+      expect(tool?.category, target.id).toBe('pdf');
+      expect(target.icon).toBe(tool?.icon);
+    }
   });
 
   it('marks tools as new for 30 days after launch', () => {

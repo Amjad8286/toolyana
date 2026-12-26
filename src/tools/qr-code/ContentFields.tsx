@@ -8,9 +8,11 @@ export const KINDS: { value: ContentKind; label: string }[] = [
   { value: 'link', label: 'Link' },
   { value: 'text', label: 'Text' },
   { value: 'wifi', label: 'Wi-Fi' },
+  { value: 'whatsapp', label: 'WhatsApp' },
   { value: 'contact', label: 'Contact' },
   { value: 'email', label: 'Email' },
   { value: 'phone', label: 'Phone' },
+  { value: 'sms', label: 'SMS' },
   { value: 'upi', label: 'UPI payment' },
   { value: 'product', label: 'Product code' },
 ];
@@ -72,6 +74,20 @@ const LINES: { [K in ContentKind]: readonly Line<Exclude<keyof Fields[K], Choice
   phone: [
     { key: 'number', label: 'Phone number', placeholder: '+91 98765 43210', keyboard: 'tel' },
   ],
+  whatsapp: [
+    {
+      key: 'number',
+      label: 'WhatsApp number',
+      placeholder: '+91 98765 43210',
+      hint: 'With + and the country code.',
+      keyboard: 'tel',
+    },
+    { key: 'message', label: 'Message (optional)', capitals: 'sentences', rows: 3 },
+  ],
+  sms: [
+    { key: 'number', label: 'Phone number', placeholder: '+91 98765 43210', keyboard: 'tel' },
+    { key: 'message', label: 'Message (optional)', capitals: 'sentences', rows: 3 },
+  ],
   upi: [
     { key: 'id', label: 'UPI ID', placeholder: 'name@bank', keyboard: 'email' },
     { key: 'name', label: 'Name of the person or business', capitals: 'words' },
@@ -110,6 +126,9 @@ const ABOUT: { [K in ContentKind]?: ReactNode } = {
   text: 'The shorter the text, the easier the code is to scan.',
   wifi: 'Anyone who scans the code can read the password. For visitors, a guest network is safer.',
   contact: 'Add only what people need. Each line makes the code denser and harder to scan.',
+  whatsapp:
+    'Your message is typed in for whoever scans the code, and they press Send. Anyone who scans it can see the number.',
+  sms: 'Your message is typed in for whoever scans the code, and they press Send. Their operator may charge for it.',
   upi: 'Before you print it, scan it with a UPI app and check the name and the amount.',
   product: (
     <>

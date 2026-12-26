@@ -5,7 +5,6 @@ import {
   DEFAULT_SETTINGS,
   detailOf,
   doneSummary,
-  eachOnce,
   imageJobs,
   noteFor,
   planImages,
@@ -40,17 +39,6 @@ const state = (items: PagesItem[], settings: Partial<ImageSettings> = {}): Image
   run: { status: 'idle' },
   undo: null,
   notice: null,
-});
-
-describe('eachOnce', () => {
-  it('takes a page once, in the order of the pages, however they were typed', () => {
-    expect(eachOnce([4, 0, 1, 4, 0], 9)).toEqual([0, 1, 4]);
-  });
-
-  it('knows when that is all of them', () => {
-    expect(eachOnce([2, 1, 0, 1], 3)).toBeNull();
-    expect(eachOnce(null, 3)).toBeNull();
-  });
 });
 
 describe('imageJobs', () => {

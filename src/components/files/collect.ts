@@ -10,6 +10,8 @@
 export interface Incoming {
   file: File;
   fromFolder: boolean;
+  /** What opens it, when it comes from another tool that knows. In memory only. */
+  password?: string;
 }
 
 /** Folders deeper than this are not opened (a dropped home folder, a link loop). */

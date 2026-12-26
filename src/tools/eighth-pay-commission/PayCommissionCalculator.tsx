@@ -31,7 +31,7 @@ import {
   Segmented,
   SelectField,
 } from '@/components/ui/fields';
-import { countChanged } from '@/lib/calculator/changed';
+import { countChanged, hasProblem } from '@/lib/calculator/changed';
 import { localIsoDate } from '@/lib/calculator/effective';
 import { formatDate, formatNumber } from '@/lib/calculator/format';
 import {
@@ -235,7 +235,10 @@ export default function PayCommissionCalculator() {
               )}
             </fieldset>
 
-            <MoreOptions changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}>
+            <MoreOptions
+              changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}
+              problem={hasProblem(errors, MORE_OPTIONS)}
+            >
               <NumberField
                 id="pay-da-assumption"
                 label={`${employee ? 'DA' : 'Dearness relief'} from ${ASSUMED_FROM}, assumed`}

@@ -104,3 +104,6 @@ export function setPages(
 /** Whether the list is simply every page in order. */
 export const isWhole = (pages: readonly number[], pageCount: number) =>
   pages.length === pageCount && pages.every((page, i) => page === i);
+
+/** The list without its repeats, in the order of the pages. */
+export const eachOnce = (pages: readonly number[]) => [...new Set(pages)].sort((a, b) => a - b);

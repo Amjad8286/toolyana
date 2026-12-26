@@ -5,7 +5,8 @@ import { readUrl } from './url';
 
 /**
  * What a QR code holds. Each kind has its own way of writing, which phones know:
- * - Wi-Fi, email, phone: https://github.com/zxing/zxing/wiki/Barcode-Contents
+ * - Wi-Fi, email, phone, SMS: https://github.com/zxing/zxing/wiki/Barcode-Contents
+ * - WhatsApp: https://faq.whatsapp.com/5913398998672934
  * - contacts: vCard 3.0, https://www.rfc-editor.org/rfc/rfc2426
  * - UPI payments: NPCI's linking specification
  * - products: GS1 Digital Link, https://ref.gs1.org/standards/digital-link/
@@ -13,6 +14,7 @@ import { readUrl } from './url';
 const FULL_ADDRESS = 'Enter a full web address, such as example.com/menu.';
 const FULL_EMAIL = 'Enter an email address, such as name@example.com.';
 const FULL_PHONE = 'Enter a phone number, such as +91 98765 43210.';
+const FULL_WHATSAPP = 'Start with + and the country code, such as +91 98765 43210.';
 
 const isEmail = (typed: string) => /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(typed);
 
@@ -21,6 +23,20 @@ function readPhone(typed: string): string | null {
   const number = typed.replace(/[\s().\u2010-\u2015/-]/g, '');
   return /^\+?\d{3,20}$/.test(number) ? number : null;
 }
+
+/** A number with its country code, as + and digits, or null. "00" and "(0)" are for dialling only. */
+function readInternational(typed: string): string | null {
+  const number = readPhone(typed.trim().replace('(0)', '').replace(/^00/, '+'));
+  return number && /^\+[1-9]\d{7,14}$/.test(number) ? number : null;
+}
+
+/** Short numbers, such as 112, have no other form. */
+const abroadNotes = (number: string) =>
+  number.startsWith('+') || number.length < 7
+    ? []
+    : ['Start with + and the country code, and it works from other countries too.'];
+
+const messageOf = (typed: string) => typed.trim().replace(/\r\n?/g, '\n');
 
 /** "Asha Rao" as a part of a file's name. */
 const named = (...parts: string[]) =>
@@ -133,11 +149,31 @@ const READERS: { [K in ContentKind]: (fields: Fields[K]) => Content } = {
       text: `tel:${number}`,
       says: `Calls ${number}`,
       name: 'qr-phone',
-      // Short numbers, such as 112, have no other form.
-      notes:
-        number!.startsWith('+') || number!.length < 7
-          ? []
-          : ['Start with + and the country code, and it works from other countries too.'],
+      notes: abroadNotes(number!),
+    }));
+  },
+
+  whatsapp(fields) {
+    const number = readInternational(fields.number);
+    const message = messageOf(fields.message);
+    return made({ number: number ? undefined : FULL_WHATSAPP }, () => ({
+      text:
+        `https://wa.me/${number!.slice(1)}` +
+        (message ? `?text=${encodeURIComponent(message)}` : ''),
+      says: `Opens a WhatsApp chat with ${number}${message ? ', with your message typed in' : ''}`,
+      name: 'qr-whatsapp',
+    }));
+  },
+
+  sms(fields) {
+    const number = readPhone(fields.number);
+    const message = messageOf(fields.message);
+    return made({ number: number ? undefined : FULL_PHONE }, () => ({
+      // Phones take all that follows the second colon as it is.
+      text: `SMSTO:${number}${message ? `:${message}` : ''}`,
+      says: `Starts a text message to ${number}`,
+      name: 'qr-sms',
+      notes: abroadNotes(number!),
     }));
   },
 

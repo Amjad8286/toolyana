@@ -128,6 +128,7 @@ export class Workspace<F, O, S> {
       load: { status: 'reading' },
       options,
     }));
+    this.know(...taken.flatMap(({ password }) => password ?? []));
     this.finishUndo();
     if (!multiple) this.state.items.forEach((item) => this.release(item));
     this.edit({
@@ -324,9 +325,14 @@ export class Workspace<F, O, S> {
     return null;
   }
 
+  /** Keeps passwords to try on the files that come next. */
+  private know(...passwords: string[]) {
+    this.passwords = [...new Set([...passwords, ...this.passwords])];
+  }
+
   /** A password that opened one file is tried on the others, without a word if it doesn't fit. */
   private shareWithOthers(password: string) {
-    this.passwords = [password, ...this.passwords.filter((p) => p !== password)];
+    this.know(password);
     for (const item of this.state.items) {
       if (item.load.status !== 'locked') continue;
       const controller = new AbortController();

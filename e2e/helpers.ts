@@ -4,7 +4,7 @@ import { expect, type BrowserContext, type Locator, type Page } from '@playwrigh
 import { readImageInfo } from '../src/lib/image/sniff';
 
 /** What the button that opens the file picker is called. */
-type Chooser = 'Choose images' | 'Choose PDFs' | 'Choose a PDF';
+type Chooser = 'Choose images' | 'Choose PDFs' | 'Choose a PDF' | 'Add more';
 
 /**
  * Waits until React has hydrated the workspace and run its effects, so its click handlers and

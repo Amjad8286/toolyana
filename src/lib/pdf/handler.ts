@@ -116,6 +116,7 @@ const MOST_OF_FILE = 0.98;
 async function makeSmaller(
   source: PdfSource,
   settings: CompressSettings,
+  maxBytes: number,
   port: MessagePort,
   onProgress: OnProgress,
 ): Promise<Smaller> {
@@ -126,7 +127,10 @@ async function makeSmaller(
     onProgress,
   );
   const file = toBlob(parts);
-  return { file: file.size <= source.file.size * MOST_OF_FILE ? file : null, ...counts };
+  const before = source.file.size;
+  const worthIt =
+    file.size <= before * MOST_OF_FILE || (before > maxBytes && file.size <= maxBytes);
+  return { file: worthIt ? file : null, ...counts };
 }
 
 export async function handlePdfRequest(
@@ -146,8 +150,9 @@ export async function handlePdfRequest(
       case 'images':
         return { type: 'made', files: await fromImages(request.images, onProgress) };
       case 'compress': {
-        const { source, settings, port } = request;
-        return { type: 'compressed', ...(await makeSmaller(source, settings, port, onProgress)) };
+        const { source, settings, maxBytes = 0, port } = request;
+        const smaller = await makeSmaller(source, settings, maxBytes, port, onProgress);
+        return { type: 'compressed', ...smaller };
       }
     }
   } catch (error) {

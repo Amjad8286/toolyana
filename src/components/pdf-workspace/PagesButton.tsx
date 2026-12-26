@@ -9,14 +9,16 @@ export function PagesButton({
   item: { id, file, password, load, options },
   label,
   hint,
+  once,
   onSave,
 }: {
   item: PagesItem;
   /** Above the field in the dialog: "Pages to use". */
   label: string;
   hint: string;
-  /** `total`: how many pages the file has. */
-  onSave: (pages: number[] | null, total: number) => void;
+  /** Take a page once however often it is typed, in the order of the file. */
+  once?: boolean;
+  onSave: (pages: number[] | null) => void;
 }) {
   const [choosing, setChoosing] = useState(false);
   if (load.status !== 'ready') return null;
@@ -41,7 +43,8 @@ export function PagesButton({
           pages={options.pages}
           label={label}
           hint={hint}
-          onSave={(pages) => onSave(pages, sizes.length)}
+          once={once}
+          onSave={onSave}
           onClose={() => setChoosing(false)}
         />
       )}

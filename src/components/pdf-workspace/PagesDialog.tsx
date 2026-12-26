@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { IconButton } from '@/components/ui/IconButton';
 import type { PdfFacts } from '@/lib/pdf/open';
-import { formatPages, isWhole } from '@/lib/pdf/ranges';
+import { eachOnce, formatPages, isWhole } from '@/lib/pdf/ranges';
 import type { PageSource } from './PagePicture';
 import { PagesField, PagesGrid, pagesIn } from './PagesPicker';
 import { PAGES, count } from './words';
@@ -17,6 +17,7 @@ export function PagesDialog({
   pages,
   label,
   hint,
+  once = false,
   onSave,
   onClose,
 }: {
@@ -27,6 +28,8 @@ export function PagesDialog({
   pages: readonly number[] | null;
   label: string;
   hint: string;
+  /** Take a page once however often it is typed, in the order of the file. */
+  once?: boolean;
   onSave: (pages: number[] | null) => void;
   /** It has closed. Take it off the page. */
   onClose: () => void;
@@ -34,7 +37,8 @@ export function PagesDialog({
   const titleId = useId();
   const [open, setOpen] = useState(true);
   const [text, setText] = useState(() => formatPages(pages ?? sizes.map((_, page) => page)));
-  const { pages: chosen, error } = pagesIn(text, sizes.length);
+  const { pages: typed, error } = pagesIn(text, sizes.length);
+  const chosen = once ? eachOnce(typed) : typed;
   const ready = !error && chosen.length > 0;
 
   return (

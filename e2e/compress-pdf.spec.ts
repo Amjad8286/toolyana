@@ -202,6 +202,60 @@ test('a file that can’t get smaller comes back as it was, and the page says wh
   expect(Buffer.from(bytes).equals(locked.buffer)).toBe(true);
 });
 
+const bySize = async (page: Page, size: string) => {
+  await page.getByRole('radio', { name: 'File size' }).click();
+  await page.getByRole('radio', { name: size, exact: true }).click();
+};
+
+test('a scan fits under the size that is asked for, and is as sharp as that allows', async ({
+  page,
+}) => {
+  const scan = await scannedPdf(3);
+  await choosePdfs(page, [scan]);
+  await bySize(page, '500 KB');
+  await compress(page);
+  await expect(page.getByRole('heading', { name: 'Your PDF is under 500 KB' })).toBeFocused();
+  const large = (await download(page, 'Download')).bytes;
+  expect(large.length).toBeLessThanOrEqual(500_000);
+  expect(await texts(large)).toHaveLength(3);
+
+  await page.getByRole('button', { name: 'Change something' }).click();
+  await page.getByRole('radio', { name: 'Custom', exact: true }).click();
+  const size = page.getByRole('spinbutton', { name: 'Size' });
+  await size.fill('5');
+  await expect(page.getByText('Enter a size from 10 to 50,000 KB.').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Compress PDF', exact: true })).toBeDisabled();
+  await size.fill('150');
+  await compress(page);
+  await expect(page.getByRole('heading', { name: 'Your PDF is under 150 KB' })).toBeVisible();
+  const small = (await download(page, 'Download')).bytes;
+  expect(small.length).toBeLessThanOrEqual(150_000);
+  // The larger limit left more of the pictures.
+  expect(sizeOf(jpgs(large)[0]!)!.width!).toBeGreaterThan(sizeOf(jpgs(small)[0]!)!.width!);
+});
+
+test('a size that can’t be reached is said plainly, and a small file is left alone', async ({
+  page,
+}) => {
+  // Its attachment can't be packed any tighter.
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < 2; i++) doc.addPage([200, 200]);
+  await doc.attach(noise(300_000), 'noise.bin');
+  const full = asPdf('full.pdf', await doc.save());
+  await choosePdfs(page, [full, asPdf('ten.pdf', await readFile(pdfPath('ten.pdf')))]);
+  await bySize(page, '200 KB');
+  await page.getByRole('button', { name: 'Compress 2 PDFs' }).click();
+  await expect(
+    page.getByRole('heading', { name: '1 of your 2 PDFs is under 200 KB' }),
+  ).toBeVisible();
+  const rows = page.getByRole('list', { name: 'Results' }).getByRole('listitem');
+  await expect(rows.nth(0)).toContainText(
+    'Still over 200 KB: it has no large pictures to make smaller. With Split PDF you can keep only the pages you need.',
+  );
+  await expect(rows.nth(1)).toContainText('It was under 200 KB already, so nothing was changed.');
+  await expect(rows.nth(1)).toContainText('ten.pdf');
+});
+
 test('several files go one after another, and into one ZIP', async ({ page }) => {
   const scan = await scannedPdf(2);
   await choosePdfs(page, [scan, longPdf(3), await scannedPdf(1)]);
@@ -229,6 +283,8 @@ test('several files go one after another, and into one ZIP', async ({ page }) =>
 
 test('Cancel stops it, and it can start again', async ({ page }) => {
   await choosePdfs(page, [await scannedPdf(16, 'long-scan.pdf')]);
+  // This takes three runs, so a fast computer isn't done before Cancel is pressed.
+  await bySize(page, '500 KB');
   await compress(page);
   await expect(page.getByRole('progressbar').first()).toHaveAttribute('aria-valuenow', /^[1-9]/);
   await page.getByRole('button', { name: 'Cancel' }).click();
@@ -237,6 +293,7 @@ test('Cancel stops it, and it can start again', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Remove long-scan.pdf' }).click();
   await choosePdfs(page, [await scannedPdf()]);
+  await page.getByRole('radio', { name: 'Level' }).click();
   await compress(page);
   await expect(ready(page)).toBeVisible();
 });

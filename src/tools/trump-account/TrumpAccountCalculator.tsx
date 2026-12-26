@@ -23,7 +23,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { ExternalLink } from '@/components/ui/ExternalLink';
 import { Checkbox, MoneyField, NumberField, SelectField } from '@/components/ui/fields';
-import { countChanged } from '@/lib/calculator/changed';
+import { countChanged, hasProblem } from '@/lib/calculator/changed';
 import { formatPercent } from '@/lib/calculator/format';
 import {
   BIRTH_YEARS,
@@ -118,7 +118,10 @@ export default function TrumpAccountCalculator() {
               }
               hint={`Before inflation. You also see ${SPREAD} points lower and higher.`}
             />
-            <MoreOptions changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}>
+            <MoreOptions
+              changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}
+              problem={hasProblem(errors, MORE_OPTIONS)}
+            >
               <MoneyField
                 id="trump-gift"
                 label="One-time gift from a charity or state"

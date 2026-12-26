@@ -360,6 +360,38 @@ test('salary: a copied link carries the inputs and nothing else', async ({ page 
   await expect(other).toHaveURL(new RegExp(`/tools/${SALARY}/$`));
 });
 
+const BILLIONS = '99999999999999';
+/** Every closed section: a field in it, and a figure that the field refuses. */
+const CLOSED: [slug: string, title: string, field: string, wrong: string][] = [
+  [GST, 'More options', '#gst-quantity', '0'],
+  [SALARY, 'Old regime deductions', '#sal-rent', BILLIONS],
+  [SALARY, 'More options', '#sal-hra', '150'],
+  [PAY, 'More options', '#pay-new-da', '900'],
+  [LLM, 'Cache writes and rupees', '#llm-write', '150'],
+  [ROOF, 'Building size', '#roof-waste', '900'],
+  [TIPS, 'Other deductions', '#tips-car', BILLIONS],
+  [TIPS, 'More options', '#tips-other', BILLIONS],
+  [CAR, 'More options', '#car-other', BILLIONS],
+  [SENIOR, 'More options', '#senior-other', BILLIONS],
+  [TRUMP, 'More options', '#trump-inflation', '150'],
+];
+
+test('a closed section says when a field inside needs fixing', async ({ page }) => {
+  for (const [slug, title, field, wrong] of CLOSED) {
+    await test.step(`${slug}: ${title}`, async () => {
+      await page.goto(`/tools/${slug}/`);
+      await waitForHydration(page, field);
+      const summary = page.locator('[data-calculator] summary', { hasText: title });
+      await expect(summary).not.toContainText('Needs fixing');
+      await summary.click();
+      await page.locator(field).fill(wrong);
+      await summary.click();
+      await expect(page.locator(field)).toBeHidden();
+      await expect(summary).toContainText('Needs fixing');
+    });
+  }
+});
+
 test('the hub keeps the salary figures while switching', async ({ page }) => {
   await page.goto(`/calculators/?tool=${SALARY}`);
   await salaryReady(page);

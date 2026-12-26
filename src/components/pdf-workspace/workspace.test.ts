@@ -139,6 +139,18 @@ describe('files', () => {
 });
 
 describe('passwords', () => {
+  it('come along with files from another tool, and open them', async () => {
+    const { workspace, loads } = setUp();
+    workspace.replace([
+      { file: new File(['ok'], 'a.pdf'), fromFolder: false },
+      { file: new File(['secret1'], 'b.pdf'), fromFolder: false, password: 'secret1' },
+      { file: new File(['secret2'], 'c.pdf'), fromFolder: false },
+    ]);
+    await settled(workspace);
+    expect(loads()).toEqual(['ready', 'ready', 'locked']);
+    expect(workspace.getState().items[1]!.password).toBe('secret1');
+  });
+
   it('open a locked file, or say they’re wrong', async () => {
     const { workspace, add, id } = setUp();
     await add(['a.pdf', 'secret1']);

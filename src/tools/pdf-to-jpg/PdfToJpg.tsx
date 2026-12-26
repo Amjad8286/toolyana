@@ -23,7 +23,6 @@ import { saveImages } from './images';
 import {
   DEFAULT_SETTINGS,
   doneSummary,
-  eachOnce,
   planImages,
   sizeHint,
   zipName,
@@ -49,9 +48,9 @@ function PdfFiles({ workspace, state: { items } }: Part) {
             item={item}
             label="Pages to save"
             hint="Type them, or click the pages below."
-            onSave={(pages, total) =>
-              workspace.setOptions(item.id, { pages: eachOnce(pages, total) })
-            }
+            // Saved a second time, a page would only give the same picture.
+            once
+            onSave={(pages) => workspace.setOptions(item.id, { pages })}
           />
         </FileRow>
       ))}

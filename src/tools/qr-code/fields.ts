@@ -15,6 +15,8 @@ export interface Fields {
   };
   email: { to: string; subject: string; body: string };
   phone: { number: string };
+  whatsapp: { number: string; message: string };
+  sms: { number: string; message: string };
   upi: { id: string; name: string; amount: string; note: string };
   /** `expiry` is a date as a date field gives it: 2027-12-31. */
   product: { gtin: string; site: string; batch: string; serial: string; expiry: string };
@@ -57,6 +59,8 @@ export const EMPTY: Fields = {
   },
   email: { to: '', subject: '', body: '' },
   phone: { number: '' },
+  whatsapp: { number: '', message: '' },
+  sms: { number: '', message: '' },
   upi: { id: '', name: '', amount: '', note: '' },
   product: { gtin: '', site: '', batch: '', serial: '', expiry: '' },
 };

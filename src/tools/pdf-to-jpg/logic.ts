@@ -29,13 +29,6 @@ export type ImagesState = State<PdfFacts, PagesOption, ImageSettings>;
 const NAMES = { jpeg: 'JPG', png: 'PNG' } as const;
 const ENDINGS = { jpeg: 'jpg', png: 'png' } as const;
 
-/** A choice of pages without its repeats, in the order of the pages; null if it's all of them. */
-export function eachOnce(pages: readonly number[] | null, total: number): number[] | null {
-  // Saved a second time, a page would only give the same picture.
-  const once = [...new Set(pages)].sort((a, b) => a - b);
-  return pages && once.length < total ? once : null;
-}
-
 export interface ImageJob {
   source: PdfSource;
   pages: readonly number[];

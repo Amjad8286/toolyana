@@ -145,9 +145,9 @@ What the roadmap left open, and what was decided. “Cost” says what is lost, 
 
 ## Left for later
 
-- The calculators from before this work don't show “Needs fixing” on a closed section that hides a mistake, and can miss text typed before the page's code has loaded.
-- gpt-tokenizer (MIT, in the LLM cost calculator since before this work) isn't on the licences page.
+Some of the first list was done on 26 December 2026: see [the follow-ups](2026-12-26-tool-follow-ups.md).
+
+- The calculators from before this work can miss text typed before the page's code has loaded.
 - The salary calculator's note above ₹12 lakh and the help texts quote limits as text. The README's Budget steps say where.
-- PDF to JPG's page dialog counts a page typed twice, though it is saved once.
 - “EAN-13” can break at its hyphen in a narrow box.
-- Ideas: a target size in Compress PDF, “Continue with” between the PDF tools, PNG barcodes in whole printer dots, WhatsApp and SMS QR codes, label sheets, a new order for “Popular tools”.
+- Ideas: PNG barcodes in whole printer dots, label sheets, a new order for “Popular tools”.

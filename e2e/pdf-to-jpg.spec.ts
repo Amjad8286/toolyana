@@ -39,8 +39,9 @@ test('saves the chosen pages at the chosen resolution', async ({ page }) => {
   await choosePdfs(page, [pdfPath('ten.pdf'), pdfPath('signed.pdf')]);
   await page.getByRole('button', { name: 'Choose pages of ten.pdf' }).click();
   await page.getByRole('textbox', { name: 'Pages to save' }).fill('9-10, 2, 9');
-  await page.getByRole('button', { name: 'Use 4 pages' }).click();
-  // A page typed twice is saved once.
+  // A page typed twice is saved once, and counted once.
+  await expect(page.getByText('3 pages of 10')).toBeVisible();
+  await page.getByRole('button', { name: 'Use 3 pages' }).click();
   await expect(page.getByText('Pages 2, 9-10 (3 of 10)')).toBeVisible();
   await expect(page.getByText('The first page becomes 1,240 × 1,754 pixels.')).toBeVisible();
   await page.getByRole('button', { name: 'Save 4 pages as JPG' }).click();

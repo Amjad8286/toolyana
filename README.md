@@ -140,12 +140,13 @@ The same rule holds: no file, file name, page or password leaves the device. `e2
   - The page hands each picture to the image engine, for MozJPEG, over a line that `line.ts` holds open to the PDF worker. The tool passes its picture shrinker in, so Merge and Split don't load the image engine.
   - Pictures in printing inks (CMYK) stay in the PDF worker: browsers can't save them. `inks.ts` reads them with PDF.js's JPG decoder, which loads only then, and writes them itself.
   - A file that wouldn't get 2% smaller comes back byte for byte as it was, with the reason on its row.
+  - For a size limit, `limit.ts` in the tool has seven steps from gentle to strong and finds the gentlest that fits, in three runs at most. 1 KB is 1,000 bytes there, so the file fits whichever way a form counts.
 - **PDF to JPG** draws whole pages with PDF.js (`export.ts`), which reads the file in its worker but draws on the page, in short steps, so the page keeps responding. The work goes on when the tab is hidden. `density.ts` writes the resolution into each file, because print shops and upload forms go by it.
 - `src/lib/pdf/pdfjs.ts` and `thumbnails.ts` draw the small page pictures with [PDF.js](https://github.com/mozilla/pdf.js), which reads only the parts of a file it needs. Its worker, character maps, fonts and decoders are served from `/pdfjs/<version>/`, where `scripts/pdfjs-assets.mjs` puts them before `dev` and `build`.
 - Neither library is in the first page load. pdf-lib comes with the first file, PDF.js with the first page to draw.
 - Limits: 500 MB for a PDF and 50 MB for an image, with a warning above 500 MB in all.
 
-**Adding a PDF tool.** Write a `PdfTool` (`src/components/pdf-workspace/tool.ts`): its words, a `Workspace` with what reading a file gives, a `plan` that says what the button would do (or why it can't) and makes the files, and the `Files` and `Options` parts of the page. Then render `<PdfWorkspace tool={...} />` and register it like any other tool. An image tool's results reach a tool outside the image workspace through `src/components/files/handoff.ts`: see `outside` in `continue-tools.ts`.
+**Adding a PDF tool.** Write a `PdfTool` (`src/components/pdf-workspace/tool.ts`): its words, a `Workspace` with what reading a file gives, a `plan` that says what the button would do (or why it can't) and makes the files, and the `Files` and `Options` parts of the page. Then render `<PdfWorkspace tool={...} />` and register it like any other tool. An image tool's results reach a tool outside the image workspace through `src/components/files/handoff.ts`: see `outside` in `src/components/image-workspace/continue-tools.ts`. New PDFs go on to the tools listed in `src/components/pdf-workspace/continue-tools.ts`, with their passwords if they are still locked.
 
 **Updating the libraries.** `npm install <library>@latest`, then `npm test`. The tests read results back with PDF.js, never with pdf-lib, and stop at anything that needs a decision: a new folder or font inside PDF.js, or a licence text that changed (copy it into `public/licenses/`). PDF.js also ships Liberation Sans, under the GPL, and QuickJS, which runs scripts inside forms. `pdfjs-assets.mjs` leaves both out. Then run the PDF specs in `e2e/`.
 
@@ -159,7 +160,7 @@ The same rule holds: nothing typed into a code, and no logo, leaves the device.
 
 - [bwip-js](https://github.com/metafloor/bwip-js) works out the squares and the bars, and nothing else of it is used. The pages import its encoder file directly, once as `?qr` and once as `?bars`, so that each page loads only its own kinds (22 and 36 KB). The library doesn't document that file, so `package.json` pins its version.
 - `src/lib/codes/drawing.ts` turns a code into shapes. The picture on the page, the SVG and the PNG are all drawn from them, so what is saved is what was shown. Both files carry their real size.
-- `src/tools/qr-code/`: `content.ts` writes each kind of content (link, Wi-Fi, contact, email, phone, UPI, GS1 Digital Link) the way phones read it, `matrix.ts` picks the size and how much of the code can be repaired, and `colors.ts` warns about colours that scanners can't tell apart.
+- `src/tools/qr-code/`: `content.ts` writes each kind of content (link, Wi-Fi, WhatsApp, contact, email, phone, SMS, UPI, GS1 Digital Link) the way phones read it, `matrix.ts` picks the size and how much of the code can be repaired, and `colors.ts` warns about colours that scanners can't tell apart.
 - `src/tools/barcode/`: `kinds.ts` holds the sizes of the [GS1 General Specifications](https://ref.gs1.org/standards/genspecs/), and `draw.ts` draws to them. `logic.ts` and `gs1.ts` read what was typed, say in plain words what is wrong, and offer a fix. The digits under the bars are outlines of Roboto (`glyphs.ts`), so they look the same in every program.
 - Neither tool issues product numbers, and their pages say so: those come from GS1.
 
@@ -266,8 +267,8 @@ The dates in the entry decide what the figures are called. A report alone is "re
 13. Drag a PDF, then an image in JPG to PDF, by its grip with a finger. The page scrolls only near the top and bottom edges.
 14. Open a finished PDF in a new tab, share it, and download it. It should open in Files.
 15. PDF to JPG at 300 DPI with a PDF of 50 pages or more. The bar keeps moving and the tab doesn't reload. Share should offer Save Images.
-16. Compress PDF with a long scan at Medium. It should end up less than half the size and stay readable, and Cancel should stop it at once.
-17. Make a Wi-Fi, a contact and a UPI code, and scan each from the screen with another phone's camera. It should offer to join the network, save the contact, and show the right name and amount in a UPI app.
+16. Compress PDF with a long scan at Medium. It should end up less than half the size and stay readable, and Cancel should stop it at once. Then choose File size and 500 KB: the heading should say whether it fits.
+17. Make a Wi-Fi, a contact, a WhatsApp, an SMS and a UPI code, and scan each from the screen with another phone's camera. It should offer to join the network, save the contact, and show the right name and amount in a UPI app.
 18. In both code tools, Copy image and paste it into Notes, then Share it. Print an EAN-13 at 100%: with its empty edges it should be 37.3 mm wide, and a shop scanner or a scanning app should read it.
 
 ## Design system

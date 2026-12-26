@@ -20,7 +20,7 @@ const MARKERS: Record<string, string> = {
   'llm-token-cost-calculator': 'Count the tokens in a prompt',
   'roof-pitch-calculator': 'Common roof pitches',
   'image-resizer': 'Use 300 for print',
-  'image-compressor': 'Largest file size',
+  'image-compressor': 'Each image gets as close to this size',
   'image-converter': 'At 90%, most photos look the same',
   'heic-to-jpg': 'At 90%, most photos look the same',
   'webp-to-jpg': 'At 90%, most photos look the same',

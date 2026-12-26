@@ -21,7 +21,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { FieldLabel } from '@/components/ui/FieldLabel';
 import { ChoiceChips, NumberField, Segmented, TextField } from '@/components/ui/fields';
-import { countChanged } from '@/lib/calculator/changed';
+import { countChanged, hasProblem } from '@/lib/calculator/changed';
 import { encodeState } from '@/lib/calculator/hash-state';
 import { formatNumber } from '@/lib/calculator/format';
 import {
@@ -302,7 +302,11 @@ export default function RoofPitchCalculator() {
               </div>
             )}
 
-            <MoreOptions title="Building size" changed={countChanged(state, EXAMPLE, BUILDING)}>
+            <MoreOptions
+              title="Building size"
+              changed={countChanged(state, EXAMPLE, BUILDING)}
+              problem={hasProblem(errors, BUILDING)}
+            >
               <div>
                 <FieldLabel
                   id="roof-shape"

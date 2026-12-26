@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countChanged } from './changed';
+import { countChanged, hasProblem } from './changed';
 
 const defaults = { quantity: 1 as number | '', discount: 0 as number | '', lines: [] as number[] };
 
@@ -29,5 +29,18 @@ describe('countChanged', () => {
 
   it('treats an emptied field as changed', () => {
     expect(countChanged({ ...defaults, quantity: '' }, defaults, ['quantity'])).toBe(1);
+  });
+});
+
+describe('hasProblem', () => {
+  const errors: { discount?: string; rate?: string } = { discount: 'Enter a discount up to ₹100.' };
+
+  it('is true when one of the fields asked about has a mistake', () => {
+    expect(hasProblem(errors, ['rate', 'discount'])).toBe(true);
+  });
+
+  it('leaves mistakes elsewhere alone', () => {
+    expect(hasProblem(errors, ['rate'])).toBe(false);
+    expect(hasProblem({ ...errors, rate: undefined }, ['rate'])).toBe(false);
   });
 });

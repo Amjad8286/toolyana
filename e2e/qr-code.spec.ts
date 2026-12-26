@@ -58,6 +58,18 @@ const CONTENTS: { type: string; typed: Record<string, string>; text: string; nam
     name: 'qr-phone',
   },
   {
+    type: 'WhatsApp',
+    typed: { 'WhatsApp number': '+91 98765 43210', 'Message (optional)': 'Table 4 & tea' },
+    text: 'https://wa.me/919876543210?text=Table%204%20%26%20tea',
+    name: 'qr-whatsapp',
+  },
+  {
+    type: 'SMS',
+    typed: { 'Phone number': '+91 98765 43210', 'Message (optional)': 'Order: 2 × tea\nThanks' },
+    text: 'SMSTO:+919876543210:Order: 2 × tea\nThanks',
+    name: 'qr-sms',
+  },
+  {
     type: 'UPI payment',
     typed: {
       'UPI ID': 'asha@okbank',

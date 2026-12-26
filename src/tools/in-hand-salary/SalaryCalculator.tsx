@@ -24,7 +24,7 @@ import { Alert } from '@/components/ui/Alert';
 import { cx } from '@/components/ui/cx';
 import { FieldLabel } from '@/components/ui/FieldLabel';
 import { Checkbox, MoneyField, NumberField, Segmented, SelectField } from '@/components/ui/fields';
-import { countChanged } from '@/lib/calculator/changed';
+import { countChanged, hasProblem } from '@/lib/calculator/changed';
 import { localIsoDate } from '@/lib/calculator/effective';
 import { formatPercent } from '@/lib/calculator/format';
 import { REGIME_NAME, rupees } from '@/lib/india-tax/text';
@@ -297,12 +297,16 @@ export default function SalaryCalculator() {
               <MoreOptions
                 title="Old regime deductions, to compare"
                 changed={countChanged(state, EXAMPLE, OLD_OPTIONS)}
+                problem={hasProblem(errors, OLD_OPTIONS)}
               >
                 <OldRegimeFields state={state} update={update} errors={errors} result={result} />
               </MoreOptions>
             )}
 
-            <MoreOptions changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}>
+            <MoreOptions
+              changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}
+              problem={hasProblem(errors, MORE_OPTIONS)}
+            >
               <MoreFields state={state} update={update} errors={errors} />
             </MoreOptions>
           </InputsPanel>

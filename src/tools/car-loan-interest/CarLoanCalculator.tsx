@@ -33,7 +33,7 @@ import { Badge } from '@/components/ui/Badge';
 import { ExternalLink } from '@/components/ui/ExternalLink';
 import { FieldLabel } from '@/components/ui/FieldLabel';
 import { Checkbox, MoneyField, NumberField, Segmented, SelectField } from '@/components/ui/fields';
-import { countChanged } from '@/lib/calculator/changed';
+import { countChanged, hasProblem } from '@/lib/calculator/changed';
 import { formatPercent } from '@/lib/calculator/format';
 import { CHECKED, DEDUCTIONS, TAX_YEAR_LIST, yearRules, yearSources } from '@/lib/us-tax/rates';
 import { usd } from '@/lib/us-tax/text';
@@ -125,7 +125,10 @@ export default function CarLoanCalculator() {
             />
             <LoanFields state={state} update={update} errors={errors} />
             <Checks state={state} update={update} />
-            <MoreOptions changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}>
+            <MoreOptions
+              changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}
+              problem={hasProblem(errors, MORE_OPTIONS)}
+            >
               <DeductionFields
                 idPrefix="car"
                 itemized={state.itemized}

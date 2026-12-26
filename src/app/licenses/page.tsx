@@ -5,7 +5,7 @@ import { pageMetadata } from '@/lib/seo';
 export const metadata = pageMetadata({
   title: 'Open-source licences',
   description:
-    'The open-source libraries that Toolyana’s image, PDF, QR code and barcode tools use in your browser, with their licences and where to find their source code.',
+    'The open-source libraries that run in your browser when you use Toolyana’s tools, with their licences and links to where you can find their source code.',
   path: '/licenses/',
 });
 
@@ -142,6 +142,20 @@ const CODE_LIBRARIES: Library[] = [
   },
 ];
 
+const TOKEN_LIBRARIES: Library[] = [
+  {
+    name: 'gpt-tokenizer 4.1.2',
+    source: 'https://github.com/niieani/gpt-tokenizer',
+    use: 'Counts tokens in the LLM cost calculator. It is made from OpenAI’s tiktoken, whose o200k_base list of tokens it uses.',
+    licence: (
+      <>
+        Copyright (c) 2023-2024 Bazyli Brzoska. tiktoken: Copyright (c) 2022 OpenAI, Shantanu Jain.
+        MIT License: {text('gpt-tokenizer.txt', 'licence texts')}.
+      </>
+    ),
+  },
+];
+
 const SHARED_LIBRARIES: Library[] = [
   {
     name: 'client-zip',
@@ -167,11 +181,11 @@ function Libraries({ list }: { list: Library[] }) {
 
 export default function LicensesPage() {
   return (
-    <PageShell title="Open-source licences" updated="25 December 2026">
+    <PageShell title="Open-source licences" updated="26 December 2026">
       <p>
-        The image, PDF, QR code and barcode tools are built with the open-source libraries below.
-        Like the rest of each tool, they run in your browser and are served from this site. Thank
-        you to everyone who makes them.
+        The image, PDF, QR code and barcode tools, and the LLM cost calculator’s token counter, are
+        built with the open-source libraries below. Like the rest of each tool, they run in your
+        browser and are served from this site. Thank you to everyone who makes them.
       </p>
 
       <h2>HEIC photos: heic-to, libheif and libde265</h2>
@@ -197,6 +211,9 @@ export default function LicensesPage() {
 
       <h2>QR codes and barcodes</h2>
       <Libraries list={CODE_LIBRARIES} />
+
+      <h2>LLM cost calculator</h2>
+      <Libraries list={TOKEN_LIBRARIES} />
 
       <h2>Image, PDF and barcode tools</h2>
       <Libraries list={SHARED_LIBRARIES} />

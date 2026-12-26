@@ -11,7 +11,9 @@ export function formatBytes(bytes: number): string {
 /** How much smaller a new file is than the old one, in whole percent; negative when it grew. */
 export function savedPercent(before: number, after: number): number {
   if (before <= 0) return 0;
-  return Math.round((1 - after / before) * 100);
+  const saved = Math.round((1 - after / before) * 100);
+  // Something is left, so a file is never all of it smaller.
+  return after > 0 ? Math.min(saved, 99) : saved;
 }
 
 /** "24.3 MB → 3.1 MB, 87% smaller". */

@@ -31,7 +31,7 @@ import { useCalculatorState } from '@/components/calculator/useCalculatorState';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Checkbox, NumberField } from '@/components/ui/fields';
-import { countChanged } from '@/lib/calculator/changed';
+import { countChanged, hasProblem } from '@/lib/calculator/changed';
 import { CHECKED, DEDUCTIONS, yearRules, yearSources, type TaxYear } from '@/lib/us-tax/rates';
 import { usd, usDate } from '@/lib/us-tax/text';
 import {
@@ -139,7 +139,10 @@ export default function SeniorDeductionCalculator() {
               more="It takes in pensions, IRA and 401(k) withdrawals, and only the taxable part of your Social Security."
               hint="Adjusted gross income, for most people. Count only the taxable part of Social Security."
             />
-            <MoreOptions changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}>
+            <MoreOptions
+              changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}
+              problem={hasProblem(errors, MORE_OPTIONS)}
+            >
               <DeductionFields
                 idPrefix="senior"
                 itemized={state.itemized}

@@ -1,6 +1,8 @@
 import { ArrowLeft, Download, ExternalLink, FolderDown, RotateCcw, Share2 } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import { ContinueWith, type ContinueTool } from '@/components/files/ContinueWith';
 import { StickyActions } from '@/components/files/StickyActions';
+import { leaveFiles } from '@/components/files/handoff';
 import { Alert } from '@/components/ui/Alert';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { formatBytes } from '@/lib/files/bytes';
@@ -125,6 +127,7 @@ export function Results({
   noun,
   files,
   zipName,
+  next,
   onSaved,
   onBack,
   onClear,
@@ -138,6 +141,8 @@ export function Results({
   files: readonly Made[];
   /** Without ".zip". */
   zipName: string;
+  /** The tools that can go on with the files. */
+  next: readonly ContinueTool[];
   onSaved: () => void;
   onBack: () => void;
   onClear: () => void;
@@ -180,6 +185,16 @@ export function Results({
 
   const download = (file: Made) => {
     downloadBlob(file.blob, file.name);
+    onSaved();
+  };
+  const sendTo = ({ id }: ContinueTool) => {
+    const incoming = toFiles(files).map((file, i) => ({
+      file,
+      fromFolder: false,
+      password: files[i]!.password,
+    }));
+    leaveFiles(id, incoming);
+    // They are in the other tool now, and these results are still here on the way back.
     onSaved();
   };
   const primary = only ? (
@@ -297,6 +312,13 @@ export function Results({
             <Alert tone={message.tone} className="py-2.5">
               {message.text}
             </Alert>
+          )}
+          {next.length > 0 && (
+            <ContinueWith
+              tools={next}
+              these={only ? `this ${noun[0]}` : `these ${count(files.length, noun)}`}
+              onSend={sendTo}
+            />
           )}
           <div className="flex flex-wrap gap-2 border-line pt-1 lg:border-t lg:pt-4">
             <Button variant="ghost" size="sm" onClick={onBack}>

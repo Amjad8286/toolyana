@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatPages, isWhole, pagesOf, parseRanges, setPages, togglePage } from './ranges';
+import {
+  eachOnce,
+  formatPages,
+  isWhole,
+  pagesOf,
+  parseRanges,
+  setPages,
+  togglePage,
+} from './ranges';
 
 const pages = (text: string, count = 12) => {
   const { ranges, error } = parseRanges(text, count);
@@ -122,5 +130,12 @@ describe('isWhole', () => {
     expect(isWhole([0, 1], 3)).toBe(false);
     expect(isWhole([0, 2, 1], 3)).toBe(false);
     expect(isWhole([0, 1, 1], 3)).toBe(false);
+  });
+});
+
+describe('eachOnce', () => {
+  it('takes a page once, in the order of the pages, however they were typed', () => {
+    expect(eachOnce([4, 0, 1, 4, 0])).toEqual([0, 1, 4]);
+    expect(eachOnce([])).toEqual([]);
   });
 });

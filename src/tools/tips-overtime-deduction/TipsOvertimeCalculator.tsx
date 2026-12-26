@@ -30,7 +30,7 @@ import { useCalculatorState } from '@/components/calculator/useCalculatorState';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Checkbox, MoneyField, NumberField, SelectField } from '@/components/ui/fields';
-import { countChanged } from '@/lib/calculator/changed';
+import { countChanged, hasProblem } from '@/lib/calculator/changed';
 import { formatNumber } from '@/lib/calculator/format';
 import { CHECKED, DEDUCTIONS, yearRules, yearSources } from '@/lib/us-tax/rates';
 import { STATUS_NAME, usd, usDate } from '@/lib/us-tax/text';
@@ -225,6 +225,7 @@ export default function TipsOvertimeCalculator() {
             <MoreOptions
               title="Other deductions on the same form"
               changed={countChanged(state, EXAMPLE, OTHER_DEDUCTIONS)}
+              problem={hasProblem(errors, OTHER_DEDUCTIONS)}
             >
               <MoneyField
                 id="tips-car"
@@ -273,7 +274,10 @@ export default function TipsOvertimeCalculator() {
               </p>
             </MoreOptions>
 
-            <MoreOptions changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}>
+            <MoreOptions
+              changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}
+              problem={hasProblem(errors, MORE_OPTIONS)}
+            >
               <DeductionFields
                 idPrefix="tips"
                 itemized={state.itemized}

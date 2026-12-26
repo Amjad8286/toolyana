@@ -18,6 +18,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
 import { Results } from './Results';
+import { continueTools } from './continue-tools';
 import { PDF_NOUN } from './nouns';
 import type { PdfTool, Plan } from './tool';
 import { count, liveMessage, madeSummary } from './words';
@@ -283,6 +284,8 @@ export function PdfWorkspace<F, O, S>({ tool }: { tool: PdfTool<F, O, S> }) {
           noun={tool.made ?? PDF_NOUN}
           files={done.files}
           zipName={tool.zipName(state)}
+          // Pictures of pages aren't PDFs, which is what these tools take.
+          next={tool.made ? [] : continueTools(id, done.files.length)}
           onSaved={() => workspace.markSaved()}
           onBack={() => workspace.back()}
           onClear={() => workspace.clear()}

@@ -33,7 +33,14 @@ export type PdfRequest =
   | { type: 'split'; source: PdfSource; groups: number[][] }
   | { type: 'images'; images: ImagePage[] }
   /** The same PDF in less space. Its pictures come to the page, and go back, through `port`. */
-  | { type: 'compress'; source: PdfSource; settings: CompressSettings; port: MessagePort };
+  | {
+      type: 'compress';
+      source: PdfSource;
+      settings: CompressSettings;
+      /** A file that gets under this is wanted, however little was saved. */
+      maxBytes?: number;
+      port: MessagePort;
+    };
 
 export interface Smaller extends PictureCounts {
   /** Null if hardly anything was saved, and the old file is as good. */

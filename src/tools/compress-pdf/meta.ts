@@ -2,15 +2,16 @@ import type { Tool } from '@/data/types';
 
 const meta = {
   slug: 'compress-pdf',
-  title: 'Compress PDF – Reduce PDF File Size Free, No Upload',
+  title: 'Compress PDF Free – Under 200 KB, 1 MB or Your Own Limit',
   h1: 'Compress PDF',
   description:
-    'Make PDFs smaller for email and upload forms. Pictures and scans shrink, while text stays sharp and searchable. Free, private, and nothing is uploaded.',
-  summary: 'Make PDFs smaller for email and upload forms, with text as sharp as before.',
+    'Make PDFs smaller for email, or fit them under a limit such as 200 KB for an upload form. Text stays sharp. Free, private, and nothing is uploaded.',
+  summary:
+    'Make PDFs smaller, or fit them under a size such as 200 KB, with text as sharp as before.',
   category: 'pdf',
   icon: 'fold-vertical',
   region: 'Global',
-  updated: '2026-12-25',
+  updated: '2026-12-26',
   added: '2026-12-25',
   popularity: 9,
   keywords: [
@@ -26,15 +27,20 @@ const meta = {
     'optimize pdf',
     'large pdf',
     'pdf too big',
+    'compress pdf to 200kb',
+    'compress pdf to 100kb',
+    'compress pdf to 500kb',
+    'compress pdf to 1mb',
+    'pdf under 200 kb',
   ],
   intro:
-    'Make a PDF smaller, so that it fits an email or an upload form. Scans, photos and other large pictures are saved again at the size the page needs, while text stays real text, as sharp as before. Everything happens on your device, so your PDF is never uploaded.',
+    'Make a PDF smaller, so that it fits an email or an upload form. Choose how far to go, or give the largest size the form takes. Scans, photos and other large pictures are saved again at the size the page needs, while text stays real text, as sharp as before. Everything happens on your device, so your PDF is never uploaded.',
   howTo: [
     'Drop your PDFs onto the box, or click Choose PDFs. If one is locked, type its password on its row.',
-    'Choose how far to go: Light, Medium or Strong. Medium suits most files.',
+    'Choose how far to go: Light, Medium or Strong. Medium suits most files. If a form sets a limit, choose File size instead, and pick the size.',
     'Click Compress PDF. A long scan can take a minute.',
     'See how much smaller each file is, then download them one at a time, or all in one ZIP.',
-    'Not small enough? Click Change something and choose Strong.',
+    'Not small enough? Click Change something, then choose Strong or a smaller file size.',
   ],
   faqs: [
     {
@@ -55,7 +61,7 @@ const meta = {
     },
     {
       q: 'How do I get a PDF under 1 MB, or under 200 KB?',
-      a: 'Try Medium first, then Strong. If the file is still too big, use Split PDF to keep only the pages you need, then compress those. For a form that takes images too, PDF to JPG can save a page as a picture, and our Image Compressor can bring that under an exact size, such as 200 KB.',
+      a: 'Under Compress by, choose File size, then pick 100 KB, 200 KB, 500 KB, 1 MB or 2 MB, or type a size of your own. The tool tries up to three times and gives you the sharpest pictures that fit. Text can’t be made smaller this way, so a file with many pages or fonts may stay over the limit, and the result says so. Then use Split PDF to keep only the pages you need, and compress those.',
     },
     {
       q: 'What is kept, and what is taken out?',

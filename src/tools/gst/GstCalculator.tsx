@@ -26,7 +26,7 @@ import { cx } from '@/components/ui/cx';
 import { FieldLabel } from '@/components/ui/FieldLabel';
 import { Checkbox, ChoiceChips, MoneyField, NumberField, Segmented } from '@/components/ui/fields';
 import { IconButton } from '@/components/ui/IconButton';
-import { countChanged } from '@/lib/calculator/changed';
+import { countChanged, hasProblem } from '@/lib/calculator/changed';
 import { inForce, localIsoDate } from '@/lib/calculator/effective';
 import { formatMoney, formatNumber, formatPercent } from '@/lib/calculator/format';
 import {
@@ -327,7 +327,10 @@ export default function GstCalculator() {
               />
             </div>
 
-            <MoreOptions changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}>
+            <MoreOptions
+              changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}
+              problem={hasProblem(errors, MORE_OPTIONS)}
+            >
               {!state.itemised && (
                 <>
                   <NumberField

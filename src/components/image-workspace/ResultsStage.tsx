@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import { ContinueWith } from '@/components/files/ContinueWith';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { cx } from '@/components/ui/cx';
@@ -29,11 +30,13 @@ import { FORMATS, INPUT_LABELS } from '@/lib/image/formats';
 import type { JobDone } from '@/lib/image/types';
 import { kilobytes } from '@/lib/image/words';
 import { BeforeAfter } from './BeforeAfter';
-import { ContinueWith } from './ContinueWith';
+import { CONTINUE_TOOLS } from './continue-tools';
 import { ViewToggle, gridClass } from './EditStage';
 import { ResultCard, dims } from './FileCard';
 import { summarize, type Summary, type WorkspaceItem } from './session';
 import {
+  leaveResults,
+  sendResults,
   backToEdit,
   cancelRun,
   clearAll,
@@ -484,7 +487,16 @@ export function ResultsStage<S>({
             </Alert>
           )}
           {finished.length > 0 && (
-            <ContinueWith from={tool.id} count={finished.length} ready={!summary.active} />
+            <ContinueWith
+              tools={CONTINUE_TOOLS.filter(({ id }) => id !== tool.id)}
+              these={
+                finished.length === 1
+                  ? 'this image'
+                  : `these ${finished.length.toLocaleString('en-US')} images`
+              }
+              ready={!summary.active}
+              onSend={(to) => (to.outside ? leaveResults : sendResults)(tool.id, to.id)}
+            />
           )}
           <div
             className={cx(

@@ -225,6 +225,68 @@ describe('a phone number', () => {
   });
 });
 
+describe('a WhatsApp chat', () => {
+  const FULL = 'Start with + and the country code, such as +91 98765 43210.';
+
+  it('is a wa.me link, with the number as digits only', () => {
+    expect(ok('whatsapp', { number: '+91 98765-43210' })).toEqual({
+      status: 'ok',
+      text: 'https://wa.me/919876543210',
+      says: 'Opens a WhatsApp chat with +919876543210',
+      name: 'qr-whatsapp',
+      notes: [],
+    });
+    // Other ways to write a number for calls from abroad.
+    for (const number of ['0091 98765 43210', '+91 (0) 98765 43210'])
+      expect(ok('whatsapp', { number }).text).toBe('https://wa.me/919876543210');
+  });
+
+  it('can have a message ready', () => {
+    const { text, says } = ok('whatsapp', {
+      number: '+919876543210',
+      message: ' Hi, 2 × tea & 50% off?\r\nThanks \n',
+    });
+    expect(text).toBe(
+      'https://wa.me/919876543210?text=Hi%2C%202%20%C3%97%20tea%20%26%2050%25%20off%3F%0AThanks',
+    );
+    expect(says).toBe('Opens a WhatsApp chat with +919876543210, with your message typed in');
+  });
+
+  it('needs the country code, as the chat opens with nobody without it', () => {
+    for (const number of ['98765 43210', '098765 43210', '+0 98765 43210', '+91 98', 'me', ''])
+      expect(errors('whatsapp', { number, message: 'Hi' }), number).toEqual({ number: FULL });
+    expect(errors('whatsapp', { number: `+${'9'.repeat(16)}` })).toEqual({ number: FULL });
+  });
+});
+
+describe('a text message', () => {
+  it('has the number, then the message as it is', () => {
+    expect(ok('sms', { number: '+91 98765 43210' })).toEqual({
+      status: 'ok',
+      text: 'SMSTO:+919876543210',
+      says: 'Starts a text message to +919876543210',
+      name: 'qr-sms',
+      notes: [],
+    });
+    expect(
+      ok('sms', { number: '+919876543210', message: ' Order: 2 × tea; 50% off?\r\nThanks ' }).text,
+    ).toBe('SMSTO:+919876543210:Order: 2 × tea; 50% off?\nThanks');
+  });
+
+  it('takes the short numbers of services, and asks others for their country code', () => {
+    expect(ok('sms', { number: '56161', message: 'JOIN' })).toMatchObject({
+      text: 'SMSTO:56161:JOIN',
+      notes: [],
+    });
+    expect(ok('sms', { number: '98765 43210' }).notes).toEqual([
+      'Start with + and the country code, and it works from other countries too.',
+    ]);
+    expect(errors('sms', { message: 'Hi' })).toEqual({
+      number: 'Enter a phone number, such as +91 98765 43210.',
+    });
+  });
+});
+
 describe('a UPI payment', () => {
   it('is a upi link', () => {
     const content = ok('upi', {

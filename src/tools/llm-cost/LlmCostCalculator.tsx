@@ -22,7 +22,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Checkbox, NumberField, SelectField } from '@/components/ui/fields';
-import { countChanged } from '@/lib/calculator/changed';
+import { countChanged, hasProblem } from '@/lib/calculator/changed';
 import { localIsoDate } from '@/lib/calculator/effective';
 import { formatDate, formatNumber } from '@/lib/calculator/format';
 import {
@@ -298,6 +298,7 @@ export default function LlmCostCalculator() {
             <MoreOptions
               title="Cache writes and rupees"
               changed={countChanged(state, EXAMPLE, MORE_OPTIONS)}
+              problem={hasProblem(errors, MORE_OPTIONS)}
             >
               <NumberField
                 id="llm-write"

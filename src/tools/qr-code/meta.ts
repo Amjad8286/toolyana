@@ -5,12 +5,12 @@ const meta = {
   title: 'QR Code Generator: Free, No Expiry, No Sign-Up',
   h1: 'QR Code Generator',
   description:
-    'Make a QR code for a link, Wi-Fi, contact, UPI payment or product. Add your colours and logo, and save it as PNG or SVG. It never expires or tracks anyone.',
-  summary: 'Codes for links, Wi-Fi, contacts, UPI and products, with your colours and logo.',
+    'Make a QR code for a link, Wi-Fi, WhatsApp, contact or UPI payment. Add your colours and logo, and save it as PNG or SVG. It never expires or tracks anyone.',
+  summary: 'Codes for links, Wi-Fi, WhatsApp, contacts and UPI, with your colours and logo.',
   category: 'qr-barcode',
   icon: 'qr-code',
   region: 'Global',
-  updated: '2026-12-25',
+  updated: '2026-12-26',
   added: '2026-12-25',
   popularity: 9,
   keywords: [
@@ -24,13 +24,16 @@ const meta = {
     'link to qr code',
     'url to qr code',
     'whatsapp qr code',
+    'whatsapp link qr',
+    'sms qr code',
+    'text message qr code',
     'menu qr code',
     'qr code with logo',
     'qr code svg',
     'gs1 digital link',
   ],
   intro:
-    'Make a QR code for a web link, a Wi-Fi network, a contact, a UPI payment and more. The code holds the content itself and not a link through our site, so it never expires and nobody counts who scans it. It is made on your device, and nothing you type is sent anywhere.',
+    'Make a QR code for a web link, a Wi-Fi network, a WhatsApp chat, a contact, a UPI payment and more. The code holds the content itself and not a link through our site, so it never expires and nobody counts who scans it. It is made on your device, and nothing you type is sent anywhere.',
   howTo: [
     'Choose what the code is for, such as Link or Wi-Fi, and fill in the fields. The code changes as you type.',
     'For your own look, open Colours and logo. The page warns you when colours would make the code hard to scan.',
@@ -56,7 +59,7 @@ const meta = {
     },
     {
       q: 'How do I make a QR code for WhatsApp?',
-      a: 'Choose Link and enter https://wa.me/ followed by your number with its country code, without a plus sign or spaces, such as https://wa.me/919876543210. Scanning it opens a chat with you.',
+      a: 'Choose WhatsApp and enter your number with + and its country code, such as +91 98765 43210. You can add a message too. Scanning the code opens a chat with you, with that message typed in, and the person presses Send. Anyone who scans it can see your number.',
     },
     {
       q: 'What is the product code for?',

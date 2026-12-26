@@ -1,18 +1,13 @@
-import type { IconName } from '@/components/icons/registry';
+import type { ContinueTool } from '@/components/files/ContinueWith';
 
-export interface ContinueTool {
-  /** The tool's slug, and its session if it is an image tool. */
-  id: string;
-  label: string;
-  icon: IconName;
-  /** Goes between the label and "these 2 images" when it is read out. */
-  joiner?: string;
+/** `id` is its session too, if it is an image tool. */
+export interface ImageContinueTool extends ContinueTool {
   /** It has a workspace of its own: the files wait until its page opens and takes them. */
   outside?: boolean;
 }
 
 /** The tools "Continue with" can send results to. */
-export const CONTINUE_TOOLS: readonly ContinueTool[] = [
+export const CONTINUE_TOOLS: readonly ImageContinueTool[] = [
   { id: 'image-resizer', label: 'Resize', icon: 'scaling' },
   { id: 'image-compressor', label: 'Compress', icon: 'shrink' },
   { id: 'image-converter', label: 'Convert', icon: 'arrow-right-left' },

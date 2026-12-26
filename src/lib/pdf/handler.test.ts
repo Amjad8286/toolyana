@@ -92,9 +92,9 @@ describe('handlePdfRequest', () => {
 
   it('makes a file smaller, if that saves enough to be worth a new file', async () => {
     const settings = { dpi: 150, quality: 70, atOnce: 1, mostPixels: 1_000_000 };
-    const compress = async (source: PdfSource) => {
+    const compress = async (source: PdfSource, maxBytes?: number) => {
       const { port1, port2 } = new MessageChannel();
-      const answer = await ask({ type: 'compress', source, settings, port: port2 });
+      const answer = await ask({ type: 'compress', source, settings, maxBytes, port: port2 });
       port1.close();
       return answer;
     };
@@ -115,6 +115,14 @@ describe('handlePdfRequest', () => {
       type: 'compressed',
       file: null,
     });
+    // Unless a few bytes less are what makes it fit.
+    const padded = { file: new Blob([answer.file!, '\n%23456']) };
+    const most = padded.file.size - 1;
+    expect(await compress(padded)).toMatchObject({ file: null });
+    expect(await compress(padded, most)).toMatchObject({ file: expect.any(Blob) });
+    expect(await compress(padded, 100)).toMatchObject({ file: null });
+    // One that fits already isn't made again.
+    expect(await compress(padded, padded.file.size)).toMatchObject({ file: null });
     expect(await compress({ file: file('locked-aes256.pdf'), password: 'no' })).toMatchObject({
       type: 'error',
       code: 'wrong-password',

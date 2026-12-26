@@ -24,7 +24,7 @@ import { useCalculatorState } from '@/components/calculator/useCalculatorState';
 import { Alert } from '@/components/ui/Alert';
 import { FieldLabel } from '@/components/ui/FieldLabel';
 import { Checkbox, MoneyField, NumberField, Segmented } from '@/components/ui/fields';
-import { countChanged } from '@/lib/calculator/changed';
+import { countChanged, hasProblem } from '@/lib/calculator/changed';
 import { toMinor } from '@/lib/calculator/money';
 import { exact, rupees } from '@/lib/india-tax/text';
 import {
@@ -201,7 +201,7 @@ export default function GratuityCalculator() {
             {!state.covered && offered}
             <MoreOptions
               changed={countChanged(state, EXAMPLE, more)}
-              problem={more.some((key) => errors[key])}
+              problem={hasProblem(errors, more)}
             >
               {state.covered && offered}
               <MoneyField

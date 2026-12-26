@@ -283,13 +283,13 @@ export function BreakdownList({ rows }: { rows: BreakdownRow[] }) {
 export function MoreOptions({
   changed,
   title = 'More options',
-  problem = false,
+  problem,
   children,
 }: {
   changed: number;
   title?: string;
   /** A field inside has an error, which the closed section would hide. */
-  problem?: boolean;
+  problem: boolean;
   children: ReactNode;
 }) {
   return (

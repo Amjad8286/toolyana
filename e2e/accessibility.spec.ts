@@ -45,7 +45,7 @@ const CODE_TOOLS: Record<string, Visit> = {
     await waitForHydration(page, '#qr-link-url');
     const types = page.getByRole('radiogroup', { name: 'Type', exact: true }).getByRole('radio');
     const count = await types.count();
-    expect(count).toBe(8);
+    expect(count).toBe(10);
     for (let i = 1; i < count; i++) {
       await types.nth(i).click();
       await scan(`type ${i + 1}`);
@@ -186,6 +186,11 @@ const PDF_TOOLS: Record<string, Visit> = {
     await expect(page.getByText('“signed.pdf” is signed.')).toBeVisible();
     await page.getByRole('radio', { name: 'Strong' }).click();
     await scan('ready');
+    await page.getByRole('radio', { name: 'File size' }).click();
+    await page.getByRole('radio', { name: 'Custom', exact: true }).click();
+    await page.getByRole('spinbutton', { name: 'Size' }).fill('5');
+    await scan('with a size that is too small');
+    await page.getByRole('radio', { name: 'Level' }).click();
     await page.getByRole('button', { name: 'Compress 2 PDFs' }).click();
     await expect(page.getByRole('heading', { name: 'Your 2 PDFs are ready' })).toBeVisible();
   },

@@ -96,12 +96,15 @@ class PdfEngine {
     return this.make({ type: 'images', images }, options);
   }
 
-  /** The same PDF in less space. Its pictures are made smaller by `shrink`, on the page. */
+  /**
+   * The same PDF in less space. Its pictures are made smaller by `shrink`, on the page.
+   * `maxBytes`: a file that gets under this is wanted, however little was saved.
+   */
   async compress(
     source: PdfSource,
     level: Pick<CompressSettings, 'dpi' | 'quality'>,
     shrink: ShrinkPicture,
-    { signal, onProgress }: JobOptions = {},
+    { signal, onProgress, maxBytes }: JobOptions & { maxBytes?: number } = {},
   ): Promise<Smaller> {
     const env = deviceEnvFrom(navigator);
     const settings = {
@@ -119,7 +122,7 @@ class PdfEngine {
       const answer = await Promise.race([
         answerPictures(port1, (picture) => shrink(picture, own.signal)),
         this.submit(
-          { type: 'compress', source, settings, port: port2 },
+          { type: 'compress', source, settings, maxBytes, port: port2 },
           { signal: own.signal, onProgress },
         ),
       ]);

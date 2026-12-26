@@ -24,7 +24,7 @@ import { useCalculatorState } from '@/components/calculator/useCalculatorState';
 import { Alert } from '@/components/ui/Alert';
 import { FieldLabel } from '@/components/ui/FieldLabel';
 import { MoneyField, Segmented, SelectField } from '@/components/ui/fields';
-import { countChanged } from '@/lib/calculator/changed';
+import { countChanged, hasProblem } from '@/lib/calculator/changed';
 import { localIsoDate } from '@/lib/calculator/effective';
 import { formatDate } from '@/lib/calculator/format';
 import { toMinor } from '@/lib/calculator/money';
@@ -122,7 +122,7 @@ export default function IncomeTaxCalculator() {
   const fields: Fields = { state, update, errors };
   const section = (keys: (keyof TaxInput)[]) => ({
     changed: countChanged(state, EXAMPLE, keys),
-    problem: keys.some((key) => errors[key]),
+    problem: hasProblem(errors, keys),
   });
 
   const headlineLabel = `Income tax, ${state.year}`;
